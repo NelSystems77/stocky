@@ -16,7 +16,7 @@ import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
 import { suscribirUsuario } from '@/lib/db/usuario';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { borrarPedidoAldi, guardarPedidoAldi, restaurarPedidoAldi, suscribirPedidosAldi, type PedidoAldi } from '@/lib/db/pedidosAldi';
-import { hoyCostaRica } from '@/lib/domain/calendario';
+import { hoyCostaRica, proximoIngreso } from '@/lib/domain/calendario';
 import { formatearNumero } from '@/lib/domain/formato';
 import {
   aplicarAjustes,
@@ -26,6 +26,7 @@ import {
   FACTORES_ALDI,
   PERIODOS_ALDI,
   resumenPedidoAldi,
+  textoFaltaAntes,
   validarParametrosAldi,
 } from '@/lib/domain/pedidoAldi';
 import { deUnidadesBase } from '@/lib/domain/unidades';
@@ -52,8 +53,8 @@ export default function PedidoAldiPantalla() {
   // Ajustes a mano: código → texto escrito (en la UD del producto).
   const [ajustes, setAjustes] = useState<Record<string, string>>({});
   const [visibles, setVisibles] = useState(PAGINA);
-  // Ver solo las líneas en 0 y sin consumo (las que hay que revisar).
-  const [soloRevisar, setSoloRevisar] = useState(false);
+  // Ver todo el pedido, solo lo que no llega al ingreso o solo lo que hay que revisar.
+  const [filtro, setFiltro] = useState<'todo' | 'urgentes' | 'revisar'>('todo');
   // Feriados del usuario: los días hábiles del período salen del calendario laboral.
   const [feriados, setFeriados] = useState<readonly string[]>([]);
   // Consumo diario por producto (el mismo que usa el riesgo de agotamiento); `hayConsumos` es `undefined` mientras carga.
@@ -80,7 +81,7 @@ export default function PedidoAldiPantalla() {
     () =>
       parametros.ok && existencias && hayConsumos !== undefined && diasHabiles > 0
         ? calcularPedidoAldi(
-            existencias.map((e) => ({ ...e, consumoDiario: riesgos.get(e.codigo)?.consumoDiario ?? null })),
+            existencias.map((e) => ({ ...e, consumoDiario: riesgos.get(e.codigo)?.consumoDiario ?? null, diasAlIngreso: riesgos.get(e.codigo)?.diasAlIngreso })),
             { ...parametros.valor, diasHabiles },
           )
         : null,
@@ -90,8 +91,22 @@ export default function PedidoAldiPantalla() {
   const resumen = resumenPedidoAldi(lineas);
   // Las líneas por revisar se cuentan sobre lo calculado: ponerlas en 0 no las saca de la lista a revisar.
   const porRevisar = useMemo(() => calculado?.lineas.filter((l) => l.criterio === 'agotadoSinConsumo') ?? [], [calculado]);
-  const filtrando = soloRevisar && porRevisar.length > 0;
-  const enPantalla = filtrando ? porRevisar : (calculado?.lineas ?? []);
+  // Lo que no llega al ingreso, primero lo que antes se acaba.
+  const urgentes = useMemo(
+    () => (calculado?.lineas.filter((l) => l.antesDelIngreso) ?? []).toSorted((a, b) => a.antesDelIngreso!.cobertura - b.antesDelIngreso!.cobertura),
+    [calculado],
+  );
+  // Los que no llegan y no van en el pedido: no entraron (cubiertos por su cuota) o se pusieron en 0.
+  const urgentesFuera = useMemo(() => {
+    const pedidos = new Set(lineas.map((l) => l.codigo));
+    return [...urgentes.filter((l) => !pedidos.has(l.codigo)), ...(calculado?.omitidos.filter((o) => o.antesDelIngreso) ?? [])];
+  }, [calculado, urgentes, lineas]);
+  const filtroActivo = (filtro === 'urgentes' && urgentes.length > 0) || (filtro === 'revisar' && porRevisar.length > 0) ? filtro : 'todo';
+  const enPantalla = filtroActivo === 'urgentes' ? urgentes : filtroActivo === 'revisar' ? porRevisar : (calculado?.lineas ?? []);
+  const alternarFiltro = (f: 'urgentes' | 'revisar') => {
+    setFiltro(filtroActivo === f ? 'todo' : f);
+    setVisibles(PAGINA);
+  };
   const fechaReporte = useMemo(
     () => (existencias && existencias.length > 0 ? hoyCostaRica(new Date(Math.max(...existencias.map((p) => p.actualizadoEn.toMillis())))) : null),
     [existencias],
@@ -234,6 +249,35 @@ export default function PedidoAldiPantalla() {
               </p>
             </Card>
 
+            {(urgentes.length > 0 || urgentesFuera.length > 0) && (
+              <section aria-label="No llegan al próximo ingreso" className="flex flex-col gap-2 rounded-2xl border border-critical/50 bg-critical/10 p-3">
+                <p className="text-sm">
+                  <span className="font-semibold text-critical">
+                    {urgentes.length + calculado.omitidos.filter((o) => o.antesDelIngreso).length} no llegan al ingreso{fechaReporte ? ` del ${fecha(proximoIngreso(fechaReporte))}` : ''}.
+                  </span>{' '}
+                  Esta compra no llega a tiempo: gestiona un pedido extraordinario o un traslado. Medido con la existencia del reporte.
+                </p>
+                {urgentes.length > 0 && (
+                  <button type="button" aria-pressed={filtroActivo === 'urgentes'} onClick={() => alternarFiltro('urgentes')} className={`self-start ${chip(filtroActivo === 'urgentes')}`}>
+                    {filtroActivo === 'urgentes' ? 'Ver todo el pedido' : `Ver solo estos, por urgencia (${urgentes.length})`}
+                  </button>
+                )}
+                {urgentesFuera.length > 0 && (
+                  <details className="text-xs">
+                    <summary className="min-h-11 cursor-pointer content-center font-semibold">No van en el pedido ({urgentesFuera.length})</summary>
+                    <ul className="flex flex-col gap-1">
+                      {urgentesFuera.map((x) => (
+                        <li key={x.codigo} className="rounded-xl bg-surface-2 px-3 py-2">
+                          <span className="font-mono">{x.codigo}</span> · {x.descripcion}
+                          <span className="block text-text-muted">{textoFaltaAntes(x.antesDelIngreso!)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </section>
+            )}
+
             <OmitidosAldi omitidos={calculado.omitidos} />
 
             {(resumen.limitadasPorCuota > 0 || resumen.sinConsumo > 0 || resumen.sinCuota > 0 || hayConsumos === false) && (
@@ -258,16 +302,8 @@ export default function PedidoAldiPantalla() {
                 <p className="text-sm">
                   <span className="font-semibold text-critical">{porRevisar.length} en 0 y sin consumo: revísalos.</span> Se proponen hasta la cuota; pueden no registrar consumo por haber estado agotados. Pon 0 en los que no se deban pedir.
                 </p>
-                <button
-                  type="button"
-                  aria-pressed={filtrando}
-                  onClick={() => {
-                    setSoloRevisar(!filtrando);
-                    setVisibles(PAGINA);
-                  }}
-                  className={`self-start ${chip(filtrando)}`}
-                >
-                  {filtrando ? 'Ver todo el pedido' : `Ver solo estos (${porRevisar.length})`}
+                <button type="button" aria-pressed={filtroActivo === 'revisar'} onClick={() => alternarFiltro('revisar')} className={`self-start ${chip(filtroActivo === 'revisar')}`}>
+                  {filtroActivo === 'revisar' ? 'Ver todo el pedido' : `Ver solo estos (${porRevisar.length})`}
                 </button>
               </section>
             )}
@@ -280,7 +316,7 @@ export default function PedidoAldiPantalla() {
                 </Button>
                 <BotonesExportar
                   deshabilitado={lineas.length === 0}
-                  armar={() => reportePedidoAldi(lineas, { fecha: hoyCostaRica(), fechaReporteSifa: fechaReporte, ...parametros.valor }, emisor())}
+                  armar={() => reportePedidoAldi(lineas, { fecha: hoyCostaRica(), fechaReporteSifa: fechaReporte, ...parametros.valor, urgentesFuera: urgentesFuera.map((x) => x.codigo) }, emisor())}
                 />
               </div>
             </section>
@@ -304,6 +340,7 @@ export default function PedidoAldiPantalla() {
                         {l.criterio === 'sinConsumo' && <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">Sin consumo</span>}
                       </p>
                       <p className="truncate text-sm">{l.descripcion}</p>
+                      {l.antesDelIngreso && <p className="rounded-md bg-critical/15 px-2 py-1 text-xs font-semibold text-critical">{textoFaltaAntes(l.antesDelIngreso)}</p>}
                       <p className="text-xs text-text-muted">
                         Cuota {l.criterio === 'sinCuota' ? '—' : formatearNumero(deUnidadesBase(l.cuota, l.ud))} · hay {formatearNumero(deUnidadesBase(l.existencia, l.ud))} · consumo del período {l.consumo == null ? '—' : formatearNumero(deUnidadesBase(l.consumo, l.ud))} · objetivo {formatearNumero(deUnidadesBase(l.objetivo, l.ud))} · sugerido {l.calculada} {l.ud}
                       </p>

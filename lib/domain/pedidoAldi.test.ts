@@ -5,6 +5,8 @@ import {
   cantidadAPedir,
   diasHabilesDelPeriodo,
   etiquetaPeriodo,
+  faltaAntesDelIngreso,
+  textoFaltaAntes,
   leerCantidadAjustada,
   resumenPedidoAldi,
   validarParametrosAldi,
@@ -122,6 +124,43 @@ describe('en 0, con cuota y sin consumo: entran para revisar', () => {
   });
 });
 
+describe('aviso: no llega al próximo ingreso', () => {
+  // 40 CN de existencia y 40 CN de consumo en 20 días hábiles = 2 CN por día → alcanza 20 días.
+  it('avisa cuando la existencia no cubre los días que faltan, sin cambiar la cantidad', () => {
+    const sin = calcularPedidoAldi([producto(40)], P).lineas[0]!;
+    const con = calcularPedidoAldi([producto(40, { diasAlIngreso: 25 })], P).lineas[0]!;
+    expect(con.antesDelIngreso).toEqual({ cobertura: 20, diasAlIngreso: 25 });
+    expect(con.calculada).toBe(sin.calculada);
+    expect(sin.antesDelIngreso).toBeUndefined();
+  });
+  it('si alcanza justo o de sobra no avisa', () => {
+    for (const dias of [20, 10]) expect(calcularPedidoAldi([producto(40, { diasAlIngreso: dias })], P).lineas[0]?.antesDelIngreso).toBeUndefined();
+  });
+  it('en 0 con consumo avisa; sin consumo o con consumo cero, no', () => {
+    expect(calcularPedidoAldi([producto(40, { existencia: 0, diasAlIngreso: 7 })], P).lineas[0]?.antesDelIngreso).toEqual({ cobertura: 0, diasAlIngreso: 7 });
+    for (const c of [0, null]) expect(calcularPedidoAldi([producto(c, { existencia: 0, diasAlIngreso: 7 })], P).lineas[0]?.antesDelIngreso).toBeUndefined();
+  });
+  it('un producto que no entra por estar cubierto (cuota muy baja) también se avisa', () => {
+    // Cuota 10 CN, hay 10 CN, consume 100 CN en 20 días (5 al día): alcanza 2 días y faltan 7.
+    const r = calcularPedidoAldi([producto(100, { cuota: 1000, existencia: 1000, diasAlIngreso: 7 })], P);
+    expect(r.lineas).toEqual([]);
+    expect(r.omitidos[0]).toMatchObject({ motivo: 'yaCubierto', antesDelIngreso: { cobertura: 2, diasAlIngreso: 7 } });
+  });
+  it('el resumen cuenta las líneas avisadas', () => {
+    expect(resumenPedidoAldi(calcularPedidoAldi([producto(40, { diasAlIngreso: 25 })], P).lineas).antesDelIngreso).toBe(1);
+  });
+  it('sin días al ingreso (o el mismo día del ingreso) no se evalúa', () => {
+    expect(faltaAntesDelIngreso(0, 5, undefined)).toBeNull();
+    expect(faltaAntesDelIngreso(0, 5, 0)).toBeNull();
+  });
+  it('texto', () => {
+    expect(textoFaltaAntes({ cobertura: 0, diasAlIngreso: 7 })).toBe('En 0 hasta el ingreso');
+    expect(textoFaltaAntes({ cobertura: 0.4, diasAlIngreso: 7 })).toContain('menos de 1 día hábil y faltan 7');
+    expect(textoFaltaAntes({ cobertura: 1.9, diasAlIngreso: 7 })).toContain('alcanza 1 día hábil');
+    expect(textoFaltaAntes({ cobertura: 3, diasAlIngreso: 7 })).toContain('alcanza 3 días hábiles');
+  });
+});
+
 describe('alcance y omitidos', () => {
   const productos: ProductoAldi[] = [
     producto(70, { codigo: '110-16-0020' }), //        pide 60
@@ -178,7 +217,7 @@ describe('ajustes a mano y resumen', () => {
     for (const malo of ['', '-5', '1.5', 'abc', ' ']) expect(aplicarAjustes(lineas, { '110-16-0010': malo })[0]?.cantidad).toBe(60);
   });
   it('el resumen cuenta las limitadas por la cuota y las sin consumo', () => {
-    expect(resumenPedidoAldi(lineas)).toEqual({ productos: 3, ajustadas: 0, limitadasPorCuota: 1, sinConsumo: 1, sinCuota: 0, porRevisar: 0 });
+    expect(resumenPedidoAldi(lineas)).toEqual({ productos: 3, ajustadas: 0, limitadasPorCuota: 1, sinConsumo: 1, sinCuota: 0, porRevisar: 0, antesDelIngreso: 0 });
   });
   it('leerCantidadAjustada solo acepta enteros', () => {
     expect(leerCantidadAjustada('15')).toBe(15);

@@ -18,6 +18,7 @@ const LineaSchema = z.object({
   criterio: z.enum(['consumo', 'limitadaPorCuota', 'sinConsumo', 'sinCuota', 'agotadoSinConsumo']).optional(),
   calculada: z.number().int().positive(),
   cantidad: z.number().int().positive(),
+  antesDelIngreso: z.object({ cobertura: z.number().finite().nonnegative(), diasAlIngreso: z.number().int().positive() }).optional(),
 });
 
 export const PedidoAldiSchema = z.object({

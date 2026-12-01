@@ -41,6 +41,16 @@ describe('reportePedidoAldi', () => {
     const f = r.filas[1];
     expect(f).toEqual(['110-16-0020', 'AMOXICILINA 500 MG', 'CN', '100', '40', '70', '100', 60, 'Limitada por la cuota']);
   });
+  it('lo que no llega al ingreso va como URGENTE en la nota y en el resumen, con los que quedan fuera', () => {
+    const x = calcularPedidoAldi(
+      [{ codigo: '110-16-0010', descripcion: 'SE ACABA', ud: 'CN', cuota: 10000, existencia: 300, consumoDiario: 150, diasAlIngreso: 7 }],
+      { factor: 1.5, dias: 30, diasHabiles: 20 },
+    );
+    const rep = reportePedidoAldi(x.lineas, { ...meta, urgentesFuera: ['110-99-0001'] }, emisor);
+    expect(rep.filas[0]?.[8]).toBe('URGENTE. Se acaba antes del ingreso: alcanza 2 días hábiles y faltan 7');
+    expect(rep.resumen.join(' ')).toContain('URGENTE: 1 no llegan');
+    expect(rep.resumen.join(' ')).toContain('NO van en este pedido: 110-99-0001');
+  });
   it('las líneas en 0 y sin consumo van resaltadas, con nota y en el resumen', () => {
     const x = calcularPedidoAldi(
       [
