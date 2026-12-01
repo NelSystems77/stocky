@@ -79,6 +79,8 @@ export interface DatosCargaLotes {
   cambios: CambiosLotes;
   /** `false` en la primera carga: no se guarda el detalle de cambios (todo sería «nuevo»). */
   hayAnterior: boolean;
+  /** Documentos de lotes que pasan a guardarse con su número completo (ver `alinearLotes`). */
+  reemplazados?: readonly string[];
 }
 
 /**
@@ -117,6 +119,8 @@ export function guardarCargaLotes(d: DatosCargaLotes): { id: string; confirmada:
     ...lotes.map((l): Op => (b) => b.set(doc(db, `${base}/lotes/${l.id}`), { ...l.datos, importacionId: id }, { merge: true })),
     ...salidas.map((s): Op => (b) => b.set(doc(db, `${base}/lotes/${s.id}`), { ...s.datos, importacionId: id }, { merge: true })),
     ...vencidos.map((v): Op => (b) => b.set(doc(db, `${base}/vencidos/${v.id}`), { ...v.datos, creadoEn: serverTimestamp() })),
+    // Se borran después de escribir el reemplazo: si la carga se cortara, quedaría repetido y no perdido.
+    ...(d.reemplazados ?? []).map((viejo): Op => (b) => b.delete(doc(db, `${base}/lotes/${viejo}`))),
     ...detalle.map((c, i): Op => (b) => b.set(doc(db, `${base}/importaciones/${id}/cambios/${String(i).padStart(5, '0')}`), c)),
   ];
 

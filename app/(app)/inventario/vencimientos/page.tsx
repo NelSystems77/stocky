@@ -133,7 +133,7 @@ export default function Vencimientos() {
       {pestana === 'lotes' && !v.cargando && v.lotes.length === 0 && (
         <Card className="flex flex-col items-start gap-3">
           <p className="font-semibold">Aún no hay lotes cargados</p>
-          <p className="text-sm text-text-muted">Importa el reporte de lotes y vencimientos de SIFA (se carga el tercer jueves del mes).</p>
+          <p className="text-sm text-text-muted">Importa el reporte de existencias por lote de SIFA (se carga el tercer jueves del mes).</p>
           <Link href="/importar/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-accent px-4 text-sm font-semibold text-bg">
             <Upload aria-hidden className="size-4" />
             Importar reporte
@@ -166,7 +166,7 @@ export default function Vencimientos() {
             {v.ingresosSinSumar.length > 0 && (
               <p className="rounded-xl bg-info/10 p-2 text-xs text-info">
                 Desde la última carga hubo {v.ingresosSinSumar.length === 1 ? 'ingreso de mercadería' : 'ingresos de mercadería'} ({v.ingresosSinSumar.map(fecha).join(', ')}) que la proyección no incluye: no sé qué lotes entraron ni cuánto.
-                Carga el reporte de lotes y vencimientos para ver los lotes nuevos.
+                Carga el reporte de existencias por lote para ver los lotes nuevos.
               </p>
             )}
             {v.ajustados.size > 0 && <p className="text-xs text-text-muted">{v.ajustados.size} productos se ajustaron a la existencia real del último reporte de existencias.</p>}

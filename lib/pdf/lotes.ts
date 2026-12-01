@@ -29,6 +29,10 @@ export type FilaLote = z.infer<typeof FilaLoteSchema>;
 
 export const ResultadoLotesSchema = z.object({
   tipo: z.literal('lotesVencimientos'),
+  /** De qué reporte salió: vencimientos (`Rpt_VenceBodega`) o existencias por lote (`Rpt_SIFA066`). */
+  fuente: z.enum(['venceBodega', 'existenciasPorLote']),
+  /** Productos que declara el reporte de existencias por lote (el de vencimientos no lo trae). */
+  productosDeclarados: z.number().nullable().optional(),
   fechaReporte: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   despacho: z.object({ codigo: z.string().nullable(), nombre: z.string().nullable() }),
   /** «Próximos a vencer como límite al…»: con 2070 el reporte trae todos los lotes. */
@@ -221,6 +225,7 @@ export function parsearLotes(lineas: readonly string[]): ResultadoLotes {
 
   return ResultadoLotesSchema.parse({
     tipo: 'lotesVencimientos',
+    fuente: 'venceBodega',
     fechaReporte: leerFecha(lineas),
     despacho: leerDespacho(lineas),
     limite: leerLimite(lineas),

@@ -407,6 +407,17 @@ La primera versión (PR 26) usaba `cuota × factor × (días ÷ 30) − existenc
 ### Pendiente nuevo: sugerir ajustar las cuotas (idea de la persona usuaria, 2026-11-21)
 Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de cargas de consumo) Stocky debería **sugerir ajustar la cuota** de un producto según su consumo. Es solo una sugerencia: la cuota se cambia en SIFA. Por diseñar con la persona usuaria (cuánta diferencia entre cuota y consumo justifica sugerir, subir y bajar, cómo se muestra y si Chango la menciona). Las líneas «limitadas por la cuota» del pedido ya son la primera señal. Requiere leer más de las últimas 4 cargas de consumo (hoy el riesgo solo lee esas).
 
+## 2026-11-30 · Reporte de existencias por lote (`Rpt_SIFA066`)
+
+**Motivo:** en la muestra del 30/11, `Rpt_VenceBodega` recortaba 136 números de lote a 7 caracteres y no traía 2 lotes (uno vencido el 30/07/2026 con existencia). `Rpt_SIFA066` cuadra exacto con las existencias en los 434 productos.
+
+- **Lector** (`lib/pdf/existenciasLote.ts`): produce lo mismo que el de vencimientos, así que usa la misma revisión y guardado (tipo de importación `lotesVencimientos`). La fecha del encabezado viene como mes/día/año; los vencimientos, como día/mes/año.
+- **Control:** los lotes de cada producto deben sumar su «Total por Lotes» y los productos leídos deben ser la «Cantidad de Productos»; si no, **no se guarda**. Que SIFA muestre otra «existencia real» solo se avisa.
+- **Sin valor en colones:** se guarda 0 (hoy ninguna pantalla muestra el valor del lote).
+- **Mismo lote, número recortado o completo** (`alinearLotes`): mismo producto y vencimiento y el recortado de 7 caracteres es el inicio del completo. El lote guardado pasa a su número completo conservando ingreso, gestión y estado (se borra el documento viejo), sin figurar como salido ni nuevo ni registrarse otra vez como vencido. Si SIFA había juntado varios, la cantidad se reparte en proporción.
+- **Los dos reportes siguen valiendo**, pero al cargar el de vencimientos sobre lotes completos se avisa que puede dar por agotados lotes que no trae; los recortados que podrían ser varios no se adivinan.
+- **Pruebas:** el lector y la alineación. Con los PDF reales: 533 lotes, 434 productos cuadrados con las existencias; pasar de los lotes recortados reconoce 136, deja 531 sin cambio, agrega los 2 que faltaban y no saca ninguno. **Las pantallas no se probaron en el navegador.**
+
 ## 2026-11-30 · Reporte de consumos de bodega y productos sin cuota en el Pedido al ALDI
 
 **Meta de la persona usuaria:** alimentar a Stocky con PDF para actualizar existencias y vencimientos y analizar el consumo para el pedido mensual (el siguiente se hace el **03/12** y se recibe cerca del **12/12**). Prioridad: que nada quede en 0 y que nada se venza.

@@ -73,6 +73,8 @@ export function VistaPreviaLotes({ resultado, archivo, lotes, revision, dudosas,
   const { cambios, cuadre } = revision;
   const despacho = [resultado.despacho.codigo, resultado.despacho.nombre].filter(Boolean).join(' ');
   const total = resultado.totalDeclarado;
+  const porLote = resultado.fuente === 'existenciasPorLote';
+  const queCuadra = porLote ? 'Los totales por producto' : 'El valor';
   const repetidos = clasificarRepetidos(resultado.repetidos, cuadre);
   const repetidosRevisar = repetidos.filter((r) => r.estado === 'difiere');
   const avisos = [...(revision.fecha.mensaje ? [revision.fecha.mensaje] : []), ...resultado.advertencias];
@@ -82,7 +84,7 @@ export function VistaPreviaLotes({ resultado, archivo, lotes, revision, dudosas,
       <Card className="flex flex-col gap-2">
         <p className="flex items-center gap-2 font-semibold">
           <FileCheck2 aria-hidden className="size-5 text-ok" />
-          Lotes y vencimientos
+          {porLote ? 'Existencias por lote' : 'Vencimientos por lote'}
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-text-muted">Archivo</dt>
@@ -120,11 +122,24 @@ export function VistaPreviaLotes({ resultado, archivo, lotes, revision, dudosas,
         )}
         <div>
           <p className="font-semibold">
-            {resultado.cuadra === true ? 'El valor cuadra con el reporte' : resultado.cuadra === false ? 'El valor NO cuadra: no se puede guardar' : 'No se pudo cuadrar el valor'}
+            {resultado.cuadra === true
+              ? `${queCuadra} ${porLote ? 'cuadran' : 'cuadra'} con el reporte`
+              : resultado.cuadra === false
+                ? `${queCuadra} NO ${porLote ? 'cuadran' : 'cuadra'}: no se puede guardar`
+                : 'No se pudo cuadrar el valor'}
           </p>
           <p className="text-text-muted">
-            Filas leídas: {colones(resultado.sumaValor)}
-            {total !== null && <> · Total general del reporte: {colones(total)}</>}
+            {porLote ? (
+              <>
+                Productos leídos: {new Set(resultado.filas.map((f) => f.codigo)).size}
+                {resultado.productosDeclarados != null && <> · El reporte declara: {resultado.productosDeclarados}</>}
+              </>
+            ) : (
+              <>
+                Filas leídas: {colones(resultado.sumaValor)}
+                {total !== null && <> · Total general del reporte: {colones(total)}</>}
+              </>
+            )}
           </p>
           {resultado.cuadra === false && <p className="mt-1 text-critical">Falta o sobra alguna fila: revisa el PDF antes de volver a intentar.</p>}
         </div>
