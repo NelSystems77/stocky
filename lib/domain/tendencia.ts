@@ -1,102 +1,19 @@
-import { DIAS_MES_PROMEDIO } from './cuotas';
 import type { ConsumoImportado } from './riesgo';
-import type { FechaISO } from './types';
+import { armarTramos, DIAS_MES_PROMEDIO, type Tramos } from './tramos';
 import { deUnidadesBase, TABLA_UD_INICIAL, type TablaUD } from './unidades';
+
+export { armarTramos, DIAS_MINIMOS_PERIODO, type PeriodoDescartado, type Tramo, type Tramos } from './tramos';
 
 /**
  * Tendencia de consumo: el período **más reciente** contra el **promedio de todos los anteriores** (decisión del
- * 1-dic-2026), siempre llevado a un mes para comparar períodos de distinta duración. Pensada para un reporte de consumos
- * por mes; solo informa, no cambia ningún cálculo.
+ * 1-dic-2026), siempre llevado a un mes para comparar períodos de distinta duración. Con un solo período muestra la
+ * **línea base**: el consumo medio mensual de cada producto. Pensada para un reporte de consumos por mes; solo informa.
  */
 
-/** Un período más corto que esto varía demasiado para comparar. */
-export const DIAS_MINIMOS_PERIODO = 14;
 export const UMBRALES_TENDENCIA = [20, 50] as const;
 export const UMBRAL_TENDENCIA_INICIAL = 20;
 
-const dia = (f: FechaISO) => Date.parse(`${f}T00:00:00Z`) / 86_400_000;
-const fechaDe = (d: number): FechaISO => new Date(d * 86_400_000).toISOString().slice(0, 10);
-const inicio = (c: ConsumoImportado): FechaISO => c.desde ?? `${c.periodo.slice(0, 7)}-01`;
 const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
-
-/** Un tramo de tiempo usado en la comparación, sin días repetidos con ningún otro. */
-export interface Tramo {
-  /** Primer y último día que cubre. */
-  desde: FechaISO;
-  hasta: FechaISO;
-  /** Días calendario que cuentan (menos que `desde`–`hasta` si es el resto de un reporte más largo). */
-  dias: number;
-  /** `true` si es lo que queda de un reporte largo al quitarle los períodos más cortos que contiene. */
-  resto: boolean;
-  /** Consumo de cada producto en el tramo, en unidades base. */
-  consumo: Map<string, number>;
-}
-
-export interface PeriodoDescartado {
-  desde: FechaISO;
-  hasta: FechaISO;
-  motivo: 'corto' | 'traslapado' | 'repetido';
-}
-
-export interface Tramos {
-  /** Del más antiguo al más reciente. */
-  tramos: Tramo[];
-  descartados: PeriodoDescartado[];
-}
-
-/**
- * Convierte las cargas en tramos que no se pisan. Se toman primero los períodos cortos (los mensuales); de un reporte
- * largo que los contiene se usa **lo que sobra** (su consumo menos el de los contenidos). Así el de 6 meses sigue
- * sirviendo de base aunque se suban meses incluidos en él. Los que se cruzan a medias no se pueden separar y se descartan.
- */
-export function armarTramos(consumos: ReadonlyMap<string, readonly ConsumoImportado[]>): Tramos {
-  const periodos = new Map<string, { desde: number; hasta: number; consumo: Map<string, number> }>();
-  for (const [codigo, lista] of consumos) {
-    for (const c of lista) {
-      const desde = dia(inicio(c));
-      const hasta = dia(c.periodo);
-      if (!Number.isFinite(c.cantidad) || !(desde <= hasta)) continue;
-      const clave = `${desde}_${hasta}`;
-      let p = periodos.get(clave);
-      if (!p) periodos.set(clave, (p = { desde, hasta, consumo: new Map() }));
-      // Dos reportes del mismo período (de distinto tipo) no se suman: se queda el mayor.
-      p.consumo.set(codigo, Math.max(p.consumo.get(codigo) ?? 0, c.cantidad));
-    }
-  }
-
-  const ordenados = [...periodos.values()].sort((a, b) => a.hasta - a.desde - (b.hasta - b.desde) || b.hasta - a.hasta);
-  const elegidos: { dias: Set<number>; resto: boolean; consumo: Map<string, number> }[] = [];
-  const descartados: PeriodoDescartado[] = [];
-  for (const p of ordenados) {
-    const descartar = (motivo: PeriodoDescartado['motivo']) => descartados.push({ desde: fechaDe(p.desde), hasta: fechaDe(p.hasta), motivo });
-    if (p.hasta - p.desde + 1 < DIAS_MINIMOS_PERIODO) {
-      descartar('corto');
-      continue;
-    }
-    const cruzados = elegidos.filter((e) => [...e.dias].some((d) => d >= p.desde && d <= p.hasta));
-    if (cruzados.some((e) => [...e.dias].some((d) => d < p.desde || d > p.hasta))) {
-      descartar('traslapado');
-      continue;
-    }
-    const libres = new Set<number>();
-    for (let d = p.desde; d <= p.hasta; d++) if (!cruzados.some((e) => e.dias.has(d))) libres.add(d);
-    if (libres.size < DIAS_MINIMOS_PERIODO) {
-      descartar(libres.size === 0 ? 'repetido' : 'traslapado');
-      continue;
-    }
-    const consumo = new Map<string, number>();
-    for (const codigo of new Set([...p.consumo.keys(), ...cruzados.flatMap((e) => [...e.consumo.keys()])])) {
-      const yaContado = cruzados.reduce((s, e) => s + (e.consumo.get(codigo) ?? 0), 0);
-      consumo.set(codigo, redondear(Math.max(0, (p.consumo.get(codigo) ?? 0) - yaContado)));
-    }
-    elegidos.push({ dias: libres, resto: cruzados.length > 0, consumo });
-  }
-
-  const tramos = elegidos
-    .map((e) => ({ desde: fechaDe(Math.min(...e.dias)), hasta: fechaDe(Math.max(...e.dias)), dias: e.dias.size, resto: e.resto, consumo: e.consumo }))
-    .sort((a, b) => a.hasta.localeCompare(b.hasta) || a.desde.localeCompare(b.desde));
-  return { tramos, descartados: descartados.sort((a, b) => a.desde.localeCompare(b.desde)) };
-}
 
 export type GrupoTendencia = 'sube' | 'baja' | 'nuevo' | 'sinMovimiento' | 'estable';
 
@@ -134,9 +51,22 @@ export interface FilaTendencia {
   muyBajo: boolean;
 }
 
+/** Consumo medio mensual de un producto cuando aún no hay con qué compararlo. */
+export interface FilaBase {
+  codigo: string;
+  descripcion: string;
+  ud: string;
+  /** Unidades base en un mes promedio. */
+  mensual: number;
+  enCero: boolean;
+  muyBajo: boolean;
+}
+
 export interface ResultadoTendencia extends Tramos {
   /** Vacío si no hay al menos dos tramos. */
   filas: FilaTendencia[];
+  /** Solo con exactamente un tramo: la referencia contra la que se comparará el próximo. */
+  base: FilaBase[];
 }
 
 function comparar(a: FilaTendencia, b: FilaTendencia): number {
@@ -156,7 +86,8 @@ export function calcularTendencia(
   const armados = armarTramos(consumos);
   const reciente = armados.tramos.at(-1);
   const anteriores = armados.tramos.slice(0, -1);
-  if (!reciente || anteriores.length === 0) return { ...armados, filas: [] };
+  if (!reciente) return { ...armados, filas: [], base: [] };
+  if (anteriores.length === 0) return { ...armados, filas: [], base: lineaBase(productos, reciente, tabla) };
   const diasAntes = anteriores.reduce((s, t) => s + t.dias, 0);
 
   const filas: FilaTendencia[] = [];
@@ -178,7 +109,24 @@ export function calcularTendencia(
       muyBajo: deUnidadesBase(Math.max(antes, ahora), p.ud, tabla) < 1,
     });
   }
-  return { ...armados, filas: filas.sort(comparar) };
+  return { ...armados, filas: filas.sort(comparar), base: [] };
+}
+
+function lineaBase(productos: readonly ProductoTendencia[], tramo: Tramos['tramos'][number], tabla: TablaUD): FilaBase[] {
+  const base: FilaBase[] = [];
+  for (const p of productos) {
+    const mensual = redondear(((tramo.consumo.get(p.codigo) ?? 0) / tramo.dias) * DIAS_MES_PROMEDIO);
+    if (mensual <= 0) continue;
+    base.push({
+      codigo: p.codigo,
+      descripcion: p.descripcion,
+      ud: p.ud,
+      mensual,
+      enCero: p.existencia !== undefined && p.existencia <= 0,
+      muyBajo: deUnidadesBase(mensual, p.ud, tabla) < 1,
+    });
+  }
+  return base.sort((a, b) => a.codigo.localeCompare(b.codigo));
 }
 
 export function notaTendencia(f: Pick<FilaTendencia, 'enCero' | 'muyBajo'>): string {

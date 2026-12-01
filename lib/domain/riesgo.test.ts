@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analizarRiesgo, cargasDeConsumo, normalizarMargen, nivelRiesgo } from './riesgo';
+import { analizarRiesgo, normalizarMargen, nivelRiesgo } from './riesgo';
 
 describe('nivelRiesgo', () => {
   it('crítico si la cobertura no llega al ingreso', () => {
@@ -25,39 +25,10 @@ describe('nivelRiesgo', () => {
   });
 });
 
-describe('cargasDeConsumo', () => {
-  it('cuenta los días hábiles del día 1 del mes hasta la fecha del reporte', () => {
-    // Nov 2026: el 1 es domingo; hábiles del 2 al 6 (5) y del 9 al 12 (4) = 9.
-    expect(cargasDeConsumo([{ periodo: '2026-11-12', cantidad: 900 }])).toEqual([{ cantidad: 900, diasHabiles: 9 }]);
-  });
-  it('un feriado resta un día hábil', () => {
-    expect(cargasDeConsumo([{ periodo: '2026-11-12', cantidad: 900 }], ['2026-11-04'])[0]?.diasHabiles).toBe(8);
-  });
-  it('ordena de la más antigua a la más reciente', () => {
-    const c = cargasDeConsumo([
-      { periodo: '2026-11-12', cantidad: 1 },
-      { periodo: '2026-10-29', cantidad: 2 },
-    ]);
-    expect(c.map((x) => x.cantidad)).toEqual([2, 1]);
-  });
-});
-
-describe('cargas con período propio (consumos de bodega)', () => {
-  it('cuenta los días hábiles entre «desde» y «hasta», no desde el día 1 del mes', () => {
-    // Del 2 al 13 de noviembre de 2026: dos semanas hábiles (10) más el segundo sábado del mes (14) queda fuera.
-    expect(cargasDeConsumo([{ desde: '2026-11-02', periodo: '2026-11-13', cantidad: 900 }])).toEqual([{ cantidad: 900, diasHabiles: 10 }]);
-  });
-  it('seis meses de consumo dan un consumo diario cercano al promedio mensual ÷ 21', () => {
-    const [c] = cargasDeConsumo([{ desde: '2026-05-30', periodo: '2026-11-30', cantidad: 2_095_000 }]);
-    expect(c!.diasHabiles).toBeGreaterThan(125);
-    expect(c!.diasHabiles).toBeLessThan(140);
-  });
-});
-
 describe('analizarRiesgo', () => {
-  // Reporte del jueves 12-nov-2026: 900 unidades en 9 días hábiles = 100 por día.
+  // Reporte del jueves 12-nov-2026 con 100 unidades por día hábil.
   // Faltan 2 días hábiles (vie 13 y sáb 14, segundo sábado) para el ingreso.
-  const base = { consumos: [{ periodo: '2026-11-12', cantidad: 900 }], fechaExistencia: '2026-11-12' };
+  const base = { consumoDiario: 100, fechaExistencia: '2026-11-12' };
 
   it('calcula consumo diario, cobertura y días al ingreso', () => {
     const a = analizarRiesgo({ ...base, existencia: 500 });
@@ -73,20 +44,8 @@ describe('analizarRiesgo', () => {
     expect(analizarRiesgo({ ...base, existencia: 2000 }).nivel).toBe('ok'); // 20 días
   });
   it('sin consumos no hay riesgo ni cobertura', () => {
-    const a = analizarRiesgo({ consumos: [], fechaExistencia: '2026-11-12', existencia: 500 });
+    const a = analizarRiesgo({ consumoDiario: null, fechaExistencia: '2026-11-12', existencia: 500 });
     expect(a).toMatchObject({ consumoDiario: null, cobertura: null, nivel: 'sinConsumo' });
-  });
-  it('usa el promedio de las últimas 4 cargas', () => {
-    const consumos = [
-      { periodo: '2026-10-08', cantidad: 10_000 }, // fuera de la ventana
-      { periodo: '2026-10-15', cantidad: 100 },
-      { periodo: '2026-10-22', cantidad: 100 },
-      { periodo: '2026-10-29', cantidad: 100 },
-      { periodo: '2026-11-12', cantidad: 900 },
-    ];
-    const a = analizarRiesgo({ consumos, fechaExistencia: '2026-11-12', existencia: 1000 });
-    expect(a.consumoDiario).not.toBeNull();
-    expect(a.consumoDiario as number).toBeLessThan(100);
   });
   it('un margen mayor vuelve «riesgo» lo que era «ok»', () => {
     expect(analizarRiesgo({ ...base, existencia: 1100, margen: 7 }).nivel).toBe('ok'); // 11 ≥ 9

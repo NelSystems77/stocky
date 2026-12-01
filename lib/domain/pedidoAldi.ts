@@ -81,7 +81,7 @@ export interface ProductoAldi {
   /** Unidades base: el tope permitido. */
   cuota?: number;
   existencia?: number;
-  /** Unidades base por día hábil (media móvil de las últimas 4 cargas). `null` o sin dato = sin consumo cargado. */
+  /** Unidades base por día hábil (promedio de los últimos 6 meses). `null` o sin dato = sin consumo cargado. */
   consumoDiario?: number | null;
   /** Días hábiles desde la fecha de la existencia hasta el próximo ingreso. Sin dato no se evalúa el aviso. */
   diasAlIngreso?: number | undefined;

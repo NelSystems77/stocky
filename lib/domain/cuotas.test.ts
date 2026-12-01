@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cambioPorcentual, consumoMensual, DIAS_MES_PROMEDIO, MARGEN_CUOTA_INICIAL, MARGENES_CUOTA, notaCuota, redondearCuota, sugerirCuotas, type ProductoCuota } from './cuotas';
+import { cambioPorcentual, DIAS_MES_PROMEDIO, MARGEN_CUOTA_INICIAL, MARGENES_CUOTA, notaCuota, redondearCuota, sugerirCuotas, type ProductoCuota } from './cuotas';
 
 /** Seis meses (30/05 al 30/11/2026 = 185 días). */
 const carga = (cantidad: number) => [{ desde: '2026-05-30', periodo: '2026-11-30', cantidad }];
@@ -14,28 +14,6 @@ describe('margen por defecto', () => {
     expect(MARGEN_CUOTA_INICIAL).toBe(1.35);
     expect(MARGENES_CUOTA).toContain(MARGEN_CUOTA_INICIAL);
     expect(MARGEN_CUOTA_INICIAL * DIAS_MES_PROMEDIO).toBeGreaterThanOrEqual(9 + 28);
-  });
-});
-
-describe('consumo mensual', () => {
-  it('lleva el período a un mes: 6 meses dan cerca del promedio del reporte', () => {
-    const c = consumoMensual(carga(2_095_000))!;
-    expect(c.dias).toBe(185);
-    expect(c.mensual / 100).toBeGreaterThan(3400);
-    expect(c.mensual / 100).toBeLessThan(3500);
-  });
-  it('sin «desde» cuenta desde el día 1 del mes', () => {
-    expect(consumoMensual([{ periodo: '2026-11-10', cantidad: 1000 }])).toEqual({ mensual: 3040, dias: 10 });
-  });
-  it('promedia las últimas 4 cargas y abarca desde la primera', () => {
-    const cargas = [1, 2, 3, 4, 5].map((n) => ({ desde: `2026-0${n}-01`, periodo: `2026-0${n}-10`, cantidad: n * 100 }));
-    const c = consumoMensual(cargas)!;
-    expect(c.mensual).toBeCloseTo(((20 + 30 + 40 + 50) / 4) * 30.4, 4);
-    expect(c.dias).toBeGreaterThan(85);
-  });
-  it('sin cargas, o con un período al revés, no hay dato', () => {
-    expect(consumoMensual([])).toBeNull();
-    expect(consumoMensual([{ desde: '2026-11-30', periodo: '2026-11-01', cantidad: 5 }])).toBeNull();
   });
 });
 
@@ -87,6 +65,6 @@ describe('sugerirCuotas', () => {
     const lista = [prod({ codigo: 'a', cuota: 9000 }), prod({ codigo: 'b', cuota: 0 }), prod({ codigo: 'c', cuota: 2000 }), prod({ codigo: 'd', cuota: 90000 })];
     const r = sugerirCuotas(lista, new Map(lista.map((x) => [x.codigo, alMes(150)])), P);
     expect(r.sugerencias.map((s) => s.codigo)).toEqual(['c', 'a', 'b', 'd']);
-    expect(r.diasDeConsumo).toBe(185);
+    expect(r.diasDeConsumo).toBe(183);
   });
 });

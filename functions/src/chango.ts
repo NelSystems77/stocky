@@ -27,7 +27,8 @@ import { normalizarUmbralesVencimiento } from './dominio/vencimientos.js';
 import { ventanaPedidoAldi } from './dominio/pedidoAldi.js';
 import type { Programado, Seguimiento } from './dominio/pedidosEnvios.js';
 import type { RegistroPreconteo } from './dominio/preconteo.js';
-import { analizarRiesgo, normalizarMargen, type ConsumoImportado } from './dominio/riesgo.js';
+import { promediosDeConsumo } from './dominio/promedioConsumo.js';
+import { analizarRiesgo, normalizarMargen } from './dominio/riesgo.js';
 import { vistaHoy, type Cumplimiento, type Tarea } from './dominio/tareas.js';
 import type { RegistroTraslado } from './dominio/traslados.js';
 import type { RegistroVencido } from './dominio/vencidos.js';
@@ -140,6 +141,7 @@ export async function cargarDatos(db: Firestore, uid: string, unidad: string, mo
   const umbrales = normalizarUmbralesVencimiento(ajustes.umbrales?.vencimiento);
 
   const productos: ProductoChango[] = [];
+  const promedios = promediosDeConsumo(consumos, feriados);
   for (const d of snapExist.docs) {
     const r = ProductoDoc.safeParse(d.data());
     if (!r.success) continue;
@@ -148,7 +150,7 @@ export async function cargarDatos(db: Firestore, uid: string, unidad: string, mo
     productos.push({
       ...p,
       fechaReporte,
-      ...(p.existencia === undefined ? {} : { riesgo: riesgoDe(p.existencia, consumos.get(p.codigo) ?? [], fechaReporte, feriados, margen) }),
+      ...(p.existencia === undefined ? {} : { riesgo: riesgoDe(p.existencia, promedios.get(p.codigo)?.diario, fechaReporte, feriados, margen) }),
     });
   }
 
@@ -225,8 +227,8 @@ export async function cargarDatos(db: Firestore, uid: string, unidad: string, mo
   };
 }
 
-function riesgoDe(existencia: number, consumos: ConsumoImportado[], fechaExistencia: string, feriados: readonly string[], margen: number) {
-  const a = analizarRiesgo({ existencia, consumos, fechaExistencia, feriados, margen });
+function riesgoDe(existencia: number, consumoDiario: number | null | undefined, fechaExistencia: string, feriados: readonly string[], margen: number) {
+  const a = analizarRiesgo({ existencia, consumoDiario, fechaExistencia, feriados, margen });
   return { nivel: a.nivel, cobertura: a.cobertura, diasAlIngreso: a.diasAlIngreso };
 }
 

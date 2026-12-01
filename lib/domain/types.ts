@@ -16,9 +16,3 @@ export type Recurrencia =
   /** 15 días después del tercer jueves (o el siguiente día laborable): carga de existencias para ajustar la proyección (RF-2.6). */
   | { tipo: 'tercerJuevesMas15' };
 
-export interface CargaConsumo {
-  /** Consumo del período en unidades base. */
-  cantidad: number;
-  /** Días hábiles del período cubierto por la carga. */
-  diasHabiles: number;
-}

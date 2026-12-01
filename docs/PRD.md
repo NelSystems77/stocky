@@ -255,9 +255,9 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 
 - **RF-13.1** Está pensada para subir **un reporte de consumos de bodega por mes**; un reporte largo anterior sirve de base.
 - **RF-13.2** Compara el período **más reciente** con el **promedio de todos los anteriores** (ponderado por días), llevado a un mes de 30,4 días.
-- **RF-13.3** Ningún día se cuenta dos veces: se toman primero los períodos cortos y de un reporte largo que los contiene se usa lo que sobra (su consumo menos el de ellos, sin negativos). No se usan los períodos de menos de 14 días ni los que se cruzan a medias; la pantalla dice cuáles compara y cuáles no.
+- **RF-13.3** Ningún día se cuenta dos veces (igual que en el consumo promedio, §6): se toman primero los períodos cortos y de un reporte largo que los contiene se usa lo que sobra (su consumo menos el de ellos, sin negativos). No se usan los períodos de menos de 14 días ni los que se cruzan a medias; la pantalla dice cuáles compara y cuáles no.
 - **RF-13.4** Grupos: sube, baja, estable, nuevo consumo y sin movimiento, con diferencia de 20 % (o 50 %). Se pueden ocultar los productos de menos de 1 UD al mes (activado por defecto) y ver solo medicamentos. Se marca el producto en 0 (su consumo puede verse menor).
-- **RF-13.5** Con un solo período se explica qué falta. Exporta a PDF y Excel.
+- **RF-13.5** Con un solo período (por ejemplo, el reporte de 6 meses) muestra la **línea base**: el consumo medio mensual de cada producto, con búsqueda y filtros; la tendencia aparece al cargar un período nuevo. Exporta a PDF y Excel, también la línea base.
 
 ## 6. Reglas de alertas y notificaciones
 
@@ -265,7 +265,9 @@ Todas las alertas salen de dos números por producto: el consumo diario promedio
 
 **Cálculos base**
 
-- Consumo diario promedio = consumo del período ÷ días hábiles del período (media móvil de las últimas 4 cargas). El período es el que declara el reporte de consumos de bodega; en «Productos en despacho», el mes en curso hasta la fecha del reporte.
+- Consumo diario promedio = consumo de los **últimos 6 meses cargados** (183 días) ÷ los días hábiles de ese tiempo. El período de cada carga es el que declara el reporte de consumos de bodega; en «Productos en despacho», el mes en curso hasta la fecha del reporte.
+- **Ningún día cuenta dos veces** (2026-12-01): si las cargas se traslapan, se toman primero los períodos cortos y de uno largo se usa lo que sobra (si se cruzan a medias, sus días libres, suponiendo consumo parejo). Todos los días pesan igual. El tramo más antiguo entra solo en la parte que cabe en los 6 meses. Un período sin salida cuenta como 0 desde la primera vez que el producto aparece.
+- El consumo mensual (cuotas) es el mismo promedio llevado a un mes de 30,4 días.
 - Días de cobertura = existencia en unidades ÷ consumo diario promedio.
 - Días al próximo ingreso = días hasta el segundo sábado del mes siguiente (o del actual si aún no pasó).
 - Sin consumo registrado: no se calcula riesgo por rotación y la alerta lo indica ("sin datos de consumo").

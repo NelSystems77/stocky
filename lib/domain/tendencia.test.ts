@@ -92,10 +92,14 @@ describe('calcularTendencia', () => {
     // Antes: (3100 + 6000) / 61 días ≈ 149,18 al día.
     expect(calcularTendencia([producto('a')], tres, 20).filas[0]).toMatchObject({ grupo: 'baja', cambio: -33 });
   });
-  it('con un solo período no hay tendencia', () => {
-    const uno = calcularTendencia([producto('a')], new Map([['a', [c(...SEIS, 100)]]]), 20);
+  it('con un solo período da la línea base: el consumo medio mensual, sin tendencia', () => {
+    const uno = calcularTendencia([producto('a'), producto('b')], new Map([['a', [c(...SEIS, 185000)]]]), 20);
     expect(uno.filas).toEqual([]);
     expect(uno.tramos).toHaveLength(1);
+    expect(uno.base).toEqual([{ codigo: 'a', descripcion: 'a', ud: 'CN', mensual: 30400, enCero: false, muyBajo: false }]);
+  });
+  it('con dos períodos ya no hay línea base', () => {
+    expect(r.base).toEqual([]);
   });
   it('muestra el promedio mensual con un decimal', () => {
     expect(enUDAlMes(12258.064, 'CN')).toBe(122.6);

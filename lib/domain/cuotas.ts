@@ -1,5 +1,5 @@
+import { promediosDeConsumo } from './promedioConsumo';
 import type { ConsumoImportado } from './riesgo';
-import type { FechaISO } from './types';
 import { aUnidadesBase, deUnidadesBase, TABLA_UD_INICIAL, type TablaUD } from './unidades';
 
 /**
@@ -11,11 +11,9 @@ import { aUnidadesBase, deUnidadesBase, TABLA_UD_INICIAL, type TablaUD } from '.
  * (puede haber consumido poco justo por estar agotado) ni la de uno sin consumo registrado: esos quedan «por revisar».
  */
 
-/** Días de un mes promedio: así seis meses dan el mismo promedio que imprime el reporte de consumos. */
-export const DIAS_MES_PROMEDIO = 30.4;
+export { DIAS_MES_PROMEDIO } from './tramos';
 /** Con menos días de consumo que estos (unos 3 meses) la sugerencia es poco confiable. */
 export const DIAS_MINIMOS_CONSUMO = 85;
-const CARGAS = 4;
 
 export const MARGENES_CUOTA = [1, 1.35, 1.5] as const;
 /**
@@ -25,27 +23,6 @@ export const MARGENES_CUOTA = [1, 1.35, 1.5] as const;
 export const MARGEN_CUOTA_INICIAL = 1.35;
 /** Diferencia mínima (en %) entre la cuota y la sugerida para proponer un cambio. */
 export const UMBRALES_CUOTA = [10, 20, 50] as const;
-
-const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
-const dia = (f: FechaISO) => Date.parse(`${f}T00:00:00Z`) / 86_400_000;
-const inicio = (c: ConsumoImportado): FechaISO => c.desde ?? `${c.periodo.slice(0, 7)}-01`;
-
-export interface ConsumoMensual {
-  /** Unidades base en un mes promedio. */
-  mensual: number;
-  /** Días calendario que abarcan las cargas usadas. */
-  dias: number;
-}
-
-/** Promedio del consumo de las últimas 4 cargas, llevado a un mes. `null` sin cargas. */
-export function consumoMensual(consumos: readonly ConsumoImportado[]): ConsumoMensual | null {
-  const cargas = [...consumos].sort((a, b) => a.periodo.localeCompare(b.periodo)).slice(-CARGAS);
-  const validas = cargas.filter((c) => Number.isFinite(c.cantidad) && inicio(c) <= c.periodo);
-  if (validas.length === 0) return null;
-  const porDia = validas.reduce((s, c) => s + Math.max(0, c.cantidad) / (dia(c.periodo) - dia(inicio(c)) + 1), 0) / validas.length;
-  const primero = validas.reduce((m, c) => (inicio(c) < m ? inicio(c) : m), inicio(validas[0]!));
-  return { mensual: redondear(porDia * DIAS_MES_PROMEDIO), dias: dia(validas.at(-1)!.periodo) - dia(primero) + 1 };
-}
 
 /** Redondea hacia arriba en la UD del producto: entero, o un decimal si es menor que 10. Devuelve unidades base. */
 export function redondearCuota(base: number, ud: string, tabla: TablaUD = TABLA_UD_INICIAL): number {
@@ -96,7 +73,7 @@ export interface ResultadoCuotas {
   sugerencias: SugerenciaCuota[];
   /** Productos cuya cuota está dentro de la diferencia tolerada. */
   bien: number;
-  /** Días que abarca el consumo más largo usado (0 sin datos). */
+  /** Días en que se basa el promedio más amplio (0 sin datos; hasta 183). */
   diasDeConsumo: number;
 }
 
@@ -122,8 +99,9 @@ export function sugerirCuotas(
   tabla: TablaUD = TABLA_UD_INICIAL,
 ): ResultadoCuotas {
   const r: ResultadoCuotas = { sugerencias: [], bien: 0, diasDeConsumo: 0 };
+  const promedios = promediosDeConsumo(consumos);
   for (const x of productos) {
-    const dato = consumoMensual(consumos.get(x.codigo) ?? []);
+    const dato = promedios.get(x.codigo);
     if (dato) r.diasDeConsumo = Math.max(r.diasDeConsumo, dato.dias);
     const cuota = x.cuota !== undefined && x.cuota > 0 ? x.cuota : 0;
     const enCero = x.existencia !== undefined && x.existencia <= 0;

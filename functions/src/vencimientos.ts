@@ -2,7 +2,8 @@ import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { hoyCostaRica } from './dominio/calendario.js';
 import { ultimaCargaLotes, type LoteGuardado } from './dominio/lotes.js';
-import { analizarRiesgo, IMPORTACIONES_A_REVISAR, TIPOS_CON_CONSUMO, type ConsumoImportado } from './dominio/riesgo.js';
+import { promediosDeConsumo } from './dominio/promedioConsumo.js';
+import { analizarRiesgo, CARGAS_CONSUMO, IMPORTACIONES_A_REVISAR, TIPOS_CON_CONSUMO, type ConsumoImportado } from './dominio/riesgo.js';
 import {
   evaluarVencimientos,
   ingresosSinSumar,
@@ -60,11 +61,11 @@ export async function leerLotesYExistencias(db: Firestore, uid: string): Promise
   return datos;
 }
 
-/** Consumos de las últimas 4 cargas con consumo, por código (igual que el cliente). */
+/** Consumos de las cargas recientes con consumo, por código (igual que el cliente). */
 export async function consumosRecientes(db: Firestore, uid: string): Promise<Map<string, ConsumoImportado[]>> {
   const base = db.doc(`usuarios/${uid}`);
   const imp = await base.collection('importaciones').orderBy('fechaReporte', 'desc').limit(IMPORTACIONES_A_REVISAR).get();
-  const ids = imp.docs.filter((d) => TIPOS_CON_CONSUMO.includes(d.get('tipoReporte') as string)).slice(0, 4).map((d) => d.id);
+  const ids = imp.docs.filter((d) => TIPOS_CON_CONSUMO.includes(d.get('tipoReporte') as string)).slice(0, CARGAS_CONSUMO).map((d) => d.id);
   const mapa = new Map<string, ConsumoImportado[]>();
   if (ids.length === 0) return mapa;
   const snap = await base.collection('consumos').where('importacionId', 'in', ids).get();
@@ -98,12 +99,13 @@ export async function evaluarCuenta(
 
   const consumos = new Map<string, number | null>();
   const existencias = new Map<string, ExistenciaReal>();
+  const promedios = promediosDeConsumo(consumosPorCodigo, p.feriados);
   for (const e of guardadas) {
     if (e.existencia === undefined) continue;
     existencias.set(e.codigo, { existencia: e.existencia, fecha: e.fecha });
     consumos.set(
       e.codigo,
-      analizarRiesgo({ existencia: e.existencia, consumos: consumosPorCodigo.get(e.codigo) ?? [], fechaExistencia: e.fecha, feriados: p.feriados, margen: p.margen }).consumoDiario,
+      analizarRiesgo({ existencia: e.existencia, consumoDiario: promedios.get(e.codigo)?.diario, fechaExistencia: e.fecha, feriados: p.feriados, margen: p.margen }).consumoDiario,
     );
   }
 
