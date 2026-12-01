@@ -64,7 +64,7 @@ R lunes y último jueves del mes · C martes · V, Z y pedido semanal 772 miérc
 - **App Check fase 2** (`enforceAppCheck`): solo tras revisar Firebase Console → App Check → Métricas y con visto bueno explícito.
 
 ### Orden vigente (fijado por la persona usuaria el 2026-12-01)
-1. ~~**Contar por lote** en el conteo físico~~ → hecho en la rama `conteo-por-lote` (aún sin fusionar). Probado en local con emuladores; falta probarlo en el celular con datos reales y revisar a la vista el PDF por lote.
+1. ~~**Contar por lote** en el conteo físico~~ → hecho (rama `conteo-por-lote`, 2026-12-01). Probado en local con emuladores; falta probarlo en el celular con datos reales y revisar a la vista el PDF por lote.
 2. **Aviso push** de entregas sin recibir y de diferencias entre lotes y existencias (el segundo se había descartado antes; ahora se pide).
 3. **Fase 5:** acciones por voz en Chango IA, carga mensual de todos los reportes en un solo paso y tendencia de consumo.
 
