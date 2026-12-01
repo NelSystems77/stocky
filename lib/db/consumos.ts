@@ -1,11 +1,8 @@
 import { collection, getDocs, limit, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
 import { z } from 'zod';
 import { hoyCostaRica } from '@/lib/domain/calendario';
-import { IMPORTACIONES_A_REVISAR, TIPOS_CON_CONSUMO, type ConsumoImportado } from '@/lib/domain/riesgo';
+import { CARGAS_CONSUMO, IMPORTACIONES_A_REVISAR, TIPOS_CON_CONSUMO, type ConsumoImportado } from '@/lib/domain/riesgo';
 import { firestore } from '@/lib/firebase';
-
-/** Cuántas cargas de consumo se leen (la media móvil usa las últimas 4). */
-const CARGAS = 4;
 
 /** Cargas que se leen para la tendencia (un año de reportes mensuales y el de base) y entre cuántas importaciones se buscan. */
 const CARGAS_HISTORIAL = 18;
@@ -23,7 +20,7 @@ const ConsumoSchema = z.object({
 });
 
 /**
- * Consumos de las últimas 4 cargas con consumo (consumos de bodega o «Productos en despacho»), agrupados por código.
+ * Consumos de las cargas recientes con consumo (consumos de bodega o «Productos en despacho»), agrupados por código.
  * Solo se leen esas cargas (no todo el historial) para cuidar las lecturas de Firestore.
  */
 export function suscribirConsumosRecientes(uid: string, alCambiar: (porCodigo: Map<string, ConsumoImportado[]>) => void): Unsubscribe {
@@ -37,7 +34,7 @@ export function suscribirConsumosRecientes(uid: string, alCambiar: (porCodigo: M
     (snap) => {
       const ids = snap.docs
         .filter((d) => TIPOS_CON_CONSUMO.includes(d.get('tipoReporte') as string))
-        .slice(0, CARGAS)
+        .slice(0, CARGAS_CONSUMO)
         .map((d) => d.id);
       if (ids.join(',') === clave) return;
       clave = ids.join(',');

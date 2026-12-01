@@ -1,6 +1,6 @@
-import { diasHabilesAlIngreso, diasHabilesEntre } from './calendario';
-import { cobertura, consumoDiarioPromedio } from './consumo';
-import type { CargaConsumo, FechaISO } from './types';
+import { diasHabilesAlIngreso } from './calendario';
+import { cobertura } from './consumo';
+import type { FechaISO } from './types';
 
 /** Días de margen sobre el próximo ingreso para considerar un producto «en riesgo» (regla A4). Editable en Ajustes. */
 export const MARGEN_RIESGO_INICIAL = 7;
@@ -18,7 +18,10 @@ export type NivelRiesgo = 'agotado' | 'critico' | 'riesgo' | 'ok' | 'sinConsumo'
 export const TIPOS_CON_CONSUMO: readonly string[] = ['productosEnDespacho', 'consumosBodega'];
 
 /** Importaciones recientes que se revisan para encontrar las cargas de consumo (entre ellas hay existencias y lotes). */
-export const IMPORTACIONES_A_REVISAR = 60;
+export const IMPORTACIONES_A_REVISAR = 120;
+
+/** Cargas de consumo que se leen: de sobra para cubrir los 6 meses del promedio (mensuales más el reporte de base). */
+export const CARGAS_CONSUMO = 12;
 
 export interface ConsumoImportado {
   /** Último día que cubre el consumo. */
@@ -27,16 +30,6 @@ export interface ConsumoImportado {
   desde?: FechaISO | undefined;
   /** Consumo entre `desde` y `periodo`, en unidades base. */
   cantidad: number;
-}
-
-/**
- * Días hábiles que cubre cada carga: de `desde` a `periodo`. «Productos en despacho» no trae `desde` porque es el
- * acumulado del **mes en curso** (decisión del 15-nov-2026). Salen de la más antigua a la más reciente.
- */
-export function cargasDeConsumo(consumos: readonly ConsumoImportado[], feriados: readonly FechaISO[] = []): CargaConsumo[] {
-  return [...consumos]
-    .sort((a, b) => a.periodo.localeCompare(b.periodo))
-    .map((c) => ({ cantidad: c.cantidad, diasHabiles: diasHabilesEntre(c.desde ?? `${c.periodo.slice(0, 7)}-01`, c.periodo, feriados) }));
 }
 
 /**
@@ -54,7 +47,7 @@ export function nivelRiesgo(existencia: number, coberturaDias: number | null, di
 }
 
 export interface AnalisisRiesgo {
-  /** Unidades base por día hábil, media móvil de las últimas 4 cargas. `null` sin consumo. */
+  /** Unidades base por día hábil (promedio de los últimos 6 meses, ver `promediosDeConsumo`). `null` sin consumo. */
   consumoDiario: number | null;
   /** Días hábiles que alcanza la existencia. `null` sin consumo. */
   cobertura: number | null;
@@ -69,13 +62,14 @@ export interface AnalisisRiesgo {
  */
 export function analizarRiesgo(p: {
   existencia: number;
-  consumos: readonly ConsumoImportado[];
+  /** Promedio de `promediosDeConsumo`; `null` o sin dato = sin consumo cargado. */
+  consumoDiario: number | null | undefined;
   fechaExistencia: FechaISO;
   feriados?: readonly FechaISO[];
   margen?: number;
 }): AnalisisRiesgo {
   const feriados = p.feriados ?? [];
-  const consumoDiario = consumoDiarioPromedio(cargasDeConsumo(p.consumos, feriados));
+  const consumoDiario = p.consumoDiario ?? null;
   const cob = cobertura(p.existencia, consumoDiario);
   const diasAlIngreso = diasHabilesAlIngreso(p.fechaExistencia, feriados);
   return { consumoDiario, cobertura: cob, diasAlIngreso, nivel: nivelRiesgo(p.existencia, cob, diasAlIngreso, p.margen) };

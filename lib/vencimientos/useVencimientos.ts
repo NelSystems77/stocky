@@ -44,7 +44,7 @@ export interface EstadoVencimientos {
 
 /**
  * Lotes con su proyección (RF-2.6) y alertas A1/A2, en vivo. El consumo diario sale del mismo análisis de riesgo
- * (media móvil de las últimas 4 cargas de consumo); la existencia real, del último reporte de existencias.
+ * (promedio de los últimos 6 meses de consumo); la existencia real, del último reporte de existencias.
  */
 export function useVencimientos(): EstadoVencimientos {
   const { estado } = useAuth();

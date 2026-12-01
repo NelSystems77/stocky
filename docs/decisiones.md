@@ -557,3 +557,15 @@ Cambia la regla «en esta versión no ejecuta acciones» (CLAUDE.md §9): la per
 - **PRD:** se agregó M13 y se actualizaron la navegación, §7 y §11, a pedido de la persona usuaria.
 - **Pruebas:** dominio y reporte (Vitest); pantalla en local con emuladores. **No se probó en el celular ni con reportes reales.**
 
+## 2026-12-01 · Consumo promedio sin traslapes y línea base
+
+Reemplaza la «media móvil de las últimas 4 cargas», a pedido de la persona usuaria (se actualizaron CLAUDE.md §5 y el PRD §6 y M13): las cargas que se traslapaban contaban dos veces y un mes pesaba igual que seis.
+
+- **Ventana (decisión de la persona usuaria):** el consumo de los **últimos 6 meses** (183 días) cargados. El tramo más antiguo entra solo en la parte que cabe.
+- **Cada día cuenta una vez y todos pesan igual:** consumo del tramo ÷ sus días (por día hábil para riesgo y pedido; por mes de 30,4 días para cuotas). De un reporte largo que contiene meses ya contados se usa lo que sobra; si dos períodos se cruzan a medias, se reparte parejo y se usan los días libres. Se usan también los períodos cortos («Productos en despacho»).
+- **Ceros:** un período sin salida de un producto cuenta como 0 desde la primera vez que el producto aparece (antes se ignoraba, así que **los productos de salida esporádica quedan con un consumo menor que antes**). Los meses anteriores a su primera aparición no se cuentan.
+- **Con solo el reporte de 6 meses las cifras no cambian** respecto de lo anterior.
+- **Línea base (petición de la persona usuaria):** con un solo período, Tendencia muestra el consumo medio mensual de cada producto, con búsqueda, filtros y PDF/Excel. La tendencia aparece al cargar un período nuevo.
+- Se leen hasta 12 cargas de consumo (antes 4) y se revisan 120 importaciones.
+- **Pruebas:** `promedioConsumo.test.ts` y las de riesgo, cuotas y tendencia; pantalla de línea base y Pedido al ALDI en local. **No se probó con los reportes reales.**
+

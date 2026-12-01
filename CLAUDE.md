@@ -127,7 +127,7 @@ Ningún cliente puede escribir claims ni su propio `role`. Crear, desactivar y r
 
 - **Códigos:** `X-XX-XX-XXXX` o `XXX-XX-XXXX` (ej. `110-16-0010`). Normalizar antes de comparar.
 - **UD:** `CN` = cientos (`1.5 CN = 150` unidades). FC, TR, tubo, ampolla, frasco: factor 1 salvo que la tabla editable de UD diga otra cosa.
-- **Consumo diario** = consumo del período ÷ días hábiles; media móvil de las últimas 4 cargas.
+- **Consumo diario** = consumo de los **últimos 6 meses cargados** ÷ sus días hábiles (`lib/domain/promedioConsumo.ts`). Cada día cuenta una sola vez aunque las cargas se traslapen (de un reporte largo se usa lo que sobra) y todos pesan igual. Un período sin salida cuenta como 0 desde la primera vez que el producto aparece. Las cuotas usan el mismo promedio llevado a un mes de 30,4 días.
 - **Cobertura** = existencia en unidades ÷ consumo diario. Sin consumo → `null` (nunca dividir entre cero).
 - **Próximo ingreso** = segundo sábado del mes (actual si no ha pasado, si no el siguiente).
 - **Reglas A1–A8** exactamente como en `docs/PRD.md` §6. Umbrales leídos de los ajustes del usuario.

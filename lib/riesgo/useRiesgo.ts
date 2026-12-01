@@ -6,6 +6,7 @@ import { suscribirConsumosRecientes } from '@/lib/db/consumos';
 import type { Existencia } from '@/lib/db/existencias';
 import { suscribirUsuario } from '@/lib/db/usuario';
 import { hoyCostaRica } from '@/lib/domain/calendario';
+import { promediosDeConsumo } from '@/lib/domain/promedioConsumo';
 import { analizarRiesgo, MARGEN_RIESGO_INICIAL, type AnalisisRiesgo, type ConsumoImportado } from '@/lib/domain/riesgo';
 import type { FechaISO } from '@/lib/domain/types';
 
@@ -35,13 +36,14 @@ export function useRiesgo(existencias: readonly Existencia[] | undefined): Estad
   return useMemo(() => {
     const riesgos = new Map<string, AnalisisRiesgo>();
     if (!existencias || !consumos) return { riesgos, hayConsumos: undefined };
+    const promedios = promediosDeConsumo(consumos, ajustes.feriados);
     for (const e of existencias) {
       if (e.existencia === undefined) continue;
       riesgos.set(
         e.codigo,
         analizarRiesgo({
           existencia: e.existencia,
-          consumos: consumos.get(e.codigo) ?? [],
+          consumoDiario: promedios.get(e.codigo)?.diario,
           fechaExistencia: hoyCostaRica(e.actualizadoEn.toDate()),
           feriados: ajustes.feriados,
           margen: ajustes.margen,

@@ -27,7 +27,7 @@ import {
   type GrupoTendencia,
   type PeriodoDescartado,
 } from '@/lib/domain/tendencia';
-import { reporteTendencia, textoTramo } from '@/lib/reports/tendencia';
+import { reporteLineaBase, reporteTendencia, textoTramo } from '@/lib/reports/tendencia';
 
 const PAGINA = 50;
 
@@ -88,6 +88,13 @@ export default function TendenciaPantalla() {
     return c;
   }, [filtradas]);
   const lista = useMemo(() => filtradas.filter((f) => f.grupo === grupo), [filtradas, grupo]);
+  const base = useMemo(
+    () =>
+      (calculado?.base ?? []).filter(
+        (f) => (!soloMedicamentos || esMedicamento(f.codigo)) && (!ocultarBajos || !f.muyBajo) && coincide(consulta, f.codigo, f.descripcion),
+      ),
+    [calculado, consulta, soloMedicamentos, ocultarBajos],
+  );
 
   if (estado.fase !== 'listo' || !uid) return null;
   if (!es771) {
@@ -98,14 +105,45 @@ export default function TendenciaPantalla() {
     );
   }
   const sesion = estado.sesion;
-  const armar = (items: typeof filtradas) => () =>
-    reporteTendencia(items, { umbral, tramos: calculado?.tramos ?? [] }, { usuario: sesion.nombre, unidad: sesion.unidad ?? '', generadoEn: new Date() }, hoyCostaRica());
+  const emisor = () => ({ usuario: sesion.nombre, unidad: sesion.unidad ?? '', generadoEn: new Date() });
+  const armar = (items: typeof filtradas) => () => reporteTendencia(items, { umbral, tramos: calculado?.tramos ?? [] }, emisor(), hoyCostaRica());
   const reiniciar = () => setVisibles(PAGINA);
   const chip = (activo: boolean) =>
     `min-h-11 shrink-0 rounded-full px-4 text-sm transition duration-200 ${activo ? 'bg-accent font-semibold text-bg' : 'bg-surface-2 text-text-muted'}`;
   const alMes = (base: number, ud: string) => formatearNumero(enUDAlMes(base, ud));
   const reciente = calculado?.tramos.at(-1);
   const hayTendencia = calculado !== null && calculado.tramos.length >= 2;
+
+  // La búsqueda y los filtros sirven igual para la línea base y para la tendencia.
+  const filtros = (
+    <>
+      <label className="flex items-center gap-2 rounded-2xl bg-surface-2 px-3">
+        <Search aria-hidden className="size-4 text-text-muted" />
+        <input
+          type="search"
+          aria-label="Buscar por código o nombre"
+          placeholder="Buscar por código o nombre"
+          value={consulta}
+          onChange={(e) => { setConsulta(e.target.value); reiniciar(); }}
+          className="min-h-11 w-full bg-transparent text-text placeholder:text-text-muted"
+        />
+      </label>
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" className="size-5 accent-[#2DD4BF]" checked={soloMedicamentos} onChange={(e) => { setSoloMedicamentos(e.target.checked); reiniciar(); }} />
+        Solo medicamentos
+      </label>
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" className="size-5 accent-[#2DD4BF]" checked={ocultarBajos} onChange={(e) => { setOcultarBajos(e.target.checked); reiniciar(); }} />
+        Ocultar consumos muy bajos (menos de 1 UD al mes)
+      </label>
+    </>
+  );
+  const verMas = (total: number) =>
+    total > visibles && (
+      <button type="button" onClick={() => setVisibles((v) => v + PAGINA)} className="min-h-11 rounded-2xl bg-surface-2 text-sm font-semibold">
+        Mostrar más ({total - visibles})
+      </button>
+    );
 
   return (
     <Pantalla titulo="Tendencia de consumo">
@@ -114,7 +152,7 @@ export default function TendenciaPantalla() {
         Inventario
       </Link>
       <p className="text-sm text-text-muted">
-        Compara el consumo del período más reciente con el promedio de los anteriores, llevado a un mes. Funciona mejor subiendo el reporte de consumos de bodega de cada mes.
+        Muestra el consumo medio mensual y, cuando hay un período nuevo, lo compara con el promedio de los anteriores. Funciona mejor subiendo el reporte de consumos de bodega de cada mes.
       </p>
 
       {consumos === null ? (
@@ -142,9 +180,12 @@ export default function TendenciaPantalla() {
                   </ul>
                 </>
               ) : (
-                <p>
-                  Solo hay un período: {textoTramo(calculado.tramos[0]!)}.
-                </p>
+                <>
+                  <p>
+                    <span className="font-semibold">Línea base:</span> {textoTramo(calculado.tramos[0]!)}.
+                  </p>
+                  <p className="text-text-muted">Es la referencia. La tendencia (si sube o baja) aparece al cargar el consumo de un mes nuevo.</p>
+                </>
               )}
               {calculado.descartados.length > 0 && (
                 <details className="text-xs text-text-muted">
@@ -161,14 +202,48 @@ export default function TendenciaPantalla() {
             </Card>
           )}
 
-          {!hayTendencia ? (
+          {calculado.tramos.length === 0 ? (
             <Card className="text-sm text-text-muted">
-              Para ver la tendencia necesitas al menos dos períodos de consumo que no se repitan, por ejemplo el reporte del mes siguiente.{' '}
+              Aún no hay un período de consumo que sirva (de al menos {DIAS_MINIMOS_PERIODO} días).{' '}
               <Link href="/importar/" className="font-semibold text-accent">
                 Importar reportes
               </Link>
               .
             </Card>
+          ) : !hayTendencia ? (
+            <>
+              {filtros}
+              <section aria-label="Exportar" className="flex flex-col gap-2 rounded-2xl bg-surface p-3">
+                <h2 className="text-sm font-semibold">Consumo medio mensual ({base.length})</h2>
+                <BotonesExportar deshabilitado={base.length === 0} armar={() => reporteLineaBase(base, calculado.tramos[0]!, emisor(), hoyCostaRica())} />
+              </section>
+              {base.length === 0 ? (
+                <Card className="text-center text-sm text-text-muted">Ningún producto coincide.</Card>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {base.slice(0, visibles).map((f) => {
+                    const nota = notaTendencia(f);
+                    return (
+                      <li key={f.codigo} className="flex flex-col gap-1 rounded-2xl bg-surface p-3">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm">{f.codigo}</span>
+                          <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">{f.ud}</span>
+                        </p>
+                        <p className="truncate text-sm">{f.descripcion}</p>
+                        <p className="text-sm tabular-nums">
+                          Al mes:{' '}
+                          <strong>
+                            {alMes(f.mensual, f.ud)} {f.ud}
+                          </strong>
+                        </p>
+                        {nota && <p className="text-xs text-warning">{nota}</p>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {verMas(base.length)}
+            </>
           ) : (
             <>
               <div className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
@@ -182,25 +257,7 @@ export default function TendenciaPantalla() {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 rounded-2xl bg-surface-2 px-3">
-                <Search aria-hidden className="size-4 text-text-muted" />
-                <input
-                  type="search"
-                  aria-label="Buscar por código o nombre"
-                  placeholder="Buscar por código o nombre"
-                  value={consulta}
-                  onChange={(e) => { setConsulta(e.target.value); reiniciar(); }}
-                  className="min-h-11 w-full bg-transparent text-text placeholder:text-text-muted"
-                />
-              </label>
-              <label className="flex min-h-11 items-center gap-3 text-sm">
-                <input type="checkbox" className="size-5 accent-[#2DD4BF]" checked={soloMedicamentos} onChange={(e) => { setSoloMedicamentos(e.target.checked); reiniciar(); }} />
-                Solo medicamentos
-              </label>
-              <label className="flex min-h-11 items-center gap-3 text-sm">
-                <input type="checkbox" className="size-5 accent-[#2DD4BF]" checked={ocultarBajos} onChange={(e) => { setOcultarBajos(e.target.checked); reiniciar(); }} />
-                Ocultar consumos muy bajos (menos de 1 UD al mes)
-              </label>
+              {filtros}
 
               <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Tendencia">
                 {ORDEN_TENDENCIA.map((g) => (
@@ -249,11 +306,7 @@ export default function TendenciaPantalla() {
                   })}
                 </ul>
               )}
-              {lista.length > visibles && (
-                <button type="button" onClick={() => setVisibles((v) => v + PAGINA)} className="min-h-11 rounded-2xl bg-surface-2 text-sm font-semibold">
-                  Mostrar más ({lista.length - visibles})
-                </button>
-              )}
+              {verMas(lista.length)}
             </>
           )}
         </>

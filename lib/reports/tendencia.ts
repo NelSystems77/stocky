@@ -1,7 +1,7 @@
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { formatearNumero } from '@/lib/domain/formato';
-import { enUDAlMes, ETIQUETA_TENDENCIA, notaTendencia, textoCambio, type FilaTendencia, type Tramo } from '@/lib/domain/tendencia';
+import { enUDAlMes, ETIQUETA_TENDENCIA, notaTendencia, textoCambio, type FilaBase, type FilaTendencia, type Tramo } from '@/lib/domain/tendencia';
 import type { FechaISO } from '@/lib/domain/types';
 import type { Emisor } from './construir';
 import type { DatosReporte } from './tipos';
@@ -48,5 +48,21 @@ export function reporteTendencia(lista: readonly FilaTendencia[], m: MetaTendenc
     columnasNumericas: [3, 4, 5],
     resumen: [`Productos en la lista: ${lista.length}`],
     nombreArchivo: `tendencia_consumo_${hoy.replaceAll('-', '')}`,
+  };
+}
+
+/** Línea base (un solo período): consumo medio mensual de cada producto, contra el que se comparará el próximo. */
+export function reporteLineaBase(lista: readonly FilaBase[], tramo: Tramo, e: Emisor, hoy: FechaISO): DatosReporte {
+  return {
+    titulo: 'Consumo medio mensual (línea base)',
+    usuario: e.usuario,
+    unidad: e.unidad,
+    generadoEn: e.generadoEn,
+    detalle: [`Período: ${textoTramo(tramo)}`, 'Cantidades por mes. La tendencia se verá al cargar el consumo de un mes nuevo.'],
+    columnas: ['Código', 'Descripción', 'UD', 'Consumo al mes', 'Nota'],
+    filas: lista.map((f) => [f.codigo, f.descripcion, f.ud, formatearNumero(enUDAlMes(f.mensual, f.ud)), notaTendencia(f)]),
+    columnasNumericas: [3],
+    resumen: [`Productos en la lista: ${lista.length}`],
+    nombreArchivo: `consumo_mensual_${hoy.replaceAll('-', '')}`,
   };
 }
