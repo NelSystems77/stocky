@@ -24,12 +24,13 @@ import type { RegistroDanado } from './dominio/danados.js';
 import { normalizarFeriados } from './dominio/feriados.js';
 import { normalizarUmbralesVencimiento } from './dominio/vencimientos.js';
 import { ventanaPedidoAldi } from './dominio/pedidoAldi.js';
+import type { Programado, Seguimiento } from './dominio/pedidosEnvios.js';
 import type { RegistroPreconteo } from './dominio/preconteo.js';
 import { analizarRiesgo, normalizarMargen, type ConsumoImportado } from './dominio/riesgo.js';
 import { vistaHoy, type Cumplimiento, type Tarea } from './dominio/tareas.js';
 import type { RegistroTraslado } from './dominio/traslados.js';
 import type { RegistroVencido } from './dominio/vencidos.js';
-import { CumplimientoSchema, TareaSchema } from './tick.js';
+import { CumplimientoSchema, ProgramadoSchema, SeguimientoSchema, TareaSchema } from './tick.js';
 import { consumosRecientes, evaluarCuenta } from './vencimientos.js';
 
 export const PeticionChango = z.object({
@@ -184,10 +185,29 @@ export async function cargarDatos(db: Firestore, uid: string, unidad: string, mo
     pedidoAldi = { ventana: ventanaPedidoAldi(hoy, feriados), ultimo: r?.success ? (r.data as PedidoAldiChango['ultimo']) : null };
   }
 
+  // Agenda de pedidos y envíos: cada clase solo si la cuenta tiene su módulo.
+  let agenda: DatosChango['agenda'];
+  if (puede('pedidos') || puede('envios')) {
+    const [snapPedidos, snapEnvios, snapSeg] = await Promise.all([
+      puede('pedidos') ? base.collection('tiposPedido').get() : vacio,
+      puede('envios') ? base.collection('puestos').get() : vacio,
+      // Con el mismo margen que los avisos: cubre lo atrasado y lo cerrado por adelantado.
+      base.collection('seguimientos').where('fecha', '>=', sumarDias(hoy, -14)).get(),
+    ]);
+    const programados = (
+      [
+        [snapPedidos, 'pedido'],
+        [snapEnvios, 'envio'],
+      ] as const
+    ).flatMap(([snap, clase]) => leer(snap.docs, ProgramadoSchema).map((p) => ({ ...p, clase }) as unknown as Programado));
+    agenda = { programados, seguimientos: leer(snapSeg.docs, SeguimientoSchema) as unknown as Seguimiento[], feriados };
+  }
+
   return {
     hoy,
     unidad,
     productos,
+    ...(agenda ? { agenda } : {}),
     ...(pedidoAldi ? { pedidoAldi } : {}),
     agotados: leer(snapAgot.docs, AgotadoDoc) as unknown as RegistroAgotado[],
     tareasHoy: vista.hoy.map((o) => ({ titulo: o.titulo, hora: o.hora, fecha: o.fechaVence })),

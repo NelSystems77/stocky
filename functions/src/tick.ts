@@ -63,7 +63,7 @@ export const ProgramadoSchema = z.object({
   desde: Fecha,
   notas: z.string(),
 });
-const SeguimientoSchema = z.object({ programadoId: z.string(), fecha: Fecha, estado: z.enum(['en_tramite', 'enviado']) });
+export const SeguimientoSchema = z.object({ programadoId: z.string(), fecha: Fecha, estado: z.enum(['en_tramite', 'enviado']) });
 
 export interface Envio {
   tokens: string[];

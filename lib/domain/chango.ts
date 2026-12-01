@@ -1,8 +1,21 @@
 import { diasAgotado, type RegistroAgotado } from './agotados';
 import { normalizarBusqueda } from './busqueda';
 import { danadosDelMes, ETIQUETA_MOTIVO, ordenarDanados, totalesDanados, type RegistroDanado } from './danados';
+import { sumarDias, diaSemana } from './calendario';
 import { formatearEnUD, formatearNumero } from './formato';
 import { textoFaltaAntes, type LineaAldi, type VentanaPedidoAldi } from './pedidoAldi';
+import {
+  describirProgramado,
+  DIAS_NOMBRE,
+  ETIQUETA_ESTADO,
+  ocurrenciasProgramadas,
+  VENTANA_ATRASADOS,
+  VENTANA_PROXIMOS,
+  vistaPedidosEnvios,
+  type OcurrenciaProgramada,
+  type Programado,
+  type Seguimiento,
+} from './pedidosEnvios';
 import { preconteosPendientes, type RegistroPreconteo } from './preconteo';
 import type { NivelRiesgo } from './riesgo';
 import { estadoStock } from './stock';
@@ -24,6 +37,7 @@ export const MENSAJE_LIMITE_USUARIO = 'Hoy ya hiciste muchas preguntas a Chango.
 export const SUGERENCIAS_CHANGO = [
   '¿Qué productos están en riesgo de agotarse antes del ingreso?',
   '¿Cuándo toca el pedido al ALDI y qué pedí la última vez?',
+  '¿Qué pedidos y envíos tocan esta semana?',
   '¿Qué tengo agotado y desde cuándo?',
   '¿Qué traslados tengo pendientes?',
   'Resume mi mes',
@@ -89,6 +103,13 @@ export interface PedidoAldiChango {
   ultimo: PedidoGuardadoChango | null;
 }
 
+/** Agenda de pedidos y envíos a puestos, solo con las clases que la cuenta tiene habilitadas. */
+export interface AgendaChango {
+  programados: readonly Programado[];
+  seguimientos: readonly Seguimiento[];
+  feriados: readonly FechaISO[];
+}
+
 /** Todo lo que Chango puede saber. Lo arma la Function solo con los datos de la persona que pregunta. */
 export interface DatosChango {
   hoy: FechaISO;
@@ -105,6 +126,8 @@ export interface DatosChango {
   vencimientos?: VencimientosChango;
   /** `undefined` si la cuenta no hace pedidos al ALDI. */
   pedidoAldi?: PedidoAldiChango;
+  /** `undefined` si la cuenta no tiene los módulos de pedidos ni de envíos. */
+  agenda?: AgendaChango;
 }
 
 const MAX_LISTA = 25;
@@ -116,7 +139,7 @@ const PALABRAS_VACIAS = new Set([
   'que', 'cual', 'cuales', 'como', 'cuando', 'donde', 'cuanto', 'cuantos', 'cuanta', 'cuantas', 'tengo', 'tiene', 'hay', 'esta', 'estan', 'para', 'por', 'con', 'sin',
   'los', 'las', 'del', 'una', 'uno', 'unos', 'unas', 'mes', 'mis', 'sus', 'productos', 'producto', 'medicamento', 'medicamentos', 'existencia', 'existencias', 'antes',
   'ingreso', 'riesgo', 'agotado', 'agotados', 'traslado', 'traslados', 'pendientes', 'pendiente', 'resume', 'resumen', 'dime', 'dame', 'puedes', 'favor', 'hoy',
-  'pedido', 'pedidos', 'aldi', 'pedi', 'pedir', 'ultima', 'ultimo', 'toca',
+  'pedido', 'pedidos', 'aldi', 'pedi', 'pedir', 'ultima', 'ultimo', 'toca', 'tocan', 'envio', 'envios', 'agenda', 'semana', 'atrasado', 'atrasados', 'sale',
 ]);
 
 /** `X-XX-XX-XXXX` va primero: si no, de `1-10-16-0010` solo se tomaría `10-16-0010`. */
@@ -161,6 +184,59 @@ function seccion(titulo: string, lineas: readonly string[], total?: number): str
   if (lineas.length === 0) return '';
   const resto = total !== undefined && total > lineas.length ? `\n(+${total - lineas.length} más no listados)` : '';
   return `\n## ${titulo}\n${lineas.join('\n')}${resto}\n`;
+}
+
+/** Listas que no se acortan: lo que la persona preguntó y el calendario completo. */
+const SIN_ACORTAR = /menciona la pregunta|Próxima fecha de cada/;
+/** Largos de lista que se van probando cuando el contexto no cabe. */
+const TOPES_LISTA = [15, 10, 6, 3] as const;
+const RESTO = /^\(\+(\d+) más no listados\)$/;
+
+/** Deja como máximo `tope` renglones en cada lista y suma lo quitado al aviso «(+N más no listados)». */
+export function acortarListas(texto: string, tope: number): string {
+  const salida: string[] = [];
+  let renglones = 0;
+  let quitados = 0;
+  let intocable = false;
+  const cerrar = () => {
+    if (quitados > 0) salida.push(`(+${quitados} más no listados)`);
+    quitados = 0;
+  };
+  for (const linea of texto.split('\n')) {
+    if (linea.startsWith('- ')) {
+      if (!intocable && renglones >= tope) quitados++;
+      else salida.push(linea);
+      renglones++;
+      continue;
+    }
+    const resto = RESTO.exec(linea);
+    if (resto) {
+      quitados += Number(resto[1]);
+      cerrar();
+      continue;
+    }
+    cerrar();
+    if (linea.startsWith('## ')) {
+      renglones = 0;
+      intocable = SIN_ACORTAR.test(linea);
+    }
+    salida.push(linea);
+  }
+  cerrar();
+  return salida.join('\n');
+}
+
+/**
+ * Que quepan **todas las secciones**: si el texto pasa el tope se acortan las listas, cada vez más. Cortar el final
+ * dejaba a Chango sin vencimientos. Solo si ni así cabe se corta el texto.
+ */
+function ajustarAlTope(completo: string): string {
+  let texto = completo;
+  for (const tope of TOPES_LISTA) {
+    if (texto.length <= MAX_CONTEXTO) return texto;
+    texto = acortarListas(completo, tope);
+  }
+  return texto.length > MAX_CONTEXTO ? `${texto.slice(0, MAX_CONTEXTO)}\n(…contexto recortado)` : texto;
 }
 
 const NIVEL_TEXTO: Record<NivelVencimiento, string> = { vencido: 'VENCIDO', alta: 'prioridad alta', media: 'prioridad media' };
@@ -237,6 +313,40 @@ function seccionPedidoAldi(d: DatosChango, pregunta: string): string {
   return texto;
 }
 
+/** Hasta dónde se busca la próxima fecha de cada pedido o envío (cubre los mensuales). */
+const DIAS_PROXIMA_FECHA = 62;
+
+const fechaConDia = (f: FechaISO) => `${DIAS_NOMBRE[diaSemana(f)]} ${f}`;
+const claseTexto = (c: Programado['clase']) => (c === 'pedido' ? 'Pedido' : 'Envío');
+const lineaAgenda = (o: OcurrenciaProgramada & { preparar?: boolean }) =>
+  `- ${claseTexto(o.clase)} · ${o.nombre} · ${fechaConDia(o.fecha)} · ${ETIQUETA_ESTADO[o.estado]}${o.preparar ? ' · ya toca prepararlo' : ''}${o.notas ? ` · ${o.notas}` : ''}`;
+
+/** Sección de la agenda: lo atrasado, lo de hoy, la semana que viene y la próxima fecha de cada programado. */
+function seccionAgenda(d: DatosChango): string {
+  const a = d.agenda;
+  if (!a) return '';
+  const titulo = '\n## Pedidos y envíos (agenda)\n';
+  if (a.programados.length === 0) return `${titulo}No hay pedidos ni envíos programados en Stocky.\n`;
+  const v = vistaPedidosEnvios(a.programados, a.seguimientos, d.hoy, a.feriados);
+  const lista = (nombre: string, items: readonly (OcurrenciaProgramada & { preparar?: boolean })[]) => seccion(nombre, items.slice(0, MAX_LISTA).map(lineaAgenda), items.length);
+
+  const siguientes = ocurrenciasProgramadas(a.programados, a.seguimientos, d.hoy, sumarDias(d.hoy, DIAS_PROXIMA_FECHA), a.feriados);
+  const proximaFecha = a.programados.map((p) => {
+    const o = siguientes.find((x) => x.programadoId === p.id && x.estado !== 'enviado');
+    const cuando = !p.activo ? 'pausado' : o ? `próxima vez ${fechaConDia(o.fecha)}` : `sin fechas en los próximos ${DIAS_PROXIMA_FECHA} días`;
+    return `- ${claseTexto(p.clase)} · ${p.nombre} · ${describirProgramado(p)} · ${cuando}`;
+  });
+
+  let texto = `${titulo}Un pedido está pendiente, en trámite o enviado; un envío, pendiente o enviado. «Sin cerrar» = no marcado como enviado en Stocky.\n`;
+  if (v.atrasados.length + v.hoy.length + v.proximos.length === 0) texto += `Nada atrasado, para hoy ni en los próximos ${VENTANA_PROXIMOS} días sin cerrar.\n`;
+  texto += lista(`Atrasados sin cerrar (últimos ${VENTANA_ATRASADOS} días)`, v.atrasados);
+  texto += lista('Para hoy', v.hoy);
+  texto += lista(`Próximos ${VENTANA_PROXIMOS} días`, v.proximos);
+  texto += lista('Cerrados hoy', v.cerradosHoy);
+  texto += seccion('Próxima fecha de cada pedido y envío', proximaFecha.slice(0, MAX_LISTA), proximaFecha.length);
+  return texto;
+}
+
 /**
  * Contexto compacto en texto plano. Solo datos de medicamentos y de operación de la persona; nunca de pacientes.
  * Cada dato lleva su fecha para que Chango pueda citarla.
@@ -284,6 +394,7 @@ export function armarContexto(d: DatosChango, pregunta = ''): string {
   texto += seccion('Productos que menciona la pregunta', mencionados.map(lineaProducto));
   // Va arriba para que el recorte por tamaño no se lo lleve.
   texto += seccionPedidoAldi(d, pregunta);
+  texto += seccionAgenda(d);
   texto += seccion('Agotados registrados', abiertos.slice(0, MAX_LISTA).map((r) => `- ${r.codigo} ${descripcion.get(r.codigo) ?? ''} · agotado desde ${r.fechaAgotado} (${diasAgotado(r, d.hoy)} días)${r.notas ? ` · ${r.notas}` : ''}`), abiertos.length);
   texto += seccion('Agotados detectados en el reporte (cuota > 0 y existencia 0)', agotados.slice(0, MAX_LISTA).map(lineaProducto), agotados.length);
   texto += seccion('Riesgo crítico: no alcanza hasta el próximo ingreso (segundo sábado)', criticos.slice(0, MAX_LISTA).map(lineaProducto), criticos.length);
@@ -313,10 +424,9 @@ export function armarContexto(d: DatosChango, pregunta = ''): string {
     );
   }
   texto += seccionesVencimientos(d, pregunta, enUD);
-  texto +=
-    '\n## Datos que Stocky todavía NO tiene\nUbicaciones de productos y agenda de pedidos y envíos a puestos. Si preguntan por eso, di que aún no está disponible.\n';
+  texto += `\n## Datos que Stocky todavía NO tiene\nUbicaciones de productos${d.agenda ? '' : ' y agenda de pedidos y envíos a puestos (esta cuenta no los tiene)'}. Si preguntan por eso, di que aún no está disponible.\n`;
 
-  return texto.length > MAX_CONTEXTO ? `${texto.slice(0, MAX_CONTEXTO)}\n(…contexto recortado)` : texto;
+  return ajustarAlTope(texto);
 }
 
 /** Prompt de sistema (CLAUDE.md §9): solo datos de Stocky, cita la fecha, no inventa, sugiere sin decidir. */
