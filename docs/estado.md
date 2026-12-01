@@ -1,6 +1,6 @@
 # Estado del proyecto y pendientes
 
-Última actualización: **2026-11-30** (Pedido al ALDI: en camino, factor por producto, recordatorio y Chango con los pedidos). Lo mantiene quien cierre cada sesión de trabajo.
+Última actualización: **2026-11-30** (sugerencia de ajuste de cuotas). Lo mantiene quien cierre cada sesión de trabajo.
 Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió cada cosa: `docs/decisiones.md`.
 
 ## Dónde estamos
@@ -33,6 +33,7 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 | **Lotes y vencimientos:** lector del PDF real, revisión de cambios, guardado, pantalla de Vencimientos, alertas A1/A2 con umbrales editables, gestionar lotes, vencidos automáticos, proyección entre cargas, detalle de cambios e historial, tarea del tercer jueves, aviso push, exportar a PDF/Excel y Chango IA con lotes | Hecho (PR 11) |
 | App Check fase 1 (el cliente envía tokens, sin exigirlos) | Hecho |
 | **Pedido al ALDI** (Inventario → Pedido al ALDI): lo menor entre la **cuota (tope)** y **consumo del período × factor**, menos la existencia; productos **sin cuota con consumo**; los que están **en 0, con cuota y sin consumo** marcados para revisar; aviso de lo que **no llega al próximo ingreso**; descuenta los traslados por recibir; factor propio por producto; ventana del pedido (15 a 9 días antes del ingreso) con recordatorio; Chango conoce el último pedido; ajustes a mano, historial y PDF/Excel | Hecho (probado en local con emuladores; sin probar en el celular) |
+| **Sugerir ajustes de cuotas** (Inventario → Cuotas): cuota sugerida = un mes de consumo × margen; cortas, sin cuota, excesivas y por revisar; PDF y Excel | Hecho (probado en local; sin probar en el celular) |
 | **Conteo físico contra SIFA** (Inventario → Conteo físico): foto congelada de SIFA, captura en sueltas con la UD, diferencia con signo, filas grises, «solo diferencias», productos fuera de SIFA, exportar PDF y Excel (con gris) | Hecho (PR 23, sin probar en navegador) |
 
 ### Calendario de envíos y pedidos (confirmado el 2026-11-20)
@@ -74,7 +75,7 @@ Sin número (quedan pendientes por ahora):
 - Pruebas con PDF reales (`lib/pdf/reales.test.ts`) para los lectores de consumos y de existencias por lote: hoy solo cubren existencias y vencimientos.
 
 - **Pedido al ALDI, consumo antes del ingreso:** la cantidad no suma lo que se gasta entre el pedido y el ingreso (ese margen lo da el factor). Por decidir si se suma.
-- **Sugerir ajustar las cuotas** (idea de la persona usuaria): Stocky sugiere, la cuota se cambia en SIFA. Ya hay 6 meses de consumos, así que se puede diseñar; las líneas «limitadas por la cuota» y los productos sin cuota son la primera señal.
+- ~~Sugerir ajustar las cuotas~~ → hecho: Inventario → Cuotas (rama `sugerir-cuotas`; sin probar en el celular). Margen por defecto 1,35. Falta confirmar la unidad de la cuota de las etiquetas `450-02-0109`.
 - **Pedido al ALDI:** marcar un pedido guardado como tramitado o recibido (hoy Chango y Stocky no lo saben).
 
 ### Fase 5 (mejoras)
@@ -94,5 +95,5 @@ Acciones por voz en Chango IA, carga mensual de todos los reportes en un solo pa
 
 1. Acompañar el pedido del 03/12: corregir lo que salga al importar y revisar en el celular.
 2. Comprobar que la política TTL de `changoIA` esté activada y probar el historial en el celular.
-3. Diseñar con la persona usuaria la sugerencia de ajuste de cuotas. Según lo que llegue: nombres de estantes → Ubicaciones. Si no, los pendientes sin número (resumen mensual automático, conteo por lote, Chango con la agenda y los pedidos).
+3. Pendientes que siguen: Chango con la agenda, carga mensual en un paso, conteo por lote, resumen mensual automático y tendencia (requiere consumos mes por mes). Con los estantes del 771 → Ubicaciones.
 4. Antes de abrir un PR nuevo: partir de `main` actualizado (`git pull`), y si la rama queda apilada sobre otra que se fusiona con squash, rebasar con `git rebase --onto origin/main <último commit de la rama base>`.

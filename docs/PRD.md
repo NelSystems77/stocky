@@ -241,7 +241,7 @@ Propuesta para reponer las existencias del 771 con el ALDI, cada mes o cada tant
 - **RF-12.4** Entran los productos con existencia en el reporte que tengan algo que reponer según RF-12.2 y RF-12.3; una **lista desplegable** muestra los que no entraron y por qué (sin cuota ni consumo, ya cubiertos, sin movimiento, sin existencia en el reporte), con su cuota y existencia.
 - **RF-12.5** Cada cantidad se puede **ajustar a mano** (entero; 0 saca la línea) conservando lo sugerido; cambiar el factor o el período descarta los ajustes.
 - **RF-12.6** **Historial** de pedidos guardados (fecha, factor, período, fecha del reporte de SIFA y líneas); no se editan, se exportan o se borran con Deshacer. Exporta a PDF y Excel.
-- **RF-12.7** *(pendiente)* **Sugerir ajustar las cuotas** a partir de los consumos: Stocky solo sugiere, la cuota se cambia en SIFA. Las líneas «limitadas por la cuota» son la primera señal.
+- **RF-12.7** **Sugerir ajustar las cuotas** (Inventario → Cuotas, solo 771): la cuota debe cubrir un mes; sugerida = consumo mensual × margen (1,35 por defecto; o 1 o 1,5), hacia arriba. Muestra cuotas cortas, productos sin cuota que se consumen, cuotas excesivas (diferencia mayor que 10, 20 o 50 %) y por revisar (en 0 o sin consumo: no se sugiere bajar ni un valor). Exporta a PDF y Excel. Stocky solo sugiere: la cuota se cambia en SIFA.
 - **RF-12.8** **No llega al próximo ingreso** (2026-11-30): se avisa, por urgencia, cada producto cuya existencia no cubre el consumo hasta el ingreso, también si no va en el pedido. El aviso no cambia cantidades: se gestiona un pedido extraordinario o un traslado.
 - **RF-12.9** **En camino:** de lo que falta se restan los traslados de recepción pendientes; la pantalla muestra qué órdenes se descontaron.
 - **RF-12.10** **Factor por producto:** opcional, reemplaza al del pedido y se recuerda; la cuota sigue siendo el tope.
@@ -297,6 +297,7 @@ El reporte estrella es el Resumen mensual de labores en PDF; los demás salen en
 | Bajos y riesgo | Al día | PDF y Excel | Productos en A3, A4 y A5 |
 | Ubicaciones | Al día | PDF | Mapa y contenido por espacio, para imprimir y pegar |
 | Conteo físico | Al día (por conteo) | PDF y Excel | Código, descripción, UD, SIFA, contado, diferencia y observación; filas con diferencia en gris |
+| Cuotas sugeridas | Al día | PDF y Excel | Código, descripción, UD, cuota actual, consumo mensual, cuota sugerida, cambio, grupo y nota |
 | Pedido al ALDI | Al día (por pedido) | PDF y Excel | Código, descripción, UD, cuota, existencia, consumo del período, objetivo, a pedir y nota (urgente, para revisar, sin cuota, limitada por la cuota); filas en gris las que hay que revisar |
 
 El resumen mensual se genera solo el último día hábil del mes y queda listo para descargar; Chango IA puede añadirle una nota de análisis opcional.
@@ -412,7 +413,7 @@ Estado al 2026-11-30: las fases 1 a 3 están construidas; las definiciones que s
 - [ ] Aceptar el plan Blaze de Firebase para notificaciones programadas y Chango IA (las Functions ya lo usan: confirmar).
 - [x] **Chango IA:** responde desde el 2026-11-22 con una clave nueva.
 - [x] **Pedido al ALDI, productos sin cuota** (decidido el 2026-11-30): entran los que registran consumo; ver RF-12.2 y RF-12.3.
-- [ ] **Sugerir ajustar cuotas** (RF-12.7): diseñar con la persona usuaria cuánta diferencia entre cuota y consumo justifica sugerir y cómo se muestra.
+- [x] **Sugerir ajustar cuotas** (RF-12.7), construido el 2026-11-30. Margen por defecto: 1,35.
 - [x] Origen de «Vencidos» (RF-2.5): del reporte de lotes y vencimientos **y** a mano (decidido el 2026-11-16).
 
 **Fases de desarrollo**

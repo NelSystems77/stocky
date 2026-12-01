@@ -407,6 +407,18 @@ La primera versión (PR 26) usaba `cuota × factor × (días ÷ 30) − existenc
 ### Pendiente nuevo: sugerir ajustar las cuotas (idea de la persona usuaria, 2026-11-21)
 Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de cargas de consumo) Stocky debería **sugerir ajustar la cuota** de un producto según su consumo. Es solo una sugerencia: la cuota se cambia en SIFA. Por diseñar con la persona usuaria (cuánta diferencia entre cuota y consumo justifica sugerir, subir y bajar, cómo se muestra y si Chango la menciona). Las líneas «limitadas por la cuota» del pedido ya son la primera señal. Requiere leer más de las últimas 4 cargas de consumo (hoy el riesgo solo lee esas).
 
+## 2026-11-30 · Sugerir ajustes de cuotas
+
+**Regla de la persona usuaria:** la cuota cubre los 30 días (el mes que tarda en hacerse un pedido); el ingreso llega cada segundo fin de semana.
+
+- **Cálculo** (`lib/domain/cuotas.ts`): consumo mensual = promedio por día natural de las últimas 4 cargas × 30,4 (así el reporte de 6 meses da cerca de su propio promedio). Cuota sugerida = consumo mensual × margen, hacia arriba (entero; un decimal si es menor que 10 UD).
+- **Margen (decisión de la persona usuaria): 1,35 por defecto**; también 1 y 1,5 meses. Pidiendo 9 días antes, la cuota debe durar 37 días (ingresos a 4 semanas) o 44 (a 5 semanas, p. ej. del 9 de enero al 13 de febrero de 2027). 1,35 meses son 41 días: en los ciclos de 5 semanas quedan unos 3 días sin cubrir, y más si el pedido se hace antes dentro de la ventana.
+- **Grupos:** cuota corta, sin cuota y se consume, cuota excesiva (diferencia mayor que 10, 20 o 50 %; 20 por defecto) y por revisar.
+- **No sugiere bajar** la cuota de un producto en 0 ni proponer valor a uno sin consumo: quedan «por revisar».
+- Aviso si los consumos abarcan menos de 85 días. Stocky solo sugiere: la cuota se cambia en SIFA. No se guarda nada. Solo 771.
+- **Observado con los datos del 30/11** (margen 1, 20 %): 43 cortas, 109 sin cuota, 262 excesivas, 128 por revisar (cambian con el margen). Las etiquetas `450-02-0109` salen con cuota 240 UD y consumo de 149 941 al mes: parece otra unidad en SIFA; por confirmar.
+- **Pruebas:** el cálculo en Vitest y la pantalla en local con emuladores (grupos, margen, búsqueda, generar el PDF y 375 px). Sin probar en el iPhone.
+
 ## 2026-11-30 · Pedido al ALDI: en camino, factor por producto, recordatorio y Chango
 
 **Dicho por la persona usuaria:** el ingreso es, por lo general, el segundo fin de semana del mes y el pedido se hace **de 15 a 9 días naturales antes** (para el 12/12 lo hará el 03/12, y así contempla el despacho semanal al 772, que es los miércoles). El 771 abastece al 772 y a los puestos: **el pedido se rige por los consumos del 771**. Hay otra herramienta que suma las existencias del 771 y del 772; se decidió **no** replicarla.
