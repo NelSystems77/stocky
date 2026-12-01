@@ -11,7 +11,19 @@ import { Hoja } from '@/components/ui/Hoja';
 import { useToast } from '@/components/ui/Toast';
 import { borrarConteo, guardarLinea, quitarLinea, restaurarConteo, suscribirLineas, type Conteo } from '@/lib/db/conteos';
 import { coincide } from '@/lib/domain/busqueda';
-import { filasConteo, leerCantidad, resumenConteo, type LineaConteo } from '@/lib/domain/conteo';
+import {
+  claveDeLinea,
+  filasConteo,
+  formatearCantidad,
+  formatearDiferencia,
+  gruposPorProducto,
+  leerCantidad,
+  resumenConteo,
+  validarLoteNuevo,
+  type FilaConteo,
+  type GrupoConteo,
+  type LineaConteo,
+} from '@/lib/domain/conteo';
 import { parsearCodigo } from '@/lib/domain/codigos';
 import { normalizarUD } from '@/lib/domain/unidades';
 import { reporteConteo } from '@/lib/reports/conteo';
@@ -37,7 +49,9 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
   const [consulta, setConsulta] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [visibles, setVisibles] = useState(PAGINA);
-  const [agregando, setAgregando] = useState(false);
+  // `grupo` = lote hallado de un producto del conteo; `null` = producto que no está en SIFA.
+  const [agregando, setAgregando] = useState<{ grupo: GrupoConteo | null } | null>(null);
+  const porLote = conteo.modo === 'lote';
   const buscar = useDeferredValue(consulta);
 
   useEffect(() => suscribirLineas(uid, conteo.id, setLineas), [uid, conteo.id]);
@@ -54,27 +68,37 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
     [filas, filtro, buscar],
   );
 
+  // Por lote se pagina por producto, para no partir sus lotes; los totales salen de todos sus renglones.
+  const totales = useMemo(() => new Map(gruposPorProducto(filas).map((g) => [g.codigo, g])), [filas]);
+  const grupos = useMemo(() => (porLote ? gruposPorProducto(filtradas) : []), [porLote, filtradas]);
+  const cantidadVisible = porLote ? grupos.length : filtradas.length;
+
   const error = (m: string) => mostrar(m, { tono: 'error' });
 
-  function guardar(codigo: string, contado: number, observacion: string) {
-    const previa = lineas?.find((l) => l.codigo === codigo);
-    const fuera = filas.find((f) => f.codigo === codigo && f.fueraDeSifa);
-    const linea: LineaConteo = { codigo, contado, observacion, ...(fuera ? { fueraDeSifa: { descripcion: fuera.descripcion, ud: fuera.ud } } : {}) };
+  function guardar(fila: FilaConteo, contado: number, observacion: string) {
+    const previa = lineas?.find((l) => claveDeLinea(l) === fila.clave);
+    const linea: LineaConteo = {
+      codigo: fila.codigo,
+      contado,
+      observacion,
+      ...(fila.lote && fila.vence ? { lote: fila.lote, vence: fila.vence } : {}),
+      ...(fila.fueraDeSifa ? { fueraDeSifa: { descripcion: fila.descripcion, ud: fila.ud } } : {}),
+    };
     void guardarLinea(uid, conteo.id, linea).catch(() => error('No se pudo guardar lo contado.'));
     if (!previa || previa.contado !== contado) {
       mostrar('Contado guardado.', {
         tono: 'ok',
         accion: {
           etiqueta: 'Deshacer',
-          alPulsar: () => void (previa ? guardarLinea(uid, conteo.id, previa) : quitarLinea(uid, conteo.id, codigo)).catch(() => error('No se pudo deshacer.')),
+          alPulsar: () => void (previa ? guardarLinea(uid, conteo.id, previa) : quitarLinea(uid, conteo.id, fila.clave)).catch(() => error('No se pudo deshacer.')),
         },
       });
     }
   }
 
-  function quitar(codigo: string) {
-    const previa = lineas?.find((l) => l.codigo === codigo);
-    void quitarLinea(uid, conteo.id, codigo).catch(() => error('No se pudo quitar lo contado.'));
+  function quitar(clave: string) {
+    const previa = lineas?.find((l) => claveDeLinea(l) === clave);
+    void quitarLinea(uid, conteo.id, clave).catch(() => error('No se pudo quitar lo contado.'));
     mostrar('Vuelve a «sin contar».', {
       accion: previa ? { etiqueta: 'Deshacer', alPulsar: () => void guardarLinea(uid, conteo.id, previa).catch(() => error('No se pudo deshacer.')) } : undefined,
     });
@@ -82,11 +106,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
 
   function borrar() {
     const contado = lineas ?? [];
-    void borrarConteo(
-      uid,
-      conteo.id,
-      contado.map((l) => l.codigo),
-    ).catch(() => error('No se pudo borrar el conteo.'));
+    void borrarConteo(uid, conteo.id, contado.map(claveDeLinea)).catch(() => error('No se pudo borrar el conteo.'));
     mostrar('Conteo borrado.', {
       accion: { etiqueta: 'Deshacer', alPulsar: () => void restaurarConteo(uid, conteo, contado).catch(() => error('No se pudo restaurar.')) },
     });
@@ -99,6 +119,17 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
     { id: 'sinContar', etiqueta: `Sin contar (${resumen.sinContar})` },
   ];
 
+  const fila = (f: FilaConteo) => (
+    <FilaContar
+      key={`${f.clave}-${f.contado}`}
+      fila={f}
+      enGrupo={porLote}
+      alGuardar={(contado, obs) => guardar(f, contado, obs)}
+      alQuitar={() => quitar(f.clave)}
+      alRechazar={() => error('Escribe solo números (ej. 20000).')}
+    />
+  );
+
   return (
     <>
       <button type="button" onClick={alVolver} className="-mt-2 inline-flex min-h-11 items-center gap-2 self-start text-sm text-text-muted">
@@ -107,17 +138,20 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
       </button>
 
       <Card className="flex flex-col gap-1">
-        <p className="font-semibold">Conteo del {fecha(conteo.fecha)}</p>
+        <p className="font-semibold">
+          Conteo {porLote ? 'por lote ' : ''}del {fecha(conteo.fecha)}
+        </p>
         <p className="text-xs text-text-muted">
           {conteo.fechaReporteSifa ? `SIFA según el reporte del ${fecha(conteo.fechaReporteSifa)}` : 'SIFA según el último reporte importado'} ·{' '}
           {conteo.alcance === 'todos' ? 'todos los productos' : 'lista elegida'}
+          {porLote && conteo.fechaReporteLotes ? ` · lotes del ${fecha(conteo.fechaReporteLotes)}` : ''}
         </p>
         <div className="mt-2 grid grid-cols-3 gap-2 text-center">
           <p>
             <span className="block text-lg font-semibold tabular-nums">
               {resumen.contados}/{resumen.productos}
             </span>
-            <span className="text-xs text-text-muted">Contados</span>
+            <span className="text-xs text-text-muted">{porLote ? 'Renglones contados' : 'Contados'}</span>
           </p>
           <p>
             <span className="block text-lg font-semibold tabular-nums">-{resumen.faltantes}</span>
@@ -134,7 +168,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
         <p className="text-sm">{filtro === 'diferencias' ? 'Exportar solo las diferencias' : 'Exportar el conteo'}</p>
         <BotonesExportar
           deshabilitado={lineas === undefined}
-          armar={() => reporteConteo(filas, { fecha: conteo.fecha, fechaReporteSifa: conteo.fechaReporteSifa }, { usuario, unidad, generadoEn: new Date() }, filtro === 'diferencias')}
+          armar={() => reporteConteo(filas, conteo, { usuario, unidad, generadoEn: new Date() }, filtro === 'diferencias')}
         />
       </section>
 
@@ -180,28 +214,59 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
         <Card className="text-center text-sm text-text-muted">
           {filtro === 'diferencias' ? 'Aún no hay diferencias.' : filtro === 'sinContar' ? 'No queda nada sin contar.' : 'Ningún producto coincide con la búsqueda.'}
         </Card>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {filtradas.slice(0, visibles).map((f) => (
-            <FilaContar
-              key={`${f.codigo}-${f.contado}`}
-              fila={f}
-              alGuardar={(contado, obs) => guardar(f.codigo, contado, obs)}
-              alQuitar={() => quitar(f.codigo)}
-              alRechazar={() => error('Escribe solo números (ej. 20000).')}
-            />
-          ))}
+      ) : porLote ? (
+        <ul className="flex flex-col gap-3">
+          {grupos.slice(0, visibles).map((g) => {
+            const total = totales.get(g.codigo) ?? g;
+            return (
+              <li key={g.codigo} className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-2">
+                <div className="flex items-start justify-between gap-3 px-1">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2">
+                      <span className="font-mono text-sm">{g.codigo}</span>
+                      {g.ud && <span className="rounded-md bg-surface px-1.5 py-0.5 text-[10px] text-text-muted">{g.ud}</span>}
+                    </p>
+                    <p className="truncate text-sm">{g.descripcion}</p>
+                    <p className="text-xs text-text-muted">
+                      Total SIFA: {formatearCantidad(total.sifa, g.ud)}
+                      {total.contado !== null && ` · contado: ${formatearCantidad(total.contado, g.ud)}`}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-right text-sm tabular-nums">
+                    {total.diferencia !== null ? (
+                      <span className={total.diferencia === 0 ? 'text-text-muted' : 'font-bold'}>Total {formatearDiferencia(total.diferencia, g.ud)}</span>
+                    ) : (
+                      <span className="text-text-muted">
+                        {total.pendientes === 1 ? 'Falta 1' : `Faltan ${total.pendientes}`} por contar
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <ul className="flex flex-col gap-1">{g.filas.map(fila)}</ul>
+                <button
+                  type="button"
+                  onClick={() => setAgregando({ grupo: total })}
+                  className="inline-flex min-h-11 items-center gap-2 self-start px-1 text-sm text-text-muted"
+                >
+                  <Plus aria-hidden className="size-4" />
+                  Agregar un lote que no aparece
+                </button>
+              </li>
+            );
+          })}
         </ul>
+      ) : (
+        <ul className="flex flex-col gap-2">{filtradas.slice(0, visibles).map(fila)}</ul>
       )}
 
-      {filtradas.length > visibles && (
+      {cantidadVisible > visibles && (
         <button type="button" onClick={() => setVisibles((v) => v + PAGINA)} className="min-h-11 rounded-2xl bg-surface-2 text-sm font-semibold">
-          Mostrar más ({filtradas.length - visibles})
+          Mostrar más ({cantidadVisible - visibles})
         </button>
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button variante="secundario" onClick={() => setAgregando(true)}>
+        <Button variante="secundario" onClick={() => setAgregando({ grupo: null })}>
           <Plus aria-hidden className="size-4" />
           Producto que no está en SIFA
         </Button>
@@ -211,54 +276,99 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
         </Button>
       </div>
 
-      <Hoja abierta={agregando} alCerrar={() => setAgregando(false)} titulo="Producto que no está en SIFA">
-        <FormularioFueraDeSifa
-          existentes={new Set(filas.map((f) => f.codigo))}
-          alGuardar={(l) => {
-            void guardarLinea(uid, conteo.id, l).catch(() => error('No se pudo guardar lo contado.'));
-            mostrar('Producto agregado al conteo.', { tono: 'ok' });
-            setAgregando(false);
-          }}
-        />
+      <Hoja abierta={agregando !== null} alCerrar={() => setAgregando(null)} titulo={agregando?.grupo ? 'Lote que no aparece' : 'Producto que no está en SIFA'}>
+        {agregando && (
+          <FormularioFueraDeSifa
+            key={agregando.grupo?.codigo ?? 'nuevo'}
+            porLote={porLote}
+            grupo={agregando.grupo}
+            existentes={new Set(filas.map((f) => f.codigo))}
+            alGuardar={(l) => {
+              void guardarLinea(uid, conteo.id, l).catch(() => error('No se pudo guardar lo contado.'));
+              mostrar(agregando.grupo ? 'Lote agregado al conteo.' : 'Producto agregado al conteo.', { tono: 'ok' });
+              setAgregando(null);
+            }}
+          />
+        )}
       </Hoja>
     </>
   );
 }
 
-function FormularioFueraDeSifa({ existentes, alGuardar }: { existentes: ReadonlySet<string>; alGuardar: (l: LineaConteo) => void }) {
+interface PropsFormulario {
+  porLote: boolean;
+  /** Producto del conteo al que se le agrega un lote; `null` si el producto no está en el conteo. */
+  grupo: GrupoConteo | null;
+  existentes: ReadonlySet<string>;
+  alGuardar: (l: LineaConteo) => void;
+}
+
+function FormularioFueraDeSifa({ porLote, grupo, existentes, alGuardar }: PropsFormulario) {
   const [codigo, setCodigo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [ud, setUd] = useState('');
+  const [lote, setLote] = useState('');
+  const [vence, setVence] = useState('');
   const [contado, setContado] = useState('');
   const [error, setError] = useState('');
 
   function enviar(e: React.FormEvent) {
     e.preventDefault();
-    const c = parsearCodigo(codigo);
+    const c = grupo ? grupo.codigo : parsearCodigo(codigo);
     const n = leerCantidad(contado);
     if (!c) return setError('Escribe un código válido (ej. 110-16-0010).');
-    if (existentes.has(c)) return setError('Ese producto ya está en el conteo: búscalo en la lista.');
-    if (descripcion.trim() === '') return setError('Escribe el nombre del producto.');
+    if (!grupo && existentes.has(c)) return setError('Ese producto ya está en el conteo: búscalo en la lista.');
+    if (!grupo && descripcion.trim() === '') return setError('Escribe el nombre del producto.');
+    const datosLote = porLote ? validarLoteNuevo(lote, vence, grupo?.filas ?? []) : null;
+    if (datosLote && !datosLote.ok) return setError(datosLote.error);
     if (n === null) return setError('Escribe la cantidad contada, en unidades sueltas.');
-    alGuardar({ codigo: c, contado: n, observacion: '', fueraDeSifa: { descripcion: descripcion.trim().slice(0, 200), ud: normalizarUD(ud).slice(0, 20) } });
+    alGuardar({
+      codigo: c,
+      contado: n,
+      observacion: '',
+      ...(datosLote?.ok ? datosLote.valor : {}),
+      fueraDeSifa: grupo
+        ? { descripcion: grupo.descripcion.slice(0, 200), ud: grupo.ud.slice(0, 20) }
+        : { descripcion: descripcion.trim().slice(0, 200), ud: normalizarUD(ud).slice(0, 20) },
+    });
   }
 
   const campo = 'min-h-11 rounded-xl bg-surface-2 px-3 text-sm text-text';
   return (
     <form onSubmit={enviar} className="flex flex-col gap-3 text-xs text-text-muted">
       <p>La existencia de SIFA se toma como 0: todo lo contado cuenta como sobrante y queda marcado «No está en SIFA».</p>
-      <label className="flex flex-col gap-1">
-        Código
-        <input value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" className={`${campo} font-mono`} />
-      </label>
-      <label className="flex flex-col gap-1">
-        Nombre del producto
-        <input value={descripcion} maxLength={200} onChange={(e) => setDescripcion(e.target.value)} autoComplete="off" className={campo} />
-      </label>
-      <label className="flex flex-col gap-1">
-        UD (CN, FC, TR…; vacío si no la sabes)
-        <input value={ud} maxLength={20} onChange={(e) => setUd(e.target.value)} autoComplete="off" className={campo} />
-      </label>
+      {grupo ? (
+        <p className="text-sm text-text">
+          <span className="font-mono">{grupo.codigo}</span> · {grupo.descripcion}
+        </p>
+      ) : (
+        <>
+          <label className="flex flex-col gap-1">
+            Código
+            <input value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" className={`${campo} font-mono`} />
+          </label>
+          <label className="flex flex-col gap-1">
+            Nombre del producto
+            <input value={descripcion} maxLength={200} onChange={(e) => setDescripcion(e.target.value)} autoComplete="off" className={campo} />
+          </label>
+          <label className="flex flex-col gap-1">
+            UD (CN, FC, TR…; vacío si no la sabes)
+            <input value={ud} maxLength={20} onChange={(e) => setUd(e.target.value)} autoComplete="off" className={campo} />
+          </label>
+        </>
+      )}
+      {porLote && (
+        <>
+          <label className="flex flex-col gap-1">
+            Número de lote
+            <input value={lote} maxLength={60} onChange={(e) => setLote(e.target.value)} autoComplete="off" className={`${campo} font-mono`} />
+          </label>
+          <label className="flex flex-col gap-1">
+            Vencimiento
+            <input type="date" value={vence} onChange={(e) => setVence(e.target.value)} className={campo} />
+          </label>
+        </>
+      )}
       <label className="flex flex-col gap-1">
         Contado (unidades sueltas)
         <input value={contado} inputMode="decimal" onChange={(e) => setContado(e.target.value)} autoComplete="off" className={campo} />

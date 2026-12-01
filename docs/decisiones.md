@@ -500,3 +500,15 @@ Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de 
 - **Qué se hizo:** botón «Historial» en el panel de Chango. Lee `usuarios/{uid}/changoIA` (la Function ya guardaba pregunta, respuesta, modelo y fecha), muestra las últimas 100 consultas agrupadas por día de Costa Rica, con la respuesta al tocarla y «Preguntar de nuevo» (que gasta una pregunta del tope diario). Funciona también sin conexión con lo ya sincronizado.
 - **Sin borrado manual:** `firestore.rules` no cambia (`changoIA` sigue de solo lectura para el cliente). El único borrado es la política TTL de Firestore sobre `expiraEn` (90 días); si esa política no está activada (ver `docs/despliegue.md`), el historial **no** se borra solo.
 - **Pruebas:** agrupar por día de Costa Rica (no por UTC), orden. La pantalla no se probó en el celular.
+
+## 2026-12-01 · Conteo físico por lote
+
+**Prioridad fijada por la persona usuaria (2026-12-01):** conteo por lote → aviso push de entregas sin recibir y de diferencias de lotes → Fase 5 (voz, carga mensual en un paso, tendencia de consumo). Quedan para más adelante: resumen mensual automático (sigue manual), ubicaciones con QR, marcar pedidos al ALDI y navegación del 772.
+
+- **Modo al iniciar (decisión de la persona usuaria):** cada conteo se elige «Por producto» (como antes) o «Por lote». Los conteos anteriores no cambian (sin `modo` = por producto).
+- **Producto sin lotes (decisión de la persona usuaria):** entra al conteo por lote en un renglón propio, con su existencia total contra SIFA.
+- **Foto por lote:** los lotes con existencia de la última carga (incluidos vencidos y gestionados: SIFA los sigue teniendo); nombre y UD salen de las existencias. Se guardan las dos fechas (existencias y lotes) y se avisa al iniciar si difieren; no se bloquea.
+- **Diferencia por renglón** (contado − SIFA del lote). El total del producto solo se muestra cuando todos sus renglones están contados; puede dar 0 con lotes cambiados entre sí.
+- **Lote hallado que no está en SIFA:** se agrega con número y vencimiento, SIFA = 0, marcado.
+- **Datos:** en `conteos`, `modo` y `fechaReporteLotes`; en la foto y las líneas, `lote` y `vence`. La clave de un renglón de lote es el id del lote (como en `lotes`). Las reglas validan los campos nuevos.
+- **Pruebas:** dominio y reporte (Vitest); reglas y pantalla en local con emuladores y datos ficticios. **No se probó en el celular** ni con los datos reales, y no se revisó a la vista el PDF por lote.
