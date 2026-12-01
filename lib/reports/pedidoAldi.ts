@@ -11,6 +11,8 @@ const NOTA: Record<CriterioAldi, string> = {
   consumo: '',
   limitadaPorCuota: 'Limitada por la cuota',
   sinConsumo: 'Sin consumo: hasta la cuota',
+  sinCuota: 'Sin cuota en SIFA: según consumo',
+  agotadoSinConsumo: 'REVISAR: en 0 y sin consumo',
 };
 
 const fechaLarga = (f: FechaISO) => format(parseISO(f), "d 'de' MMMM yyyy", { locale: es });
@@ -40,13 +42,14 @@ export function reportePedidoAldi(lineas: readonly LineaAldi[], m: MetaPedidoAld
       `Pedido del ${fechaLarga(m.fecha)} · ${etiquetaPeriodo(m.dias)} · factor ${formatearNumero(m.factor)}`,
       m.fechaReporteSifa ? `Existencias según el reporte de SIFA del ${fechaLarga(m.fechaReporteSifa)}` : 'Existencias según el último reporte de SIFA',
       'A pedir = lo menor entre la cuota y (consumo del período × factor), menos la existencia, redondeado hacia arriba a la UD entera',
+      'Productos sin cuota con consumo: consumo del período × factor, menos la existencia',
     ],
     columnas: ['Código', 'Descripción', 'UD', 'Cuota', 'Existencia', 'Consumo del período', 'Objetivo', 'A pedir', 'Nota'],
     filas: lineas.map((l) => [
       l.codigo,
       l.descripcion,
       l.ud,
-      enUD(l.cuota, l.ud),
+      l.criterio === 'sinCuota' ? '—' : enUD(l.cuota, l.ud),
       enUD(l.existencia, l.ud),
       l.consumo === null || l.consumo === undefined ? '—' : enUD(l.consumo, l.ud),
       enUD(l.objetivo, l.ud),
@@ -54,10 +57,15 @@ export function reportePedidoAldi(lineas: readonly LineaAldi[], m: MetaPedidoAld
       l.criterio ? NOTA[l.criterio] : '',
     ]),
     columnasNumericas: [3, 4, 5, 6, 7],
+    // En gris y con código, cantidad y nota en negrita: las que hay que revisar antes de tramitar.
+    filasResaltadas: lineas.flatMap((l, i) => (l.criterio === 'agotadoSinConsumo' ? [i] : [])),
+    columnasNegrita: [0, 7, 8],
     resumen: [
       `Productos a pedir: ${r.productos}`,
       ...(r.limitadasPorCuota > 0 ? [`Limitadas por la cuota: ${r.limitadasPorCuota} (el consumo pide más de lo permitido: revisa si su cuota está actualizada)`] : []),
       ...(r.sinConsumo > 0 ? [`Sin consumo cargado: ${r.sinConsumo} (se repuso hasta la cuota)`] : []),
+      ...(r.sinCuota > 0 ? [`Sin cuota en SIFA: ${r.sinCuota} (se calcularon solo con el consumo: revísalos antes de tramitar)`] : []),
+      ...(r.porRevisar > 0 ? [`Para revisar: ${r.porRevisar} en 0 y sin consumo (filas en gris; se propone hasta la cuota)`] : []),
       ...(r.ajustadas > 0 ? [`Cantidades ajustadas a mano: ${r.ajustadas}`] : []),
       'Es una propuesta: el pedido se tramita en SIFA/SAP.',
     ],

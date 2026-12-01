@@ -39,7 +39,10 @@ R lunes y último jueves del mes · C martes · V, Z y pedido semanal 772 miérc
 
 ### Por confirmar con la persona usuaria
 - Estantes, tarimas y filas del 771 (para el mapa de ubicaciones).
-- PDF real de **consumos** (productos en despacho del 771) para el riesgo con datos reales. El de **lotes ya llegó** (`Rpt_VenceBodega`, 20/11/2026).
+- ~~PDF real de consumos~~ → llegó el 30/11/2026 (`Rpt_Bod0001`, 6 meses) y ya tiene lector (30/11/2026; **sin probar en el celular**). En el Pedido al ALDI ahora entran los productos sin cuota con consumo y, marcados para revisar, los que están en 0 con cuota y sin consumo.
+- **Urgente:** el pedido mensual se hace el **03/12/2026** y se recibe cerca del 12/12: fusionar, importar existencias y consumos y revisar la propuesta antes.
+- **Siguiente lector:** `Rpt_SIFA066` «Existencias por Lotes de vencimiento» (`Rpt_VenceBodega` recorta lotes y omite algunos).
+- ¿Se piden los productos agotados con **consumo 0** en 6 meses que sí tienen cuota? Hoy quedan fuera («sin movimiento»).
 - Lista completa de UD y su factor (solo `CN = 100` precargado; la tabla es editable).
 - Plan **Blaze** de Firebase: confirmar que está aceptado (Functions y Chango ya lo necesitan).
 - Contar **por lote** en el conteo físico (la primera versión es solo por producto; hace falta la muestra del reporte de lotes).
