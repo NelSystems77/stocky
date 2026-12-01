@@ -28,7 +28,37 @@ const LoteDoc = z.object({
   gestion: z.object({ motivo: z.string(), fecha: Fecha }).optional(),
 });
 
-const ExistenciaDoc = z.object({ codigo: z.string(), existencia: z.number().finite().optional(), actualizadoEn: z.instanceof(Timestamp) });
+const ExistenciaDoc = z.object({
+  codigo: z.string(),
+  ud: z.string().default(''),
+  descripcion: z.string().default(''),
+  existencia: z.number().finite().optional(),
+  actualizadoEn: z.instanceof(Timestamp),
+});
+
+export interface DatosCuenta {
+  lotes: LoteGuardado[];
+  /** Con su `fecha` en Costa Rica. */
+  existencias: { codigo: string; ud: string; descripcion: string; existencia?: number; fecha: string }[];
+}
+
+/** Lotes y existencias guardados de una cuenta. Los documentos inválidos se omiten. */
+export async function leerLotesYExistencias(db: Firestore, uid: string): Promise<DatosCuenta> {
+  const base = db.doc(`usuarios/${uid}`);
+  const [snapLotes, snapExist] = await Promise.all([base.collection('lotes').get(), base.collection('existencias').get()]);
+  const datos: DatosCuenta = { lotes: [], existencias: [] };
+  for (const d of snapLotes.docs) {
+    const r = LoteDoc.safeParse(d.data());
+    if (r.success) datos.lotes.push({ id: d.id, ...r.data });
+  }
+  for (const d of snapExist.docs) {
+    const r = ExistenciaDoc.safeParse(d.data());
+    if (!r.success) continue;
+    const { actualizadoEn, existencia, ...resto } = r.data;
+    datos.existencias.push({ ...resto, ...(existencia === undefined ? {} : { existencia }), fecha: hoyCostaRica(actualizadoEn.toDate()) });
+  }
+  return datos;
+}
 
 /** Consumos de las últimas 4 cargas con consumo, por código (igual que el cliente). */
 export async function consumosRecientes(db: Firestore, uid: string): Promise<Map<string, ConsumoImportado[]>> {
@@ -60,27 +90,20 @@ export async function evaluarCuenta(
   db: Firestore,
   uid: string,
   p: { hoy: string; feriados: readonly string[]; margen: number; umbrales: UmbralesVencimiento },
+  /** Si ya se leyeron, para no leerlos dos veces. */
+  datos?: DatosCuenta,
 ): Promise<CuentaVencimientos | null> {
-  const base = db.doc(`usuarios/${uid}`);
-  const [snapLotes, snapExist, consumosPorCodigo] = await Promise.all([base.collection('lotes').get(), base.collection('existencias').get(), consumosRecientes(db, uid)]);
-
-  const lotes: LoteGuardado[] = [];
-  for (const d of snapLotes.docs) {
-    const r = LoteDoc.safeParse(d.data());
-    if (r.success) lotes.push({ id: d.id, ...r.data });
-  }
+  const [{ lotes, existencias: guardadas }, consumosPorCodigo] = await Promise.all([datos ?? leerLotesYExistencias(db, uid), consumosRecientes(db, uid)]);
   if (lotes.length === 0) return null;
 
   const consumos = new Map<string, number | null>();
   const existencias = new Map<string, ExistenciaReal>();
-  for (const d of snapExist.docs) {
-    const r = ExistenciaDoc.safeParse(d.data());
-    if (!r.success || r.data.existencia === undefined) continue;
-    const fecha = hoyCostaRica(r.data.actualizadoEn.toDate());
-    existencias.set(r.data.codigo, { existencia: r.data.existencia, fecha });
+  for (const e of guardadas) {
+    if (e.existencia === undefined) continue;
+    existencias.set(e.codigo, { existencia: e.existencia, fecha: e.fecha });
     consumos.set(
-      r.data.codigo,
-      analizarRiesgo({ existencia: r.data.existencia, consumos: consumosPorCodigo.get(r.data.codigo) ?? [], fechaExistencia: fecha, feriados: p.feriados, margen: p.margen }).consumoDiario,
+      e.codigo,
+      analizarRiesgo({ existencia: e.existencia, consumos: consumosPorCodigo.get(e.codigo) ?? [], fechaExistencia: e.fecha, feriados: p.feriados, margen: p.margen }).consumoDiario,
     );
   }
 

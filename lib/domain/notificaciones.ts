@@ -1,5 +1,6 @@
 import { diaSemana, esDiaLaborable, inicioSemana, sumarDias } from './calendario';
 import { DIAS_NOMBRE, ocurrenciasProgramadas, type Programado, type Seguimiento } from './pedidosEnvios';
+import { resumenEntregasPendientes, type RegistroPreconteo } from './preconteo';
 import type { ResumenVencimientos } from './vencimientos';
 import { vistaHoy, type Cumplimiento, type Tarea } from './tareas';
 import type { FechaISO } from './types';
@@ -16,6 +17,10 @@ export interface AjustesNotificaciones {
   pedidosEnvios: boolean;
   /** Lotes vencidos o de prioridad alta (7:00 a. m.). */
   vencimientos: boolean;
+  /** Entregas de preconteo de días anteriores sin recibir (7:00 a. m., solo 771). */
+  entregas: boolean;
+  /** Productos que empiezan a no cuadrar entre lotes y existencias (7:00 a. m., solo 771). */
+  diferenciasLotes: boolean;
 }
 
 export const AJUSTES_NOTIFICACIONES_INICIALES: AjustesNotificaciones = {
@@ -24,6 +29,8 @@ export const AJUSTES_NOTIFICACIONES_INICIALES: AjustesNotificaciones = {
   recordatorios: true,
   pedidosEnvios: true,
   vencimientos: true,
+  entregas: true,
+  diferenciasLotes: true,
 };
 
 export interface Aviso {
@@ -80,6 +87,10 @@ export function planificarAvisos(p: {
   seguimientos?: readonly Seguimiento[];
   /** Resumen de alertas de lotes (A1/A2 y vencidos); `undefined` si la cuenta no tiene lotes. */
   vencimientos?: ResumenVencimientos;
+  /** Entregas de preconteo sin recibir (771). */
+  preconteos?: readonly RegistroPreconteo[];
+  /** Productos que hoy no cuadran entre lotes y existencias (771) y los que ya se habían avisado. */
+  diferenciasLotes?: { codigos: readonly string[]; avisados: readonly string[] };
 }): Aviso[] {
   const feriados = p.feriados ?? [];
   if (!esDiaLaborable(p.hoy, feriados)) return [];
@@ -103,8 +114,7 @@ export function planificarAvisos(p: {
     });
   }
 
-  const av = avisoVencimientos(p, feriados);
-  if (av) avisos.push(av);
+  for (const a of [avisoVencimientos(p, feriados), avisoDiferenciasLotes(p), avisoEntregas(p)]) if (a) avisos.push(a);
 
   if (p.franja === HORA_RESUMEN_MANANA && p.ajustes.resumenManana) {
     const partes = [
@@ -176,3 +186,39 @@ function avisoVencimientos(
   return null;
 }
 
+
+/** A las 7:00, solo cuando algún producto empieza a no cuadrar (uno que no se había avisado). */
+function avisoDiferenciasLotes(p: {
+  hoy: FechaISO;
+  franja: string;
+  ajustes: AjustesNotificaciones;
+  diferenciasLotes?: { codigos: readonly string[]; avisados: readonly string[] };
+}): Aviso | null {
+  const d = p.diferenciasLotes;
+  if (!d || p.franja !== HORA_RESUMEN_MANANA || !p.ajustes.diferenciasLotes) return null;
+  const avisados = new Set(d.avisados);
+  const nuevos = d.codigos.filter((c) => !avisados.has(c));
+  if (nuevos.length === 0) return null;
+  const lista = `${nuevos.slice(0, 3).join(', ')}${nuevos.length > 3 ? ` y ${nuevos.length - 3} más` : ''}`;
+  const total = d.codigos.length === 1 ? 'En total no cuadra 1 producto' : `En total no cuadran ${d.codigos.length} productos`;
+  return {
+    clave: `${p.hoy}_diferencias-lotes`,
+    titulo: `Lotes vs SIFA · ${plural(nuevos.length, 'diferencia nueva', 'diferencias nuevas')}`,
+    cuerpo: `${lista}. ${total}: revisa Vencimientos.`,
+  };
+}
+
+/** A las 7:00, cada día laborable mientras haya entregas de días anteriores sin recibir (las de hoy no cuentan). */
+function avisoEntregas(p: { hoy: FechaISO; franja: string; ajustes: AjustesNotificaciones; preconteos?: readonly RegistroPreconteo[] }): Aviso | null {
+  if (!p.preconteos || p.franja !== HORA_RESUMEN_MANANA || !p.ajustes.entregas) return null;
+  const r = resumenEntregasPendientes(
+    p.preconteos.filter((x) => x.fecha < p.hoy),
+    p.hoy,
+  );
+  if (r.total === 0) return null;
+  return {
+    clave: `${p.hoy}_entregas`,
+    titulo: `Preconteo · ${plural(r.total, 'entrega sin recibir', 'entregas sin recibir')}`,
+    cuerpo: `${r.total === 1 ? 'Lleva' : 'La más antigua lleva'} ${plural(r.masAntiguaDias, 'día', 'días')}. Revisa Preconteo.`,
+  };
+}

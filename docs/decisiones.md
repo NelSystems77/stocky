@@ -512,3 +512,14 @@ Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de 
 - **Lote hallado que no está en SIFA:** se agrega con número y vencimiento, SIFA = 0, marcado.
 - **Datos:** en `conteos`, `modo` y `fechaReporteLotes`; en la foto y las líneas, `lote` y `vence`. La clave de un renglón de lote es el id del lote (como en `lotes`). Las reglas validan los campos nuevos.
 - **Pruebas:** dominio y reporte (Vitest); reglas y pantalla en local con emuladores y datos ficticios. **No se probó en el celular** ni con los datos reales, y no se revisó a la vista el PDF por lote.
+
+## 2026-12-01 · Avisos push de entregas sin recibir y de diferencias de lotes
+
+Cambia lo decidido el 2026-11-21 (ambos eran solo chip en Hoy). Los dos son **solo del 771**, a las 7:00 en días laborables, con interruptor propio en Ajustes (activados por defecto).
+
+- **Entregas sin recibir (decisión de la persona usuaria):** cada día laborable mientras haya entregas de preconteo **de días anteriores** sin recibir (las de hoy no cuentan). Dice cuántas y los días naturales de la más antigua, como el chip.
+- **Diferencias de lotes (decisión de la persona usuaria):** solo si hay un producto que **no se había avisado**. Cuenta lo mismo que el chip «Lotes vs SIFA» (no cuadran, sin lotes o sin existencia) y solo si ambos reportes son de la misma fecha; si no, no avisa ni cambia lo recordado.
+- **Memoria:** `usuarios/{uid}/avisosEstado/diferenciasLotes` (solo la Function; las reglas lo niegan a los clientes). Se guarda después de enviar; si un producto se arregla y vuelve a fallar, se avisa otra vez. El primer aviso tras publicar incluye todas las diferencias actuales.
+- **Hora:** una carga hecha después de las 7:00 se avisa el siguiente día laborable.
+- **Pruebas:** dominio (Vitest) y la Function contra el emulador de Firestore con envío simulado. **No se ha recibido ningún aviso en un celular.**
+

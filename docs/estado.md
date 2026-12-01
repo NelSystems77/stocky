@@ -10,7 +10,7 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 - **Primera etapa de pruebas de usuario (capa 8): cerrada el 2026-11-21.** Lo encontrado está resuelto: el «Cargando…» de Vencimientos (PR 16), las «filas dudosas» y el aviso de lotes en dos filas (PR 14 y 15) y la página que iOS acercaba al abrir Chango (PR 21 y 22). Si llega feedback nuevo, atenderlo primero.
 - **Chango IA responde desde el 2026-11-22:** se guardó la clave nueva (`GEMINI_API_KEY`, versión 4) y se redesplegó `changoPreguntar`; la persona usuaria lo comprobó en el celular. Las respuestas se cortan al tope de 1 024 tokens de salida a propósito (cuidar el saldo). Los registros de `changoPreguntar` dejan una línea `chango: intento con Gemini` por modelo (status, resultado y detalle). **Historial (PR 31):** botón «Historial» en el panel; lista las últimas 100 consultas por día, con «Preguntar de nuevo». Solo lectura: se borran solas a los 90 días **si está activada** la política TTL sobre `expiraEn` (ver `docs/despliegue.md`). Sin probar en el celular. **Desde el 30/11 y el 01/12** conoce además los pedidos al ALDI (solo 771) y la agenda de pedidos y envíos de los módulos habilitados; se corrigió que, con muchos datos, se quedaba sin la sección de vencimientos. Esas respuestas no se han probado con Gemini.
 - **Orden de prioridad del código pendiente** (fijado por la persona usuaria el 2026-11-21; lo que no tiene número queda pendiente): 1 conteo físico · 2 reporte «Bajos y riesgo» · 3 alerta A8, alta manual de agotado y módulos de la 772 · 4 elegir el tipo de archivo al importar · 6 editar dañados, traslados y entregas. El **5 (resumen mensual automático) quedó sin número**, pendiente. El **Pedido al ALDI** (PR 26) se pidió después de fijar este orden y no tenía número. Ver «Código pendiente».
-- **`main` incluye hasta el PR 38** (documentación; antes, el 37, «Chango conoce la agenda»); GitHub Actions despliega al fusionar. El despliegue del PR 37 terminó bien el 01/12 (Hosting, reglas, índices y las 5 Functions). Del 30/11 al 01/12:
+- **`main` incluye hasta el PR 39** (conteo por lote, desplegado bien el 01/12; antes, el 38, documentación, y el 37, «Chango conoce la agenda»); GitHub Actions despliega al fusionar. El despliegue del PR 37 terminó bien el 01/12 (Hosting, reglas, índices y las 5 Functions). Del 30/11 al 01/12:
   - PR 32: lector de consumos de bodega, nuevas reglas del Pedido al ALDI y código largo en Chango.
   - PR 33: lector de existencias por lote.
   - PR 34: aviso de «no llega al ingreso».
@@ -18,9 +18,10 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
   - PR 35: en camino, factor por producto, ventana y recordatorio, redondeo sin pasar la cuota, Chango con los pedidos y `npm run dev`.
   - PR 36: sugerencia de ajustes de cuotas.
   - PR 37: Chango conoce la agenda de pedidos y envíos.
+  - PR 39: conteo físico por lote.
 - **Ningún otro PR abierto.**
 - **Pruebas en el celular:** la persona usuaria ya probó Hoy, Agenda, Reportes, Ajustes, importación y Vencimientos (capa 8). **Falta probar:** el historial de Chango, las respuestas de Chango sobre pedidos y agenda, el aviso push del pedido al ALDI, Inventario → Cuotas, la importación de los reportes nuevos (consumos y existencias por lote), el Pedido al ALDI con sus avisos y su PDF, la entrega de reportes en el iPhone (Guardar / Compartir, Abrir, Descargar), conteo físico, «Bajos y riesgo», chip A8, «Registrar a mano», Ajustes → Farmacia 772, edición de dañados, traslados y entregas, recepción de traslados con diferencia y el chip «Entregas sin recibir».
-- La Function programada ahora lee `tiposPedido`, `puestos`, `seguimientos`, `lotes`, `existencias` y `consumos` a las 7:00 (≈1 600 lecturas diarias por cuenta, dentro de la cuota gratuita).
+- La Function programada ahora lee `tiposPedido`, `puestos`, `seguimientos`, `lotes`, `existencias` y `consumos` a las 7:00 (≈1 600 lecturas diarias por cuenta, dentro de la cuota gratuita). Para el 771 lee además las entregas de preconteo sin recibir y `avisosEstado/diferenciasLotes` (los lotes y existencias se leen una sola vez).
 
 ## Construido
 
@@ -64,8 +65,8 @@ R lunes y último jueves del mes · C martes · V, Z y pedido semanal 772 miérc
 - **App Check fase 2** (`enforceAppCheck`): solo tras revisar Firebase Console → App Check → Métricas y con visto bueno explícito.
 
 ### Orden vigente (fijado por la persona usuaria el 2026-12-01)
-1. ~~**Contar por lote** en el conteo físico~~ → hecho (rama `conteo-por-lote`, 2026-12-01). Probado en local con emuladores; falta probarlo en el celular con datos reales y revisar a la vista el PDF por lote.
-2. **Aviso push** de entregas sin recibir y de diferencias entre lotes y existencias (el segundo se había descartado antes; ahora se pide).
+1. ~~**Contar por lote** en el conteo físico~~ → hecho (PR 39). Probado en local con emuladores; falta probarlo en el celular con datos reales y revisar a la vista el PDF por lote.
+2. ~~**Aviso push** de entregas sin recibir y de diferencias entre lotes y existencias~~ → hecho (rama `avisos-entregas-lotes`, 2026-12-01). Probado con el emulador y envío simulado; **falta recibirlo en el celular**.
 3. **Fase 5:** acciones por voz en Chango IA, carga mensual de todos los reportes en un solo paso y tendencia de consumo.
 
 **Para más adelante, sin prioridad:** resumen mensual automático (queda manual), ubicaciones con QR, marcar un pedido al ALDI como tramitado o recibido, y que el 772 vea Pedidos, Envíos y Ubicaciones en su navegación.
@@ -83,7 +84,6 @@ Sin número (quedan pendientes por ahora):
 - **Ubicaciones (M6)**: texto libre con varias ubicaciones vigentes (RF-6.7), reubicación del mes (RF-6.8), mapa con QR, y Chango que propone y la persona confirma (RF-6.9, primera acción de Chango).
 - Que Chango conozca las **ubicaciones**, cuando exista el módulo.
 - Vencimientos: que la proyección sume ingresos (imposible sin los lotes que entraron: el reporte real los trae).
-- Aviso **push** cuando aparezca una diferencia nueva entre lotes y existencias (se descartó por ahora: solo pantalla y chip).
 - Probar en el navegador Ajustes (umbrales), la importación de los PDF y la exportación de Vencimientos.
 - Pruebas con PDF reales (`lib/pdf/reales.test.ts`) para los lectores de consumos y de existencias por lote: hoy solo cubren existencias y vencimientos.
 - **Pedido al ALDI, consumo antes del ingreso:** la cantidad no suma lo que se gasta entre el pedido y el ingreso (ese margen lo da el factor). Por decidir si se suma.

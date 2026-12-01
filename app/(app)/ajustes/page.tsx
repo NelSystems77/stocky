@@ -18,12 +18,14 @@ import type { FechaISO } from '@/lib/domain/types';
 import type { AjustesNotificaciones } from '@/lib/domain/notificaciones';
 import { activarNotificaciones, desactivarNotificaciones, notificacionesSoportadas, type ResultadoActivacion } from '@/lib/notificaciones';
 
-const TIPOS: { clave: keyof AjustesNotificaciones; titulo: string; detalle: string }[] = [
+const TIPOS: { clave: keyof AjustesNotificaciones; titulo: string; detalle: string; solo771?: boolean }[] = [
   { clave: 'resumenManana', titulo: 'Resumen de las 7:00 a. m.', detalle: 'Tareas de hoy y pendientes de días anteriores.' },
   { clave: 'resumenMediodia', titulo: 'Resumen de las 12:00 m. d.', detalle: 'Lo que falta por hacer hoy.' },
   { clave: 'recordatorios', titulo: 'Recordatorio a la hora de cada tarea', detalle: 'Solo para las tareas que tienen hora.' },
   { clave: 'vencimientos', titulo: 'Lotes por vencer', detalle: 'A las 7:00 a. m.: cada día si hay lotes vencidos; una vez por semana si hay de prioridad alta.' },
   { clave: 'pedidosEnvios', titulo: 'Preparar envíos y pedidos', detalle: 'A las 7:00 a. m., según la anticipación de cada uno.' },
+  { clave: 'entregas', titulo: 'Entregas sin recibir', detalle: 'A las 7:00 a. m., mientras haya entregas de preconteo de días anteriores sin recibir.', solo771: true },
+  { clave: 'diferenciasLotes', titulo: 'Diferencias entre lotes y SIFA', detalle: 'A las 7:00 a. m., solo cuando un producto empieza a no cuadrar.', solo771: true },
 ];
 
 const MENSAJES: Record<Exclude<ResultadoActivacion, 'ok'>, string> = {
@@ -131,7 +133,7 @@ export default function Ajustes() {
         </Card>
 
         <ul className="flex flex-col gap-2">
-          {TIPOS.map((t) => (
+          {TIPOS.filter((t) => !t.solo771 || (estado.fase === 'listo' && estado.sesion.unidad === '771')).map((t) => (
             <li key={t.clave}>
               <label className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2">
                 <span>

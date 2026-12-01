@@ -67,7 +67,15 @@ describe('planificarAvisos', () => {
   });
   it('respeta lo que la persona silenció', () => {
     const tareas = [t('x', { hora: '07:00' })];
-    const silenciado = { resumenManana: false, resumenMediodia: false, recordatorios: false, pedidosEnvios: false, vencimientos: false };
+    const silenciado = {
+      resumenManana: false,
+      resumenMediodia: false,
+      recordatorios: false,
+      pedidosEnvios: false,
+      vencimientos: false,
+      entregas: false,
+      diferenciasLotes: false,
+    };
     expect(planificarAvisos({ ...base, franja: '07:00', tareas, ajustes: silenciado })).toEqual([]);
   });
   it('ningún aviso fuera del calendario laboral', () => {
@@ -185,3 +193,62 @@ describe('aviso de vencimientos (lotes por vencer)', () => {
   });
 });
 
+
+const entrega = (id: string, fecha: string, recibida: number | null = null) => ({ id, fecha, codigo: '110-16-0010', cantidad: 100, presentacion: 30, recibida, notas: '' });
+
+describe('aviso de entregas sin recibir', () => {
+  const avisar = (preconteos: ReturnType<typeof entrega>[], p: Partial<Parameters<typeof planificarAvisos>[0]> = {}) =>
+    planificarAvisos({ ...base, franja: '07:00', tareas: [], preconteos, ...p });
+
+  it('cuenta las de días anteriores y dice cuánto lleva la más antigua', () => {
+    const [a] = avisar([entrega('1', '2026-11-09'), entrega('2', '2026-11-11'), entrega('3', '2026-11-12'), entrega('4', '2026-11-05', 100)]);
+    expect(a).toEqual({
+      clave: '2026-11-12_entregas',
+      titulo: 'Preconteo · 2 entregas sin recibir',
+      cuerpo: 'La más antigua lleva 3 días. Revisa Preconteo.',
+    });
+  });
+  it('una sola, de ayer', () => {
+    expect(avisar([entrega('1', '2026-11-11')])[0]).toMatchObject({ titulo: 'Preconteo · 1 entrega sin recibir', cuerpo: 'Lleva 1 día. Revisa Preconteo.' });
+  });
+  it('no avisa por las de hoy, por las ya recibidas, fuera de las 7:00 ni si se silenció', () => {
+    expect(avisar([entrega('1', '2026-11-12')])).toEqual([]);
+    expect(avisar([entrega('1', '2026-11-10', 90)])).toEqual([]);
+    expect(avisar([entrega('1', '2026-11-10')], { franja: '12:00' })).toEqual([]);
+    expect(avisar([entrega('1', '2026-11-10')], { ajustes: { ...TODO, entregas: false } })).toEqual([]);
+  });
+  it('no avisa en un día no laborable', () => {
+    expect(avisar([entrega('1', '2026-11-10')], { hoy: '2026-11-15' })).toEqual([]);
+  });
+});
+
+describe('aviso de diferencias entre lotes y existencias', () => {
+  const avisar = (codigos: string[], avisados: string[], p: Partial<Parameters<typeof planificarAvisos>[0]> = {}) =>
+    planificarAvisos({ ...base, franja: '07:00', tareas: [], diferenciasLotes: { codigos, avisados }, ...p });
+
+  it('la primera vez todas son nuevas', () => {
+    expect(avisar(['a', 'b'], [])[0]).toEqual({
+      clave: '2026-11-12_diferencias-lotes',
+      titulo: 'Lotes vs SIFA · 2 diferencias nuevas',
+      cuerpo: 'a, b. En total no cuadran 2 productos: revisa Vencimientos.',
+    });
+  });
+  it('solo nombra las nuevas, hasta tres, y da el total', () => {
+    const [a] = avisar(['a', 'b', 'c', 'd', 'e'], ['a']);
+    expect(a?.titulo).toBe('Lotes vs SIFA · 4 diferencias nuevas');
+    expect(a?.cuerpo).toBe('b, c, d y 1 más. En total no cuadran 5 productos: revisa Vencimientos.');
+  });
+  it('en singular', () => {
+    expect(avisar(['a'], [])[0]?.cuerpo).toBe('a. En total no cuadra 1 producto: revisa Vencimientos.');
+  });
+  it('sin ninguna nueva no repite, aunque sigan sin cuadrar o hayan bajado', () => {
+    expect(avisar(['a', 'b'], ['a', 'b'])).toEqual([]);
+    expect(avisar(['a'], ['a', 'b'])).toEqual([]);
+    expect(avisar([], ['a'])).toEqual([]);
+  });
+  it('respeta la hora, el silencio y el calendario laboral', () => {
+    expect(avisar(['a'], [], { franja: '12:00' })).toEqual([]);
+    expect(avisar(['a'], [], { ajustes: { ...TODO, diferenciasLotes: false } })).toEqual([]);
+    expect(avisar(['a'], [], { feriados: ['2026-11-12'] })).toEqual([]);
+  });
+});
