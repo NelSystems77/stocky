@@ -7,12 +7,15 @@ La especificación funcional vive en `docs/PRD.md`: es la fuente de verdad de **
 
 ## 1. Qué es Stocky
 
-PWA asistente de pendientes para el **Almacén Local de medicamentos 771** (usuario principal) y la **farmacia 772** (usuario secundario) del Área de Salud de Coronado (CCSS). Concentra: vencimientos, riesgo de agotamiento, bajos, agotados, agenda de pedidos, **pedido al ALDI** (propuesta de reposición), envíos a los EBAIS (C, Z, V, R), ubicaciones con QR, tareas diarias, preconteo, traslados (orden SAP 50000…), dañados, reportes PDF/Excel y el asistente **Chango IA**.
+PWA asistente de pendientes para el **Almacén Local de medicamentos 771** (usuario principal) y la **farmacia 772** (usuario secundario) del Área de Salud de Coronado (CCSS). Concentra: vencimientos, riesgo de agotamiento, bajos, agotados, agenda de pedidos, **pedido al ALDI** (propuesta de reposición), **sugerencia de ajustes de cuotas**, envíos a los EBAIS (C, Z, V, R), ubicaciones con QR, tareas diarias, conteo físico contra SIFA, preconteo, traslados (orden SAP 50000…), dañados, reportes PDF/Excel y el asistente **Chango IA**.
 
 Reglas de negocio que nunca se rompen:
 
 - **Solo datos de medicamentos y operativos. Nunca datos de pacientes.**
-- Stocky **lee** reportes y **recuerda** trámites; no escribe en SIFA ni SAP. Única excepción, pedida por la persona usuaria (2026-11-21): el **Pedido al ALDI** (Inventario) calcula una **propuesta** de cantidades (la cuota es el tope; repone según el consumo × un factor de seguridad, menos la existencia); la persona la revisa y ajusta, y el pedido se tramita en SIFA/SAP. Fuera de eso, Stocky no calcula cantidades de pedido.
+- Stocky **lee** reportes y **recuerda** trámites; no escribe en SIFA ni SAP.
+- **Cantidades: Stocky solo propone, la persona decide.** Fuera de estas dos excepciones, pedidas por la persona usuaria, no calcula cantidades de pedido ni cuotas (detalle en `docs/PRD.md` M12):
+  - **Pedido al ALDI** (Inventario, desde 2026-11-21): propuesta de reposición = consumo del período × un factor de seguridad, menos la existencia y lo que viene en camino. **La cuota, cuando existe, es el tope** (única salvedad: un producto en 0 al que no le quepa ni 1 UD pide 1 y se marca). Un producto **sin cuota que registra consumo** también entra, sin tope y marcado. **Sin consumo cargado** se repone hasta la cuota y se marca. La persona revisa y ajusta, y el pedido se tramita en SIFA/SAP.
+  - **Ajustes de cuotas** (Inventario → Cuotas): sugiere la cuota que cubre un mes (consumo mensual × margen, 1,35 por defecto). La cuota se cambia en SIFA.
 - Cada usuario ve **solo sus datos**; el catálogo de códigos es compartido.
 - El 772 solo ve Tareas, Agotados, Vencimientos y Reportes, salvo módulos que el 771 le habilite.
 
