@@ -57,6 +57,10 @@ describe('seleccionarProductos', () => {
     expect(seleccionarProductos('cuánto hay del 110-16-0020 y 1101600', productos).map((p) => p.codigo)).toEqual(['110-16-0020']);
     expect(seleccionarProductos('1101600020', productos)).toEqual([]);
   });
+  it('encuentra por el código largo X-XX-XX-XXXX, igual que por el corto', () => {
+    expect(seleccionarProductos('¿cuánto hay del 1-10-16-0020?', productos).map((p) => p.codigo)).toEqual(['110-16-0020']);
+    expect(seleccionarProductos('1-10-16-0010 y 110-16-0030', productos).map((p) => p.codigo)).toEqual(['110-16-0010', '110-16-0030']);
+  });
   it('ignora palabras comunes y respeta el máximo', () => {
     expect(seleccionarProductos('¿Qué productos tengo agotados?', productos)).toEqual([]);
     const muchos = Array.from({ length: 20 }, (_, i) => prod(`110-16-${String(i).padStart(4, '0')}`, 'AMOXICILINA'));
