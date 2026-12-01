@@ -9,10 +9,10 @@ const PAGINA = 50;
 const ORDEN: MotivoOmitido[] = ['sinCuota', 'yaCubierto', 'sinMovimiento', 'sinExistencia'];
 
 const EXPLICACION: Record<MotivoOmitido, string> = {
-  sinCuota: 'SIFA los trae sin cuota o con cuota 0: no hay un tope hasta el cual reponer, así que no entran al pedido.',
+  sinCuota: 'No tienen cuota en SIFA ni consumo registrado: no hay con qué calcular, así que no entran al pedido.',
   yaCubierto: 'Su existencia ya llega al objetivo (la cuota o el consumo × factor): no hace falta pedir.',
   sinMovimiento: 'Tienen consumo cargado pero en cero: no se mueven, no se pide.',
-  sinExistencia: 'Tienen cuota pero el reporte no trae su existencia: no se pide a ciegas.',
+  sinExistencia: 'Tienen cuota o consumo pero el reporte no trae su existencia: no se pide a ciegas.',
 };
 
 /** Lista desplegable de lo que no entró al pedido, por motivo, para comprobar que debe quedar fuera. */

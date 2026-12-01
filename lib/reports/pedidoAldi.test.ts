@@ -41,6 +41,19 @@ describe('reportePedidoAldi', () => {
     const f = r.filas[1];
     expect(f).toEqual(['110-16-0020', 'AMOXICILINA 500 MG', 'CN', '100', '40', '70', '100', 60, 'Limitada por la cuota']);
   });
+  it('las líneas en 0 y sin consumo van resaltadas, con nota y en el resumen', () => {
+    const x = calcularPedidoAldi(
+      [
+        { codigo: '110-16-0010', descripcion: 'CON CONSUMO', ud: 'CN', cuota: 10000, existencia: 4000, consumoDiario: 150 },
+        { codigo: '110-16-0020', descripcion: 'EN CERO', ud: 'CN', cuota: 10000, existencia: 0, consumoDiario: 0 },
+      ],
+      { factor: 1.5, dias: 30, diasHabiles: 20 },
+    );
+    const rep = reportePedidoAldi(x.lineas, meta, emisor);
+    expect(rep.filasResaltadas).toEqual([1]);
+    expect(rep.filas[1]?.[8]).toBe('REVISAR: en 0 y sin consumo');
+    expect(rep.resumen.join(' ')).toContain('Para revisar: 1');
+  });
   it('una línea sin consumo se repone hasta la cuota y lo dice', () => {
     expect(r.filas[2]).toEqual(['110-20-0001', 'JERINGA 5 ML', 'FC', '10', '4', '—', '10', 6, 'Sin consumo: hasta la cuota']);
   });

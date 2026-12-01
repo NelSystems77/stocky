@@ -52,6 +52,8 @@ export default function PedidoAldiPantalla() {
   // Ajustes a mano: código → texto escrito (en la UD del producto).
   const [ajustes, setAjustes] = useState<Record<string, string>>({});
   const [visibles, setVisibles] = useState(PAGINA);
+  // Ver solo las líneas en 0 y sin consumo (las que hay que revisar).
+  const [soloRevisar, setSoloRevisar] = useState(false);
   // Feriados del usuario: los días hábiles del período salen del calendario laboral.
   const [feriados, setFeriados] = useState<readonly string[]>([]);
   // Consumo diario por producto (el mismo que usa el riesgo de agotamiento); `hayConsumos` es `undefined` mientras carga.
@@ -86,6 +88,10 @@ export default function PedidoAldiPantalla() {
   );
   const lineas = useMemo(() => (calculado ? aplicarAjustes(calculado.lineas, ajustes) : []), [calculado, ajustes]);
   const resumen = resumenPedidoAldi(lineas);
+  // Las líneas por revisar se cuentan sobre lo calculado: ponerlas en 0 no las saca de la lista a revisar.
+  const porRevisar = useMemo(() => calculado?.lineas.filter((l) => l.criterio === 'agotadoSinConsumo') ?? [], [calculado]);
+  const filtrando = soloRevisar && porRevisar.length > 0;
+  const enPantalla = filtrando ? porRevisar : (calculado?.lineas ?? []);
   const fechaReporte = useMemo(
     () => (existencias && existencias.length > 0 ? hoyCostaRica(new Date(Math.max(...existencias.map((p) => p.actualizadoEn.toMillis())))) : null),
     [existencias],
@@ -137,7 +143,7 @@ export default function PedidoAldiPantalla() {
       </Link>
 
       <p className="text-sm text-text-muted">
-        Propuesta para reponer las existencias del 771: se repone hasta lo menor entre la cuota (el tope permitido) y el consumo del período × el factor, menos la existencia, hacia arriba a la UD entera. Tú la revisas y ajustas; el pedido se tramita en SIFA/SAP.
+        Propuesta para reponer las existencias del 771: se repone hasta lo menor entre la cuota (el tope permitido) y el consumo del período × el factor, menos la existencia, hacia arriba a la UD entera. Los productos sin cuota que se consumen se calculan solo con el consumo. Tú la revisas y ajustas; el pedido se tramita en SIFA/SAP.
       </p>
 
       <section aria-label="Parámetros del pedido" className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
@@ -187,7 +193,7 @@ export default function PedidoAldiPantalla() {
               />
             )}
           </div>
-          <p className="text-xs text-text-muted">El consumo se calcula con los días hábiles del período. El factor es el margen de seguridad sobre el consumo; la cuota nunca se pasa.</p>
+          <p className="text-xs text-text-muted">El consumo se calcula con los días hábiles del período. El factor es el margen de seguridad sobre el consumo; la cuota, cuando existe, nunca se pasa.</p>
         </div>
 
         {!parametros.ok && (
@@ -223,23 +229,47 @@ export default function PedidoAldiPantalla() {
                 {resumen.productos} {resumen.productos === 1 ? 'producto' : 'productos'} a pedir · {etiquetaPeriodo(parametros.valor.dias)} · × {formatearNumero(parametros.valor.factor)}
               </p>
               <p className="text-xs text-text-muted">
-                Existencias del reporte de SIFA{fechaReporte ? ` del ${fecha(fechaReporte)}` : ''}. Omitidos: sin cuota {calculado.sinCuota} · sin existencia en el reporte {calculado.sinExistencia} · sin movimiento (consumo 0) {calculado.sinMovimiento} · ya cubiertos {calculado.yaCubiertos}
+                Existencias del reporte de SIFA{fechaReporte ? ` del ${fecha(fechaReporte)}` : ''}. Omitidos: sin cuota ni consumo {calculado.sinCuota} · sin existencia en el reporte {calculado.sinExistencia} · sin movimiento (consumo 0) {calculado.sinMovimiento} · ya cubiertos {calculado.yaCubiertos}
                 {resumen.ajustadas > 0 ? ` · ajustados a mano: ${resumen.ajustadas}` : ''}.
               </p>
             </Card>
 
             <OmitidosAldi omitidos={calculado.omitidos} />
 
-            {(resumen.limitadasPorCuota > 0 || resumen.sinConsumo > 0 || hayConsumos === false) && (
+            {(resumen.limitadasPorCuota > 0 || resumen.sinConsumo > 0 || resumen.sinCuota > 0 || hayConsumos === false) && (
               <Card className="flex flex-col gap-1 text-xs text-text-muted">
-                {hayConsumos === false && <p className="text-warning">No hay consumos cargados: todo se repone hasta la cuota. Importa «Productos en despacho» para ajustar por consumo.</p>}
+                {hayConsumos === false && <p className="text-warning">No hay consumos cargados: todo se repone hasta la cuota. Importa el reporte de consumos de bodega para ajustar por consumo.</p>}
                 {resumen.limitadasPorCuota > 0 && (
                   <p>
                     <span className="font-semibold text-warning">{resumen.limitadasPorCuota} limitadas por la cuota:</span> el consumo × factor pide más de lo permitido; puede que su cuota esté desactualizada.
                   </p>
                 )}
+                {resumen.sinCuota > 0 && (
+                  <p>
+                    <span className="font-semibold text-warning">{resumen.sinCuota} sin cuota en SIFA:</span> entran porque se consumen, calculados sin tope. Revísalos antes de tramitar.
+                  </p>
+                )}
                 {resumen.sinConsumo > 0 && hayConsumos !== false && <p>{resumen.sinConsumo} sin consumo cargado: se repuso hasta la cuota.</p>}
               </Card>
+            )}
+
+            {porRevisar.length > 0 && (
+              <section aria-label="Productos para revisar" className="flex flex-col gap-2 rounded-2xl border-l-4 border-critical bg-surface p-3">
+                <p className="text-sm">
+                  <span className="font-semibold text-critical">{porRevisar.length} en 0 y sin consumo: revísalos.</span> Se proponen hasta la cuota; pueden no registrar consumo por haber estado agotados. Pon 0 en los que no se deban pedir.
+                </p>
+                <button
+                  type="button"
+                  aria-pressed={filtrando}
+                  onClick={() => {
+                    setSoloRevisar(!filtrando);
+                    setVisibles(PAGINA);
+                  }}
+                  className={`self-start ${chip(filtrando)}`}
+                >
+                  {filtrando ? 'Ver todo el pedido' : `Ver solo estos (${porRevisar.length})`}
+                </button>
+              </section>
             )}
 
             <section aria-label="Guardar y exportar" className="flex flex-col gap-2 rounded-2xl bg-surface p-3">
@@ -259,21 +289,23 @@ export default function PedidoAldiPantalla() {
               <Card className="text-center text-sm text-text-muted">Con estos parámetros no hay nada que pedir.</Card>
             ) : (
               <ul className="flex flex-col gap-2">
-                {calculado.lineas.slice(0, visibles).map((l) => {
+                {enPantalla.slice(0, visibles).map((l) => {
                   const final = lineas.find((x) => x.codigo === l.codigo);
                   const cantidad = final?.cantidad ?? 0;
                   return (
-                    <li key={l.codigo} className={`flex flex-col gap-2 rounded-2xl p-3 ${cantidad !== l.calculada ? 'bg-diferencia' : 'bg-surface'}`}>
+                    <li key={l.codigo} className={`flex flex-col gap-2 rounded-2xl p-3 ${l.criterio === 'agotadoSinConsumo' ? 'border-l-4 border-critical' : ''} ${cantidad !== l.calculada ? 'bg-diferencia' : 'bg-surface'}`}>
                       <p className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm">{l.codigo}</span>
+                        <span className={`font-mono text-sm ${l.criterio === 'agotadoSinConsumo' ? 'font-bold underline decoration-critical decoration-2 underline-offset-4' : ''}`}>{l.codigo}</span>
                         <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">{l.ud}</span>
                         {cantidad !== l.calculada && <span className="rounded-md bg-info/15 px-1.5 py-0.5 text-[10px] font-semibold text-info">Ajustado</span>}
                         {l.criterio === 'limitadaPorCuota' && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">Limitada por la cuota</span>}
+                        {l.criterio === 'agotadoSinConsumo' && <span className="rounded-md bg-critical/15 px-1.5 py-0.5 text-[10px] font-semibold text-critical">En 0 sin consumo: revisar</span>}
+                        {l.criterio === 'sinCuota' && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">Sin cuota</span>}
                         {l.criterio === 'sinConsumo' && <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">Sin consumo</span>}
                       </p>
                       <p className="truncate text-sm">{l.descripcion}</p>
                       <p className="text-xs text-text-muted">
-                        Cuota {formatearNumero(deUnidadesBase(l.cuota, l.ud))} · hay {formatearNumero(deUnidadesBase(l.existencia, l.ud))} · consumo del período {l.consumo == null ? '—' : formatearNumero(deUnidadesBase(l.consumo, l.ud))} · objetivo {formatearNumero(deUnidadesBase(l.objetivo, l.ud))} · sugerido {l.calculada} {l.ud}
+                        Cuota {l.criterio === 'sinCuota' ? '—' : formatearNumero(deUnidadesBase(l.cuota, l.ud))} · hay {formatearNumero(deUnidadesBase(l.existencia, l.ud))} · consumo del período {l.consumo == null ? '—' : formatearNumero(deUnidadesBase(l.consumo, l.ud))} · objetivo {formatearNumero(deUnidadesBase(l.objetivo, l.ud))} · sugerido {l.calculada} {l.ud}
                       </p>
                       <label className="flex items-center gap-2 text-sm">
                         <span className="text-xs text-text-muted">A pedir ({l.ud})</span>
@@ -291,9 +323,9 @@ export default function PedidoAldiPantalla() {
               </ul>
             )}
 
-            {calculado.lineas.length > visibles && (
+            {enPantalla.length > visibles && (
               <button type="button" onClick={() => setVisibles((v) => v + PAGINA)} className="min-h-11 rounded-2xl bg-surface-2 text-sm font-semibold">
-                Mostrar más ({calculado.lineas.length - visibles})
+                Mostrar más ({enPantalla.length - visibles})
               </button>
             )}
           </>

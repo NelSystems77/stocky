@@ -77,9 +77,48 @@ describe('sin consumo y consumo cero', () => {
     ]);
   });
   it('consumo cero (hay datos pero no se mueve): no se pide, aunque la existencia sea baja', () => {
-    const r = calcularPedidoAldi([producto(0, { existencia: 0 })], P);
+    const r = calcularPedidoAldi([producto(0, { existencia: 100 })], P);
     expect(r.lineas).toEqual([]);
     expect(r.sinMovimiento).toBe(1);
+  });
+});
+
+describe('productos sin cuota con consumo (para evitar el desabasto)', () => {
+  it('entran con consumo × factor, sin tope, y quedan marcados', () => {
+    const r = calcularPedidoAldi([producto(300, { cuota: 0 }), producto(300, { codigo: '110-16-0020', cuota: undefined })], P);
+    // 300 CN × 1.5 = 450 CN; hay 40 → pide 410.
+    expect(r.lineas.map((l) => [l.calculada, l.criterio, l.cuota, l.objetivo])).toEqual([
+      [410, 'sinCuota', 0, 45000],
+      [410, 'sinCuota', 0, 45000],
+    ]);
+    expect(resumenPedidoAldi(r.lineas).sinCuota).toBe(2);
+  });
+  it('si la existencia ya alcanza, no se pide', () => {
+    expect(calcularPedidoAldi([producto(10, { cuota: 0 })], P)).toMatchObject({ lineas: [], yaCubiertos: 1, sinCuota: 0 });
+  });
+  it('agotado, sin cuota y con consumo: entra', () => {
+    expect(calcularPedidoAldi([producto(20, { cuota: 0, existencia: 0 })], P).lineas[0]?.calculada).toBe(30);
+  });
+  it('sin existencia en el reporte no se pide a ciegas', () => {
+    expect(calcularPedidoAldi([producto(20, { cuota: 0, existencia: undefined })], P)).toMatchObject({ lineas: [], sinExistencia: 1 });
+  });
+});
+
+describe('en 0, con cuota y sin consumo: entran para revisar', () => {
+  it('con consumo en cero o sin dato se proponen hasta la cuota y quedan marcados', () => {
+    const r = calcularPedidoAldi([producto(0, { existencia: 0 }), producto(null, { codigo: '110-16-0020', existencia: 0 })], P);
+    expect(r.lineas.map((l) => [l.calculada, l.criterio, l.consumo])).toEqual([
+      [100, 'agotadoSinConsumo', 0],
+      [100, 'agotadoSinConsumo', null],
+    ]);
+    expect(resumenPedidoAldi(r.lineas)).toMatchObject({ porRevisar: 2, sinConsumo: 0 });
+    expect(r.sinMovimiento).toBe(0);
+  });
+  it('en 0 pero con consumo se calcula normal, sin marca de revisión', () => {
+    expect(calcularPedidoAldi([producto(30, { existencia: 0 })], P).lineas[0]?.criterio).toBe('consumo');
+  });
+  it('en 0 sin cuota ni consumo sigue omitido', () => {
+    expect(calcularPedidoAldi([producto(0, { existencia: 0, cuota: 0 })], P)).toMatchObject({ lineas: [], sinCuota: 1 });
   });
 });
 
@@ -87,15 +126,15 @@ describe('alcance y omitidos', () => {
   const productos: ProductoAldi[] = [
     producto(70, { codigo: '110-16-0020' }), //        pide 60
     producto(30, { codigo: '110-16-0010' }), //        pide 5
-    producto(30, { codigo: '110-16-0030', cuota: 0 }), // sin cuota
-    producto(30, { codigo: '110-16-0040', cuota: undefined }), // sin cuota
+    producto(null, { codigo: '110-16-0030', cuota: 0 }), // sin cuota ni consumo cargado
+    producto(0, { codigo: '110-16-0040', cuota: undefined }), // sin cuota y consumo en cero
     producto(30, { codigo: '110-16-0050', existencia: undefined }), // sin existencia
     producto(0, { codigo: '110-16-0060' }), //         sin movimiento
     producto(10, { codigo: '110-16-0070' }), //        ya cubierto
   ];
   const r = calcularPedidoAldi(productos, P);
 
-  it('solo entran los que tienen cuota, existencia y algo que reponer, ordenados por código', () => {
+  it('solo entran los que tienen existencia y algo que reponer, ordenados por código', () => {
     expect(r.lineas.map((l) => [l.codigo, l.cantidad])).toEqual([
       ['110-16-0010', 5],
       ['110-16-0020', 60],
@@ -139,7 +178,7 @@ describe('ajustes a mano y resumen', () => {
     for (const malo of ['', '-5', '1.5', 'abc', ' ']) expect(aplicarAjustes(lineas, { '110-16-0010': malo })[0]?.cantidad).toBe(60);
   });
   it('el resumen cuenta las limitadas por la cuota y las sin consumo', () => {
-    expect(resumenPedidoAldi(lineas)).toEqual({ productos: 3, ajustadas: 0, limitadasPorCuota: 1, sinConsumo: 1 });
+    expect(resumenPedidoAldi(lineas)).toEqual({ productos: 3, ajustadas: 0, limitadasPorCuota: 1, sinConsumo: 1, sinCuota: 0, porRevisar: 0 });
   });
   it('leerCantidadAjustada solo acepta enteros', () => {
     expect(leerCantidadAjustada('15')).toBe(15);

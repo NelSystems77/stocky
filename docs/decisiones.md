@@ -407,6 +407,21 @@ La primera versión (PR 26) usaba `cuota × factor × (días ÷ 30) − existenc
 ### Pendiente nuevo: sugerir ajustar las cuotas (idea de la persona usuaria, 2026-11-21)
 Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de cargas de consumo) Stocky debería **sugerir ajustar la cuota** de un producto según su consumo. Es solo una sugerencia: la cuota se cambia en SIFA. Por diseñar con la persona usuaria (cuánta diferencia entre cuota y consumo justifica sugerir, subir y bajar, cómo se muestra y si Chango la menciona). Las líneas «limitadas por la cuota» del pedido ya son la primera señal. Requiere leer más de las últimas 4 cargas de consumo (hoy el riesgo solo lee esas).
 
+## 2026-11-30 · Reporte de consumos de bodega y productos sin cuota en el Pedido al ALDI
+
+**Meta de la persona usuaria:** alimentar a Stocky con PDF para actualizar existencias y vencimientos y analizar el consumo para el pedido mensual (el siguiente se hace el **03/12** y se recibe cerca del **12/12**). Prioridad: que nada quede en 0 y que nada se venza.
+
+- **Lector nuevo:** `Rpt_Bod0001` «Reporte de consumos de bodega» (`lib/pdf/consumos.ts`). Es el reporte de consumo que usa el 771; trae el período («Desde … hasta …», el recibido cubre 6 meses), lo despachado y el promedio. No trae total, así que se revisa que todas las filas usen el mismo divisor entre despachado y promedio.
+- **Sin UD:** la cantidad se convierte con la UD del reporte de existencias (se importa primero). Lo que no esté en las existencias no se guarda y se muestra en la vista previa.
+- **Cálculo:** consumo diario = despachado ÷ días hábiles entre «desde» y «hasta» (no se usa el promedio impreso). «Productos en despacho» sigue valiendo como «mes en curso». La media móvil sigue siendo de las últimas 4 cargas, de cualquiera de los dos tipos.
+- **Guardado:** solo consumos (las existencias no se tocan). El id sale del período, así que cargar el mismo período reemplaza la carga. Se revisan las últimas 60 importaciones (antes 16) para encontrar las cargas de consumo.
+- **Pedido al ALDI, productos sin cuota (decisión de la persona usuaria):** si registran consumo **entran** al pedido (se piden por otras vías, pero lo ideal es incluirlos): objetivo = consumo del período × factor, sin tope, marcados «sin cuota». Sin cuota y sin consumo siguen omitidos. Incluye suministros, no solo medicamentos. Esto amplía la regla de CLAUDE.md §1 y del PRD (la cuota es el tope **cuando existe**); esos documentos no se editaron.
+- **En 0, con cuota y sin consumo (decisión de la persona usuaria):** entran hasta la cuota, **marcados para revisar** (consumo en cero o sin dato): código subrayado, borde y etiqueta en pantalla, filtro «Ver solo estos», y fila en gris con nota «REVISAR» en PDF y Excel.
+- **Sin cambios:** con existencia, el consumo en cero no se pide; sin dato de consumo se repone hasta la cuota.
+- **Limitaciones:** un promedio de 6 meses subestima a los productos que estuvieron agotados y no muestra temporadas. El objetivo no suma lo que se consume entre el pedido y el ingreso; ese margen lo da el factor.
+- **Pendiente:** lector de `Rpt_SIFA066` «Existencias por Lotes de vencimiento»: en la muestra del 30/11 cuadra exacto con las existencias, mientras `Rpt_VenceBodega` recorta el número de lote a 7 caracteres y omite 2 lotes (uno ya vencido).
+- **Pruebas:** el lector (formatos de código, repetidos, negativos, líneas no leídas, período inválido), la conversión con UD, los días hábiles del período y los productos sin cuota. Con el PDF real: 512 productos, sin advertencias y todos en las existencias. **Las pantallas no se probaron en el navegador.**
+
 ## 2026-11-21 · Entrega de los reportes en el celular: compartir, abrir y descargar
 
 **Problema (la persona usuaria, en Safari de iPhone, sin instalar la app):** los reportes se generaban pero no aparecía forma de descargarlos. La descarga era un enlace oculto con `download`, disparado **después** de generar el archivo (ya sin el toque directo) y con solo un aviso «PDF generado»; Safari de iPhone a menudo ignora eso o lo abre sin avisar, y no hay un diálogo de descarga como en computadora.
