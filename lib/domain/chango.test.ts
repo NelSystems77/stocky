@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acortarListas,
   armarContexto,
   clasificarRespuesta,
   construirPeticionGemini,
@@ -145,6 +146,67 @@ describe('armarContexto: Pedido al ALDI', () => {
   });
   it('la cuenta que no hace pedidos no tiene la sección', () => {
     expect(armarContexto(base({ unidad: '772' }))).not.toContain('## Pedido al ALDI');
+  });
+});
+
+describe('armarContexto: agenda de pedidos y envíos', () => {
+  // Hoy: lunes 16 de noviembre de 2026.
+  const base_ = { activo: true as boolean, desde: '2026-11-01', notas: '', anticipacion: 2 };
+  const envio = { ...base_, id: 'c', clase: 'envio' as const, nombre: 'Envío a C', recurrencias: [{ tipo: 'diasSemana' as const, dias: [2 as const] }] };
+  const pedido = { ...base_, id: 'l', clase: 'pedido' as const, nombre: 'Pedido de lunes', recurrencias: [{ tipo: 'diasSemana' as const, dias: [1 as const] }] };
+  const agenda = (programados: (typeof envio | typeof pedido)[], seguimientos: { programadoId: string; fecha: string; estado: 'en_tramite' | 'enviado' }[] = []) =>
+    armarContexto(base({ agenda: { programados, seguimientos, feriados: [] } }));
+
+  it('separa lo atrasado, lo de hoy y lo que viene, con día y estado', () => {
+    const t = agenda([envio, pedido], [{ programadoId: 'l', fecha: '2026-11-16', estado: 'en_tramite' }]);
+    expect(t).toContain('## Atrasados sin cerrar');
+    expect(t).toContain('- Envío · Envío a C · martes 2026-11-10 · Pendiente');
+    expect(t).toContain('## Para hoy\n- Pedido · Pedido de lunes · lunes 2026-11-16 · En trámite');
+    expect(t).toContain('- Envío · Envío a C · martes 2026-11-17 · Pendiente · ya toca prepararlo');
+    expect(t).toContain('- Envío · Envío a C · los martes · próxima vez martes 2026-11-17');
+  });
+  it('lo enviado no aparece como pendiente y la próxima vez salta a la siguiente', () => {
+    const t = agenda([pedido], [{ programadoId: 'l', fecha: '2026-11-16', estado: 'enviado' }]);
+    expect(t).toContain('## Cerrados hoy');
+    expect(t).toContain('próxima vez lunes 2026-11-23');
+  });
+  it('un programado pausado se dice', () => {
+    expect(agenda([{ ...envio, activo: false }])).toContain('Envío a C · los martes · pausado');
+  });
+  it('sin programados lo dice; con agenda ya no figura como dato faltante', () => {
+    const t = agenda([]);
+    expect(t).toContain('No hay pedidos ni envíos programados');
+    expect(t).not.toContain('y agenda de pedidos');
+    expect(t).toContain('Ubicaciones de productos.');
+  });
+  it('sin los módulos no hay sección y se dice que la cuenta no la tiene', () => {
+    const t = armarContexto(base());
+    expect(t).not.toContain('## Pedidos y envíos');
+    expect(t).toContain('esta cuenta no los tiene');
+  });
+});
+
+describe('contexto que no cabe: se acortan las listas, no se pierden secciones', () => {
+  it('suma lo quitado a lo que ya no se listaba', () => {
+    const t = '## A\n- 1\n- 2\n- 3\n- 4\n(+10 más no listados)\n\n## B\n- 1\n';
+    expect(acortarListas(t, 2)).toBe('## A\n- 1\n- 2\n(+12 más no listados)\n\n## B\n- 1\n');
+  });
+  it('no acorta lo que preguntó la persona ni las próximas fechas', () => {
+    const t = '## Productos que menciona la pregunta\n- 1\n- 2\n\n## Próxima fecha de cada pedido y envío\n- 1\n- 2\n';
+    expect(acortarListas(t, 1)).toBe(t);
+  });
+  it('con muchos datos conserva los vencimientos y el aviso final', () => {
+    const muchos = Array.from({ length: 300 }, (_, i) =>
+      prod(`110-16-${String(i).padStart(4, '0')}`, `PRODUCTO CON UNA DESCRIPCION BASTANTE LARGA ${i} `.repeat(2), { existencia: i % 2 ? 0 : 1, riesgo: { nivel: i % 3 ? 'critico' : 'riesgo', cobertura: 1, diasAlIngreso: 9 } }),
+    );
+    const lotes = Array.from({ length: 60 }, (_, i) => ({ codigo: '110-16-0000', descripcion: 'LOTE DE PRUEBA CON NOMBRE LARGO '.repeat(2), ud: 'CN', lote: `L${i}`, vence: '2026-12-31', cantidad: 100, proyectado: false, dias: 20, nivel: 'alta' as const }));
+    const t = armarContexto(
+      base({ productos: muchos, vencimientos: { resumen: { vencidos: 0, alta: 60, media: 0, a1: 0, sinConsumo: 0 }, umbrales: { alta: 30, media: 90 }, ultimaCarga: '2026-11-30', lotes, ingresosSinSumar: [] } }),
+    );
+    expect(t.length).toBeLessThanOrEqual(MAX_CONTEXTO);
+    expect(t).toContain('## Lotes de prioridad alta');
+    expect(t).toContain('## Datos que Stocky todavía NO tiene');
+    expect(t).not.toContain('contexto recortado');
   });
 });
 

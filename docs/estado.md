@@ -1,6 +1,6 @@
 # Estado del proyecto y pendientes
 
-Última actualización: **2026-11-30** (sugerencia de ajuste de cuotas). Lo mantiene quien cierre cada sesión de trabajo.
+Última actualización: **2026-12-01** (Chango conoce la agenda; corregido el recorte de su contexto; documentación revisada). Lo mantiene quien cierre cada sesión de trabajo.
 Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió cada cosa: `docs/decisiones.md`.
 
 ## Dónde estamos
@@ -8,11 +8,17 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 - **Urgente:** el pedido mensual se hace el **03/12/2026** y se recibe cerca del **12/12**. Antes: importar en la app existencias de despacho, consumos de bodega y existencias por lote del día, y revisar el Pedido al ALDI.
 - **Prioridad declarada como vital (30/11/2026):** que ningún producto quede en 0 ni se venza (evitar el desabasto).
 - **Primera etapa de pruebas de usuario (capa 8): cerrada el 2026-11-21.** Lo encontrado está resuelto: el «Cargando…» de Vencimientos (PR 16), las «filas dudosas» y el aviso de lotes en dos filas (PR 14 y 15) y la página que iOS acercaba al abrir Chango (PR 21 y 22). Si llega feedback nuevo, atenderlo primero.
-- **Chango IA responde desde el 2026-11-22:** se guardó la clave nueva (`GEMINI_API_KEY`, versión 4) y se redesplegó `changoPreguntar`; la persona usuaria lo comprobó en el celular. Las respuestas se cortan al tope de 1 024 tokens de salida a propósito (cuidar el saldo). Los registros de `changoPreguntar` dejan una línea `chango: intento con Gemini` por modelo (status, resultado y detalle). **Historial (PR 31):** botón «Historial» en el panel; lista las últimas 100 consultas por día, con «Preguntar de nuevo». Solo lectura: se borran solas a los 90 días **si está activada** la política TTL sobre `expiraEn` (ver `docs/despliegue.md`). Sin probar en el celular.
+- **Chango IA responde desde el 2026-11-22:** se guardó la clave nueva (`GEMINI_API_KEY`, versión 4) y se redesplegó `changoPreguntar`; la persona usuaria lo comprobó en el celular. Las respuestas se cortan al tope de 1 024 tokens de salida a propósito (cuidar el saldo). Los registros de `changoPreguntar` dejan una línea `chango: intento con Gemini` por modelo (status, resultado y detalle). **Historial (PR 31):** botón «Historial» en el panel; lista las últimas 100 consultas por día, con «Preguntar de nuevo». Solo lectura: se borran solas a los 90 días **si está activada** la política TTL sobre `expiraEn` (ver `docs/despliegue.md`). Sin probar en el celular. **Desde el 30/11 y el 01/12** conoce además los pedidos al ALDI (solo 771) y la agenda de pedidos y envíos de los módulos habilitados; se corrigió que, con muchos datos, se quedaba sin la sección de vencimientos. Esas respuestas no se han probado con Gemini.
 - **Orden de prioridad del código pendiente** (fijado por la persona usuaria el 2026-11-21; lo que no tiene número queda pendiente): 1 conteo físico · 2 reporte «Bajos y riesgo» · 3 alerta A8, alta manual de agotado y módulos de la 772 · 4 elegir el tipo de archivo al importar · 6 editar dañados, traslados y entregas. El **5 (resumen mensual automático) quedó sin número**, pendiente. El **Pedido al ALDI** (PR 26) se pidió después de fijar este orden y no tenía número. Ver «Código pendiente».
-- **`main` incluye hasta el PR 34 y el historial de Chango (PR 31)**; GitHub Actions despliega al fusionar. El PR 32 trajo el lector de consumos de bodega, las nuevas reglas del Pedido al ALDI y el reconocimiento del código largo en Chango; el 33, el lector de existencias por lote; el 34, el aviso de «no llega al ingreso». Las mejoras del pedido (en camino, factor, recordatorio, Chango) salieron de la rama `pedido-mejoras`.
-- **Ningún PR abierto** una vez fusionado el 31.
-- **Pruebas en el celular:** la persona usuaria ya probó Hoy, Agenda, Reportes, Ajustes, importación y Vencimientos (capa 8). **Falta probar:** el historial de Chango, la importación de los reportes nuevos (consumos y existencias por lote), el Pedido al ALDI con sus avisos y su PDF, la entrega de reportes en el iPhone (Guardar / Compartir, Abrir, Descargar), conteo físico, «Bajos y riesgo», chip A8, «Registrar a mano», Ajustes → Farmacia 772, edición de dañados, traslados y entregas, recepción de traslados con diferencia y el chip «Entregas sin recibir».
+- **`main` incluye hasta el PR 36**, más el cambio «Chango conoce la agenda» (rama `chango-agenda`); GitHub Actions despliega al fusionar. Del 30/11 al 01/12:
+  - PR 32: lector de consumos de bodega, nuevas reglas del Pedido al ALDI y código largo en Chango.
+  - PR 33: lector de existencias por lote.
+  - PR 34: aviso de «no llega al ingreso».
+  - PR 31: historial de preguntas a Chango.
+  - PR 35: en camino, factor por producto, ventana y recordatorio, redondeo sin pasar la cuota, Chango con los pedidos y `npm run dev`.
+  - PR 36: sugerencia de ajustes de cuotas.
+- **Ningún otro PR abierto.**
+- **Pruebas en el celular:** la persona usuaria ya probó Hoy, Agenda, Reportes, Ajustes, importación y Vencimientos (capa 8). **Falta probar:** el historial de Chango, las respuestas de Chango sobre pedidos y agenda, el aviso push del pedido al ALDI, Inventario → Cuotas, la importación de los reportes nuevos (consumos y existencias por lote), el Pedido al ALDI con sus avisos y su PDF, la entrega de reportes en el iPhone (Guardar / Compartir, Abrir, Descargar), conteo físico, «Bajos y riesgo», chip A8, «Registrar a mano», Ajustes → Farmacia 772, edición de dañados, traslados y entregas, recepción de traslados con diferencia y el chip «Entregas sin recibir».
 - La Function programada ahora lee `tiposPedido`, `puestos`, `seguimientos`, `lotes`, `existencias` y `consumos` a las 7:00 (≈1 600 lecturas diarias por cuenta, dentro de la cuota gratuita).
 
 ## Construido
@@ -27,27 +33,28 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 | Tareas y agenda (únicas y recurrentes, calendario), notificaciones push 7:00 / 12:00 / por hora | Hecho |
 | Ajustes: feriados, regla de UD (`CN = 100`), notificaciones | Hecho |
 | Dañados, preconteo, traslados (orden SAP), vencidos (a mano), resumen mensual PDF/Excel | Hecho |
-| Chango IA (solo consulta; cascada Flash → Flash-Lite; tope de 40 preguntas por día) | Hecho |
+| Chango IA (solo consulta; cascada Flash → Flash-Lite; tope de 40 preguntas por día); conoce existencias, riesgo, lotes, registros, tareas, pedidos al ALDI y agenda de pedidos y envíos | Hecho |
 | Historial de preguntas a Chango (solo lectura, últimas 100, se borran a los 90 días con la política TTL) | Hecho (PR 31, sin probar en el celular) |
 | **Pedidos y envíos a puestos (M4 y M5)**, con avisos, feriados al día hábil anterior y secciones en el resumen mensual | Hecho (PR 10) |
 | **Lotes y vencimientos:** lector del PDF real, revisión de cambios, guardado, pantalla de Vencimientos, alertas A1/A2 con umbrales editables, gestionar lotes, vencidos automáticos, proyección entre cargas, detalle de cambios e historial, tarea del tercer jueves, aviso push, exportar a PDF/Excel y Chango IA con lotes | Hecho (PR 11) |
 | App Check fase 1 (el cliente envía tokens, sin exigirlos) | Hecho |
-| **Pedido al ALDI** (Inventario → Pedido al ALDI): lo menor entre la **cuota (tope)** y **consumo del período × factor**, menos la existencia; productos **sin cuota con consumo**; los que están **en 0, con cuota y sin consumo** marcados para revisar; aviso de lo que **no llega al próximo ingreso**; descuenta los traslados por recibir; factor propio por producto; ventana del pedido (15 a 9 días antes del ingreso) con recordatorio; Chango conoce el último pedido; ajustes a mano, historial y PDF/Excel | Hecho (probado en local con emuladores; sin probar en el celular) |
-| **Sugerir ajustes de cuotas** (Inventario → Cuotas): cuota sugerida = un mes de consumo × margen; cortas, sin cuota, excesivas y por revisar; PDF y Excel | Hecho (probado en local; sin probar en el celular) |
+| **Pedido al ALDI** (Inventario → Pedido al ALDI): lo menor entre la **cuota (tope)** y **consumo del período × factor**, menos la existencia, redondeado a la UD entera sin pasar la cuota (un producto en 0 pide al menos 1); productos **sin cuota con consumo**; los que están **en 0, con cuota y sin consumo** marcados para revisar; aviso de lo que **no llega al próximo ingreso**; descuenta los traslados por recibir; factor propio por producto; ventana del pedido (15 a 9 días antes del ingreso) con recordatorio; Chango conoce el último pedido; ajustes a mano, historial y PDF/Excel | Hecho (probado en local con emuladores; sin probar en el celular) |
+| **Sugerir ajustes de cuotas** (Inventario → Cuotas): cuota sugerida = un mes de consumo × margen (1,35 por defecto); cortas, sin cuota, excesivas y por revisar; PDF y Excel | Hecho (probado en local; sin probar en el celular) |
 | **Conteo físico contra SIFA** (Inventario → Conteo físico): foto congelada de SIFA, captura en sueltas con la UD, diferencia con signo, filas grises, «solo diferencias», productos fuera de SIFA, exportar PDF y Excel (con gris) | Hecho (PR 23, sin probar en navegador) |
 
 ### Calendario de envíos y pedidos (confirmado el 2026-11-20)
 
-R lunes y último jueves del mes · C martes · V, Z y pedido semanal 772 miércoles · pedido de sueros jueves. Anticipación en **días hábiles**: envíos 2, pedidos 1 (editable). Feriado → día hábil anterior («por el momento»).
+R lunes y último jueves del mes · C martes · V, Z y pedido semanal 772 miércoles · pedido de sueros jueves. Anticipación en **días hábiles**: envíos 2, pedidos 1 (editable). Feriado → día hábil anterior («por el momento»). **Pedido al ALDI:** de 15 a 9 días naturales antes del segundo sábado (fecha límite en Agenda → Pedidos si se activa el recordatorio).
 
 ## Pendientes
 
 ### Por confirmar con la persona usuaria
 - Estantes, tarimas y filas del 771 (para el mapa de ubicaciones).
 - Pedido al ALDI: confirmar en la app que las cantidades de consumo coinciden con el PDF (el reporte no trae la UD; se toma de las existencias).
-- En SIFA / bodega: el lote `45M24` (110-09-0785) venció el 30/07/2026 y figuraba con existencia; el lote `051029` (110-46-2660, fusidato) figura con vencimiento 31/12/2099.
+- En SIFA / bodega: el lote `45M24` (110-09-0785) venció el 30/07/2026 y figuraba con existencia; el lote `051029` (110-46-2660, fusidato) figura con vencimiento 31/12/2099; las etiquetas `450-02-0109` tienen cuota 240 UD y consumo de unas 149 941 al mes (¿otra unidad?).
+- **Pedido de enero:** del 9 de enero al 13 de febrero de 2027 hay 5 semanas; las cuotas a 1,35 meses quedan unos 3 días cortas en esos ciclos.
+- **`CLAUDE.md` §1** no refleja todavía que el pedido incluye productos sin cuota ni que Stocky sugiere cuotas (no se editó sin pedirlo).
 - Lista completa de UD y su factor (solo `CN = 100` precargado; la tabla es editable).
-- Plan **Blaze** de Firebase: confirmar que está aceptado (Functions y Chango ya lo necesitan).
 - Días de los otros pedidos del RF-4.1: rayos X, odontología, laboratorio, vacunas, psicotrópicos, bajos (hoy no se precargan; se agregan a mano).
 - Si «pedidos tramitados» debe incluir también algo propio del 772 (se entendió como: el 772 ve la sección si el 771 le habilita los módulos).
 
@@ -67,15 +74,13 @@ R lunes y último jueves del mes · C martes · V, Z y pedido semanal 772 miérc
 Sin número (quedan pendientes por ahora):
 - **Resumen mensual automático** del último día hábil (requiere Function programada).
 - **Ubicaciones (M6)**: texto libre con varias ubicaciones vigentes (RF-6.7), reubicación del mes (RF-6.8), mapa con QR, y Chango que propone y la persona confirma (RF-6.9, primera acción de Chango).
-- Que **Chango conozca la agenda de pedidos y envíos y las ubicaciones** (hoy su contexto dice que no están disponibles; sí conoce lotes y vencimientos).
+- Que Chango conozca las **ubicaciones**, cuando exista el módulo.
 - Vencimientos: que la proyección sume ingresos (imposible sin los lotes que entraron: el reporte real los trae).
 - Aviso **push** cuando aparezca una diferencia nueva entre lotes y existencias (se descartó por ahora: solo pantalla y chip).
 - Probar en el navegador Ajustes (umbrales), la importación de los PDF y la exportación de Vencimientos.
 - **Contar por lote** en el conteo físico: ya hay muestra del reporte de lotes (`Rpt_SIFA066`), así que se puede diseñar.
 - Pruebas con PDF reales (`lib/pdf/reales.test.ts`) para los lectores de consumos y de existencias por lote: hoy solo cubren existencias y vencimientos.
-
 - **Pedido al ALDI, consumo antes del ingreso:** la cantidad no suma lo que se gasta entre el pedido y el ingreso (ese margen lo da el factor). Por decidir si se suma.
-- ~~Sugerir ajustar las cuotas~~ → hecho: Inventario → Cuotas (rama `sugerir-cuotas`; sin probar en el celular). Margen por defecto 1,35. Falta confirmar la unidad de la cuota de las etiquetas `450-02-0109`.
 - **Pedido al ALDI:** marcar un pedido guardado como tramitado o recibido (hoy Chango y Stocky no lo saben).
 
 ### Fase 5 (mejoras)
@@ -84,7 +89,6 @@ Acciones por voz en Chango IA, carga mensual de todos los reportes en un solo pa
 ## Cómo probar sin tocar producción
 
 - **Pantallas en local:** `.env.development.local` con `NEXT_PUBLIC_USE_EMULATORS=true` y valores ficticios, emuladores de Auth y Firestore, y `npm run dev`. La cuenta de prueba necesita los claims `role` y `unidad`.
-
 - Antes de dar algo por terminado: `npm run lint`, `npm run test`, `npm run build` y `npm --prefix functions run build`.
 - **Emulador de Firestore** (hay Firebase CLI y Java instalados): `firebase emulators:start --only firestore --project stocky-bbda4`. Para reglas se puede hablar por REST con un token sin firma (`alg: none`, con `role` y `unidad` como claims); para la Function programada, importar `functions/lib/tick.js` con `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`. Limpiar datos: `DELETE http://127.0.0.1:8080/emulator/v1/projects/stocky-bbda4/databases/(default)/documents`. Para detenerlo, terminar solo el proceso que escucha en el puerto 8080 (no todos los `java`).
 - Los PDF reales **no están en el repositorio**: para verificar los lectores, `STOCKY_PDF_DIR=/carpeta npm run test` con `rpt_vencebodega.pdf` y `rpt_existenciasdespacho20112026.pdf` dentro.
@@ -95,5 +99,5 @@ Acciones por voz en Chango IA, carga mensual de todos los reportes en un solo pa
 
 1. Acompañar el pedido del 03/12: corregir lo que salga al importar y revisar en el celular.
 2. Comprobar que la política TTL de `changoIA` esté activada y probar el historial en el celular.
-3. Pendientes que siguen: Chango con la agenda, carga mensual en un paso, conteo por lote, resumen mensual automático y tendencia (requiere consumos mes por mes). Con los estantes del 771 → Ubicaciones.
+3. Pendientes que siguen: carga mensual de todos los reportes en un paso, conteo por lote, resumen mensual automático y tendencia de consumo (requiere consumos mes por mes). Con los estantes del 771 → Ubicaciones.
 4. Antes de abrir un PR nuevo: partir de `main` actualizado (`git pull`), y si la rama queda apilada sobre otra que se fusiona con squash, rebasar con `git rebase --onto origin/main <último commit de la rama base>`.

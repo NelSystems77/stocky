@@ -407,6 +407,13 @@ La primera versión (PR 26) usaba `cuota × factor × (días ÷ 30) − existenc
 ### Pendiente nuevo: sugerir ajustar las cuotas (idea de la persona usuaria, 2026-11-21)
 Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de cargas de consumo) Stocky debería **sugerir ajustar la cuota** de un producto según su consumo. Es solo una sugerencia: la cuota se cambia en SIFA. Por diseñar con la persona usuaria (cuánta diferencia entre cuota y consumo justifica sugerir, subir y bajar, cómo se muestra y si Chango la menciona). Las líneas «limitadas por la cuota» del pedido ya son la primera señal. Requiere leer más de las últimas 4 cargas de consumo (hoy el riesgo solo lee esas).
 
+## 2026-12-01 · Chango conoce la agenda de pedidos y envíos
+
+- **Qué sabe:** lo atrasado sin cerrar (7 días), lo de hoy, los próximos 7 días, lo cerrado hoy y la próxima fecha de cada pedido y envío (hasta 62 días), con su estado y periodicidad. Usa la misma lógica que la pantalla (feriados incluidos). Solo consulta.
+- **Permisos:** pedidos y envíos se incluyen solo si la cuenta tiene el módulo de cada uno (el 771 siempre). Las ubicaciones siguen sin estar disponibles.
+- **Corrección encontrada:** con los datos reales el contexto pasaba el tope de 14 000 caracteres y se cortaba al final, **dejando a la cuenta 771 sin la sección de vencimientos**. Ahora, si no cabe, se acortan las listas (15, 10, 6 o 3 renglones, con «(+N más no listados)») y todas las secciones se conservan. No se acortan lo que menciona la pregunta ni las próximas fechas. El tope no se subió (cuida el saldo).
+- **Pruebas:** en Vitest y cargando los datos con la función contra el emulador (771: 11 680 caracteres, todas las secciones). **No se probó con Gemini.**
+
 ## 2026-11-30 · Sugerir ajustes de cuotas
 
 **Regla de la persona usuaria:** la cuota cubre los 30 días (el mes que tarda en hacerse un pedido); el ingreso llega cada segundo fin de semana.

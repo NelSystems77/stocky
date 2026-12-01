@@ -1,6 +1,6 @@
 # Stocky — PRD (NelSystems)
 
-Nov 15, 2026 · @Nelson · **actualizado el 2026-11-30** con lo construido y decidido desde entonces (módulos M11 y M12, lectores de consumos y de lotes, requisitos nuevos y el estado de las fases)
+Nov 15, 2026 · @Nelson · **actualizado el 2026-12-01** con lo construido y decidido desde entonces (módulos M11 y M12, lectores de consumos y de lotes, sugerencia de cuotas, requisitos nuevos y el estado de las fases)
 
 > Copia del PRD que vivía en Claude Docs (https://claude.ai/artifact/4bywc9xohxQk26aLNApu3x); **desde el 2026-11-21 esta copia del repositorio es la vigente** y la del documento original puede ir atrás. Es la fuente de verdad de **qué** construir; `CLAUDE.md` define **cómo**. Se omitió el bloque con la configuración web de Firebase: va en `.env.local` (ver `CLAUDE.md` §3).
 
@@ -18,7 +18,7 @@ Stocky es una PWA de NelSystems que concentra en un solo lugar los pendientes de
 4. Encontrar cualquier producto del 771 en menos de 30 segundos.
 5. Generar el resumen mensual de labores con un toque.
 
-**Fuera de alcance.** Actas de vencidos y dañados (trámite en SIFA), datos de pacientes y cualquier escritura en SIFA o SAP. Stocky solo lee reportes y recuerda trámites. **Cantidades de pedido:** salvo una excepción, no las calcula; la excepción (2026-11-21) es el **pedido al ALDI (M12)**, que es una **propuesta** que la persona revisa y ajusta, y el pedido se tramita en SIFA/SAP.
+**Fuera de alcance.** Actas de vencidos y dañados (trámite en SIFA), datos de pacientes y cualquier escritura en SIFA o SAP. Stocky solo lee reportes y recuerda trámites. **Cantidades de pedido:** salvo una excepción, no las calcula; la excepción (2026-11-21) es el **pedido al ALDI (M12)**, que es una **propuesta** que la persona revisa y ajusta, y el pedido se tramita en SIFA/SAP. Con el mismo criterio **sugiere** cuotas (RF-12.7), que se cambian en SIFA.
 
 ## 2. Usuarios, roles y lugares
 
@@ -115,7 +115,7 @@ Al abrir Stocky, la persona ve en una sola pantalla qué tiene que hacer hoy y q
 | Celular (barra inferior) | PC (menú lateral) |
 | --- | --- |
 | Hoy | Hoy |
-| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, ubicaciones) | Inventario, con las mismas subsecciones |
+| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, cuotas, ubicaciones) | Inventario, con las mismas subsecciones |
 | Agenda (tareas, pedidos, envíos, calendario) | Agenda |
 | Registros (preconteo, traslados, vencidos, dañados; la farmacia 772 solo ve lo que el 771 le habilite) | Registros |
 | Más (reportes, importar, ajustes) | Reportes, Importar, Ajustes |
@@ -168,12 +168,12 @@ Doce módulos alimentados por un mismo consolidado por código; cada requisito l
 ### M4. Agenda de pedidos
 
 - **RF-4.1** Tipos de pedido precargados: EBAIS (C, V, R, Z), sueros, rayos X, odontología, laboratorio, vacunas, psicotrópicos y estupefacientes, bajos, semanal 772.
-- **RF-4.2** El usuario agrega, edita o pausa tipos y define periodicidad (semanal, quincenal, mensual, día del mes o día de la semana) y anticipación del aviso.
+- **RF-4.2** El usuario agrega, edita o pausa tipos y define periodicidad (semanal, quincenal, mensual, día del mes, día de la semana o N días antes del ingreso del segundo sábado) y anticipación del aviso.
 - **RF-4.3** Cada pedido genera una tarea "Poner en trámite" con estados: pendiente, en trámite, enviado. No maneja cantidades.
 
 ### M5. Envíos a puestos (solo 771)
 
-- **RF-5.1** Calendario de envíos por puesto: R lunes, C martes, Z miércoles, V por definir (configurable).
+- **RF-5.1** Calendario de envíos por puesto (configurable): R lunes y último jueves del mes, C martes, V y Z miércoles.
 - **RF-5.2** Recordatorio 2 días antes ("Preparar envío a C, sale el martes") y check el día del envío.
 
 ### M6. Ubicaciones (solo 771)
@@ -238,7 +238,7 @@ Propuesta para reponer las existencias del 771 con el ALDI, cada mes o cada tant
 - **RF-12.1** Parámetros: **factor** de seguridad (1.25, 1.5, 2 u otro, entre 0 y 10; uno por pedido) y **período** que cubre (mensual = 30 días, 15 días u otro, de 1 a 90).
 - **RF-12.2** **La cuota, cuando existe, es el tope** (lo máximo permitido en existencia). Objetivo = lo menor entre la cuota y *(consumo del período × factor)*; a pedir = objetivo − existencia, **redondeado hacia arriba a la UD entera sin pasar la cuota** (si la pasaría, hacia abajo; un producto en 0 al que no le quepa ni 1 pide 1 y se marca); nunca negativo. El consumo del período = consumo diario (el mismo del riesgo de agotamiento) × días hábiles del período. Un producto **sin cuota que registra consumo** también entra (2026-11-30): objetivo = consumo del período × factor, marcado «sin cuota».
 - **RF-12.3** Sin consumo cargado: se repone **hasta la cuota** y la línea se marca. Consumo cero con existencia: no se pide. **En 0, con cuota y sin consumo** (cero o sin dato): entra hasta la cuota, **marcado para revisar** (distintivo en pantalla, fila en gris y nota en PDF y Excel). Si consumo × factor pasa de la cuota, la línea se marca **«limitada por la cuota»** (posible cuota desactualizada).
-- **RF-12.4** Entran los productos con existencia en el reporte que tengan algo que reponer según RF-12.2 y RF-12.3; una **lista desplegable** muestra los que no entraron y por qué (sin cuota ni consumo, ya cubiertos, sin movimiento, sin existencia en el reporte), con su cuota y existencia.
+- **RF-12.4** Entran los productos con existencia en el reporte que tengan algo que reponer según RF-12.2 y RF-12.3; una **lista desplegable** muestra los que no entraron y por qué (sin cuota ni consumo, ya cubiertos, sin movimiento, sin existencia en el reporte, pedir pasaría la cuota), con su cuota y existencia.
 - **RF-12.5** Cada cantidad se puede **ajustar a mano** (entero; 0 saca la línea) conservando lo sugerido; cambiar el factor o el período descarta los ajustes.
 - **RF-12.6** **Historial** de pedidos guardados (fecha, factor, período, fecha del reporte de SIFA y líneas); no se editan, se exportan o se borran con Deshacer. Exporta a PDF y Excel.
 - **RF-12.7** **Sugerir ajustar las cuotas** (Inventario → Cuotas, solo 771): la cuota debe cubrir un mes; sugerida = consumo mensual × margen (1,35 por defecto; o 1 o 1,5), hacia arriba. Muestra cuotas cortas, productos sin cuota que se consumen, cuotas excesivas (diferencia mayor que 10, 20 o 50 %) y por revisar (en 0 o sin consumo: no se sugiere bajar ni un valor). Exporta a PDF y Excel. Stocky solo sugiere: la cuota se cambia en SIFA.
@@ -324,6 +324,7 @@ Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky; 
 - "¿Qué se me vence en los próximos 3 meses?" → lista con lotes y cobertura.
 - "¿Qué productos están en riesgo de agotarse antes del ingreso?" → críticos y en riesgo.
 - "¿Cuándo toca el pedido al ALDI y qué pedí la última vez?" → ventana y último pedido guardado (solo 771).
+- "¿Qué pedidos y envíos tocan esta semana?" → agenda con lo atrasado, lo de hoy y lo próximo.
 - "Resume mi mes" → análisis del resumen de labores.
 - "¿Qué podría mejorar?" → patrones (tareas que siempre se posponen, productos que se agotan cada mes, lotes que suelen vencerse).
 
@@ -334,7 +335,7 @@ Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky; 
 - Sugiere, no decide: las recomendaciones se presentan como criterio para el usuario.
 - Sin datos de pacientes en el contexto enviado.
 
-**Funcionamiento.** La app arma un contexto compacto (alertas, consolidado resumido, tareas, registros del período) y lo envía a una Cloud Function que llama a Gemini.
+**Funcionamiento.** La app arma un contexto compacto (alertas, consolidado resumido, tareas, registros del período) y lo envía a una Cloud Function que llama a Gemini. El contexto incluye la agenda de pedidos y envíos de los módulos habilitados y tiene un tope de tamaño: si no cabe, se acortan las listas sin perder secciones.
 
 **Historial (2026-11-22).** El panel muestra las últimas 100 consultas, agrupadas por día, con su respuesta y «Preguntar de nuevo». Es de solo lectura; cada consulta se borra sola a los 90 días (política TTL de Firestore).
 
@@ -401,7 +402,7 @@ Modo oscuro inmersivo por defecto, con el color reservado para lo urgente: si al
 
 ## 11. Pendientes por confirmar y fases
 
-Estado al 2026-11-30: las fases 1 a 3 están construidas; las definiciones que siguen abiertas se marcan abajo.
+Estado al 2026-12-01: las fases 1 a 3 están construidas; las definiciones que siguen abiertas se marcan abajo.
 
 **Por confirmar**
 
@@ -410,7 +411,7 @@ Estado al 2026-11-30: las fases 1 a 3 están construidas; las definiciones que s
 - [x] PDF reales de **existencias** y de **lotes y vencimientos** (recibidos el 2026-11-20; los lectores están hechos y probados con ellos).
 - [x] PDF real de **consumos** (recibido el 2026-11-30: «Reporte de consumos de bodega», 6 meses) y de **existencias por lote**; los lectores están hechos y probados con ellos.
 - [ ] Lista completa de códigos UD (CN, FC, TR, tubo, ampolla, frasco…) y su factor.
-- [ ] Aceptar el plan Blaze de Firebase para notificaciones programadas y Chango IA (las Functions ya lo usan: confirmar).
+- [x] Plan Blaze de Firebase activo (ver `docs/despliegue.md`).
 - [x] **Chango IA:** responde desde el 2026-11-22 con una clave nueva.
 - [x] **Pedido al ALDI, productos sin cuota** (decidido el 2026-11-30): entran los que registran consumo; ver RF-12.2 y RF-12.3.
 - [x] **Sugerir ajustar cuotas** (RF-12.7), construido el 2026-11-30. Margen por defecto: 1,35.
