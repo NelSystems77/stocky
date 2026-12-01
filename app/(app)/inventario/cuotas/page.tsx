@@ -28,6 +28,8 @@ import { esMedicamento } from '@/lib/domain/lotes';
 import type { ConsumoImportado } from '@/lib/domain/riesgo';
 import { deUnidadesBase } from '@/lib/domain/unidades';
 import { reporteCuotas } from '@/lib/reports/cuotas';
+import { sinMarcados } from '@/lib/domain/marcados';
+import { useMarcas } from '@/lib/marcados/useMarcas';
 
 const PAGINA = 50;
 
@@ -58,7 +60,11 @@ export default function CuotasPantalla() {
     return () => bajas.forEach((b) => b());
   }, [uid, es771]);
 
-  const calculado = useMemo(() => (existencias && consumos ? sugerirCuotas(existencias, consumos, { margen, umbral }) : null), [existencias, consumos, margen, umbral]);
+  const { marcas, cargando: cargandoMarcas } = useMarcas();
+  const calculado = useMemo(
+    () => (existencias && consumos && !cargandoMarcas ? sugerirCuotas(sinMarcados(existencias, marcas), consumos, { margen, umbral }) : null),
+    [existencias, consumos, margen, umbral, marcas, cargandoMarcas],
+  );
   const filtradas = useMemo(
     () => (calculado?.sugerencias ?? []).filter((s) => (!soloMedicamentos || esMedicamento(s.codigo)) && coincide(consulta, s.codigo, s.descripcion)),
     [calculado, consulta, soloMedicamentos],

@@ -15,6 +15,8 @@ export interface EstadoRiesgo {
   riesgos: Map<string, AnalisisRiesgo>;
   /** `undefined` mientras carga; `false` si no hay ninguna carga de consumos. */
   hayConsumos: boolean | undefined;
+  /** Las cargas de consumo leídas, por código (`undefined` mientras carga). */
+  consumos: ReadonlyMap<string, readonly ConsumoImportado[]> | undefined;
 }
 
 /** Riesgo de agotamiento (A3/A4) de cada producto, en vivo, con los feriados y el margen del usuario. */
@@ -35,7 +37,7 @@ export function useRiesgo(existencias: readonly Existencia[] | undefined): Estad
 
   return useMemo(() => {
     const riesgos = new Map<string, AnalisisRiesgo>();
-    if (!existencias || !consumos) return { riesgos, hayConsumos: undefined };
+    if (!existencias || !consumos) return { riesgos, hayConsumos: undefined, consumos };
     const promedios = promediosDeConsumo(consumos, ajustes.feriados);
     for (const e of existencias) {
       if (e.existencia === undefined) continue;
@@ -50,6 +52,6 @@ export function useRiesgo(existencias: readonly Existencia[] | undefined): Estad
         }),
       );
     }
-    return { riesgos, hayConsumos: consumos.size > 0 };
+    return { riesgos, hayConsumos: consumos.size > 0, consumos };
   }, [existencias, consumos, ajustes]);
 }

@@ -23,6 +23,7 @@ import {
 } from './dominio/chango.js';
 import type { RegistroDanado } from './dominio/danados.js';
 import { normalizarFeriados } from './dominio/feriados.js';
+import { normalizarMarcas } from './dominio/marcados.js';
 import { normalizarUmbralesVencimiento } from './dominio/vencimientos.js';
 import { ventanaPedidoAldi } from './dominio/pedidoAldi.js';
 import type { Programado, Seguimiento } from './dominio/pedidosEnvios.js';
@@ -135,7 +136,7 @@ export async function cargarDatos(db: Firestore, uid: string, unidad: string, mo
     base.collection('cumplimientos').where('fechaOrigen', '>=', sumarDias(hoy, -60)).get(),
     consumosRecientes(db, uid),
   ]);
-  const ajustes = (userDoc.get('ajustes') ?? {}) as { feriados?: unknown; umbrales?: { margenRiesgo?: unknown; vencimiento?: unknown } };
+  const ajustes = (userDoc.get('ajustes') ?? {}) as { codigosMarcados?: unknown; feriados?: unknown; umbrales?: { margenRiesgo?: unknown; vencimiento?: unknown } };
   const feriados = normalizarFeriados(ajustes.feriados);
   const margen = normalizarMargen(ajustes.umbrales?.margenRiesgo);
   const umbrales = normalizarUmbralesVencimiento(ajustes.umbrales?.vencimiento);
@@ -213,6 +214,7 @@ export async function cargarDatos(db: Firestore, uid: string, unidad: string, mo
     unidad,
     productos,
     ...(agenda ? { agenda } : {}),
+    marcados: normalizarMarcas(ajustes.codigosMarcados),
     ...(pedidoAldi ? { pedidoAldi } : {}),
     agotados: leer(snapAgot.docs, AgotadoDoc) as unknown as RegistroAgotado[],
     tareasHoy: vista.hoy.map((o) => ({ titulo: o.titulo, hora: o.hora, fecha: o.fechaVence })),

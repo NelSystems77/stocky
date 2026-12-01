@@ -115,7 +115,7 @@ Al abrir Stocky, la persona ve en una sola pantalla qué tiene que hacer hoy y q
 | Celular (barra inferior) | PC (menú lateral) |
 | --- | --- |
 | Hoy | Hoy |
-| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, cuotas, tendencia de consumo, ubicaciones) | Inventario, con las mismas subsecciones |
+| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, cuotas, tendencia de consumo, códigos marcados, ubicaciones) | Inventario, con las mismas subsecciones |
 | Agenda (tareas, pedidos, envíos, calendario) | Agenda |
 | Registros (preconteo, traslados, vencidos, dañados; la farmacia 772 solo ve lo que el 771 le habilite) | Registros |
 | Más (reportes, importar, ajustes) | Reportes, Importar, Ajustes |
@@ -165,6 +165,9 @@ Doce módulos alimentados por un mismo consolidado por código; cada requisito l
 - **RF-3.3** Agotados detectados: cuota mayor que 0 y existencia 0 se proponen como agotados; el usuario confirma con un toque.
 - **RF-3.4** Registro de agotado: fecha de agotamiento, fecha de ingreso (al reabastecerse se cierra solo con el siguiente reporte), observaciones. Además de confirmar los detectados, se puede **dar de alta a mano** (producto, fecha de agotamiento no futura y observación; no se permite si el producto ya tiene un agotado abierto).
 - **RF-3.5** Reporte de agotados por semana, mes o período personalizado.
+- **RF-3.6** **Códigos marcados** (2026-12-01): cualquier código se puede marcar como **reemplazado** (anotando, si se quiere, por cuál), **sin rotación** u **otro motivo** (con nota), desde Agotados, Inventario o la lista «Códigos marcados»; se edita y se quita, con Deshacer. Marcar no borra nada.
+- **RF-3.7** Un código marcado **no cuenta en ninguna alerta ni sugerencia**: agotados (incluidos los registros ya guardados, que solo se ocultan), bajos, riesgo, pedido al ALDI, cuotas, Chango y sus reportes. Sigue en el inventario con etiqueta, en Vencimientos, en el conteo físico y en Tendencia. El consumo del código reemplazado no se suma al nuevo.
+- **RF-3.8** Si un código marcado **reaparece** (existencia mayor que 0, o consumo en un período de hasta 45 días o iniciado después de marcarlo), se avisa en Hoy y en la lista, y sigue marcado hasta que la persona decida. En Agotados el aviso considera la existencia.
 
 ### M4. Agenda de pedidos
 
@@ -279,7 +282,7 @@ Todas las alertas salen de dos números por producto: el consumo diario promedio
 | A3 Agotamiento crítico | Cobertura menor que días al próximo ingreso | Crítica | Gestionar pedido extraordinario o traslado |
 | A4 Riesgo de agotamiento | Cobertura menor que días al próximo ingreso + 7 | Alta | Vigilar, considerar en pedido de bajos |
 | A5 Bajo cuota mínima | Existencia menor que cuota mínima | Media | Incluir en lista de bajos |
-| A6 Agotado detectado | Cuota mayor que 0 y existencia 0 | Crítica | Confirmar agotado |
+| A6 Agotado detectado | Cuota mayor que 0 y existencia 0 (los códigos marcados no cuentan en ninguna alerta, RF-3.7) | Crítica | Confirmar agotado o marcar el código |
 | A7 Traslado pendiente | Traslado sin recibir | Diario | Revisar en la tarea diaria |
 | A8 Reporte desactualizado | Más de 8 días (calendario) sin cargar consumos | Media | Cargar reporte (contador en Hoy; sin aviso push) |
 
@@ -377,7 +380,7 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Colección | Ruta | Campos principales |
 | --- | --- | --- |
 | Catálogo | `catalogo/{codigo}` | descripcion, ud, factorUnidad, nuevo, creadoEn |
-| Usuarios | `usuarios/{uid}` | nombre, unidad (771/772), modulosHabilitados, ajustes (umbrales, horarios, feriados, factoresAldi) |
+| Usuarios | `usuarios/{uid}` | nombre, unidad (771/772), modulosHabilitados, ajustes (umbrales, horarios, feriados, factoresAldi, codigosMarcados: código → motivo, reemplazo, nota, fecha) |
 | Importaciones | `usuarios/{uid}/importaciones/{id}` | tipoReporte, fechaReporte, archivo, filas, codigosNuevos |
 | Existencias | `usuarios/{uid}/existencias/{codigo}` | cuota, cuotaMinima, existencia, consumoDiario, cobertura, nivelRiesgo, actualizadoEn |
 | Lotes | `usuarios/{uid}/lotes/{id}` | codigo, lote, vence, cantidad (existencia actual del lote), cantidadIngresada, fechaIngreso, coberturaLote, estado (activo, gestionado, vencido) |

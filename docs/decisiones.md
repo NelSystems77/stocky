@@ -572,3 +572,16 @@ Reemplaza la «media móvil de las últimas 4 cargas», a pedido de la persona u
 ## 2026-12-01 · Nombre del reporte de existencias
 
 La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772**: «Existencias de despacho» confunde en el 771. El reporte se muestra como **«Existencias 771»** (o «Existencias 772», según quien usa la app). El nombre de SIFA (`Rpt_ExistenciasDespacho`) y el tipo interno no cambian. «Productos en despacho» se dejó igual (por confirmar).
+
+## 2026-12-01 · Códigos marcados (sin rotación o reemplazados)
+
+**Motivo:** en Agotados aparecían códigos que ya no rotan porque se usa otro en su lugar y no deberían tener existencia; tapaban los agotados reales.
+
+- **Marcar, no borrar:** un código borrado volvería con el siguiente reporte. Motivos: reemplazado por otro código (opcional anotar cuál), sin rotación u otro (con nota). Se puede editar y quitar, con Deshacer.
+- **Alcance (decisión de la persona usuaria):** deja de contar en **todas las alertas y sugerencias** (agotados, bajos, riesgo, pedido al ALDI, cuotas, Chango y sus reportes, incluidos los agotados del resumen mensual). Sigue en el inventario (con etiqueta), en **Vencimientos** y en el **conteo físico**, para no ocultar producto que esté en el estante. En Tendencia se sigue viendo (es consulta, no alerta).
+- **Si reaparece (decisión de la persona usuaria):** se avisa (Hoy, Agotados y la lista) y sigue marcado. Cuenta como reaparecer: existencia mayor que 0, o consumo en un período corto (hasta 45 días) o iniciado después de marcarlo; un reporte largo no, porque puede traer consumo anterior. En Agotados el aviso mira solo la existencia.
+- **Reemplazo (decisión de la persona usuaria):** solo se anota; **no se suma** su consumo al código nuevo.
+- **PRD:** se agregaron RF-3.6 a RF-3.8 y se ajustaron la navegación, A6 y el modelo de datos, a pedido de la persona usuaria.
+- **Datos:** `usuarios/{uid}.ajustes.codigosMarcados` (código → motivo, reemplazo, nota, fecha); sin cambios en las reglas. Los registros de agotado guardados no se borran: solo se ocultan.
+- **Pruebas:** dominio y contexto de Chango (Vitest); en local con emuladores: marcar desde Agotados, Hoy, inventario, lista, aviso por existencia y Pedido al ALDI. **No se probó en el celular.**
+

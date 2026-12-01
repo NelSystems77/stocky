@@ -438,3 +438,18 @@ describe('acciones (funciones del modelo)', () => {
     expect(r).not.toHaveProperty('llamada');
   });
 });
+
+describe('armarContexto: códigos marcados', () => {
+  const agotado = prod('110-16-0010', 'PARACETAMOL 500 MG', { cuota: 100, existencia: 0 });
+  const marcados = new Map([['110-16-0010', { codigo: '110-16-0010', motivo: 'reemplazado' as const, reemplazo: '110-16-0020', nota: '', fecha: '2026-12-01' }]]);
+
+  it('no cuenta como agotado, pero si preguntan por él dice que está marcado', () => {
+    const d = base({ productos: [agotado], marcados });
+    expect(armarContexto(d)).toContain('agotados 0');
+    expect(armarContexto(d)).not.toContain('## Agotados detectados');
+    expect(armarContexto(d, '¿qué pasa con el paracetamol 500?')).toContain('MARCADO (Reemplazado por 110-16-0020)');
+  });
+  it('sin la marca sí cuenta', () => {
+    expect(armarContexto(base({ productos: [agotado] }))).toContain('agotados 1');
+  });
+});

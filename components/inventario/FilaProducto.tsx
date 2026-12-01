@@ -1,12 +1,22 @@
+import { Ban } from 'lucide-react';
 import type { Existencia } from '@/lib/db/existencias';
 import { formatearEnUD, formatearNumero, tieneFactor } from '@/lib/domain/formato';
 import type { AnalisisRiesgo } from '@/lib/domain/riesgo';
 import { estadoStock } from '@/lib/domain/stock';
 import { deUnidadesBase } from '@/lib/domain/unidades';
+import { textoMarca, type Marca } from '@/lib/domain/marcados';
 
-export function FilaProducto({ p, riesgo }: { p: Existencia; riesgo?: AnalisisRiesgo }) {
-  const estado = estadoStock(p);
-  const nivel = riesgo?.nivel;
+interface Props {
+  p: Existencia;
+  riesgo?: AnalisisRiesgo;
+  /** Marcado: no cuenta en las alertas y se muestra el motivo en vez del estado. */
+  marca?: Marca;
+  alMarcar: () => void;
+}
+
+export function FilaProducto({ p, riesgo, marca, alMarcar }: Props) {
+  const estado = marca ? 'ok' : estadoStock(p);
+  const nivel = marca ? undefined : riesgo?.nivel;
   const enUD = (n: number | undefined) => (n === undefined ? '—' : formatearNumero(deUnidadesBase(n, p.ud)));
 
   return (
@@ -15,6 +25,7 @@ export function FilaProducto({ p, riesgo }: { p: Existencia; riesgo?: AnalisisRi
         <p className="flex items-center gap-2">
           <span className="font-mono text-sm">{p.codigo}</span>
           <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">{p.ud}</span>
+          {marca && <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-text-muted">Marcado</span>}
           {estado === 'agotado' && (
             <span className="rounded-md bg-critical/15 px-1.5 py-0.5 text-[10px] font-semibold text-critical">Agotado</span>
           )}
@@ -32,7 +43,8 @@ export function FilaProducto({ p, riesgo }: { p: Existencia; riesgo?: AnalisisRi
         <p className="mt-0.5 text-xs text-text-muted">
           Cuota {enUD(p.cuota)} · Mín. {enUD(p.cuotaMinima)}
         </p>
-        {riesgo && riesgo.cobertura !== null && riesgo.nivel !== 'agotado' && (
+        {marca && <p className="text-xs text-text-muted">{textoMarca(marca)}</p>}
+        {!marca && riesgo && riesgo.cobertura !== null && riesgo.nivel !== 'agotado' && (
           <p className="text-xs text-text-muted">
             Alcanza ~{formatearNumero(Math.floor(riesgo.cobertura))} días hábiles · ingreso en {riesgo.diasAlIngreso}
           </p>
@@ -45,6 +57,14 @@ export function FilaProducto({ p, riesgo }: { p: Existencia; riesgo?: AnalisisRi
         {p.existencia !== undefined && p.existencia > 0 && tieneFactor(p.ud) && (
           <p className="text-xs text-text-muted tabular-nums">{formatearNumero(p.existencia)} u</p>
         )}
+        <button
+          type="button"
+          aria-label={marca ? `Editar la marca de ${p.codigo}` : `Marcar el código ${p.codigo}`}
+          onClick={alMarcar}
+          className="ml-auto grid size-11 place-items-center rounded-xl text-text-muted"
+        >
+          <Ban aria-hidden className="size-4" />
+        </button>
       </div>
     </li>
   );

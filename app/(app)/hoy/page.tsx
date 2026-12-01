@@ -2,7 +2,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { AlertTriangle, ArrowRightLeft, CalendarClock, ClipboardCheck, Clock, FileClock, PackageMinus, PackageX, Scale, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Ban, CalendarClock, ClipboardCheck, Clock, FileClock, PackageMinus, PackageX, Scale, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Pantalla } from '@/components/layout/Pantalla';
@@ -27,6 +27,8 @@ import { contarUrgentes } from '@/lib/domain/vencimientos';
 import { useVencimientos } from '@/lib/vencimientos/useVencimientos';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
+import { avisosDeMarcas, sinMarcados } from '@/lib/domain/marcados';
+import { useMarcas } from '@/lib/marcados/useMarcas';
 
 function saludo(ahora: Date): string {
   const hora = Number(
@@ -75,28 +77,32 @@ export default function Hoy() {
   // Lotes contra existencias de SIFA: `null` si no se pueden comparar (faltan reportes o son de distinta fecha).
   const diferenciasLotes = venc.cargando || !venc.sifa.comparable ? null : venc.sifa.total;
 
-  const { riesgos, hayConsumos } = useRiesgo(existencias);
+  const { riesgos, hayConsumos, consumos: cargasDeConsumo } = useRiesgo(existencias);
+  const { marcas } = useMarcas();
 
   // `null` mientras no haya existencias importadas (el chip muestra un guion, sin color de alerta).
   const conteos = useMemo(() => {
     if (!existencias || existencias.length === 0) return { agotados: null, bajos: null };
     let agotados = 0;
     let bajos = 0;
-    for (const p of existencias) {
+    for (const p of sinMarcados(existencias, marcas)) {
       const e = estadoStock(p);
       if (e === 'agotado') agotados++;
       else if (e === 'bajo') bajos++;
     }
     return { agotados, bajos };
-  }, [existencias]);
+  }, [existencias, marcas]);
 
   // `null` sin consumos importados: no se calcula riesgo.
   const enRiesgo = useMemo(() => {
     if (!hayConsumos) return null;
     let n = 0;
-    for (const a of riesgos.values()) if (a.nivel === 'critico' || a.nivel === 'riesgo') n++;
+    for (const [codigo, a] of riesgos) if (!marcas.has(codigo) && (a.nivel === 'critico' || a.nivel === 'riesgo')) n++;
     return n;
-  }, [riesgos, hayConsumos]);
+  }, [riesgos, hayConsumos, marcas]);
+
+  // Códigos marcados que volvieron a tener existencia o consumo: hay que decidir si siguen marcados.
+  const reaparecidos = useMemo(() => avisosDeMarcas(marcas, existencias ?? [], cargasDeConsumo).length, [marcas, existencias, cargasDeConsumo]);
 
   if (estado.fase !== 'listo') return null;
   const { sesion } = estado;
@@ -120,6 +126,7 @@ export default function Hoy() {
         <ChipAlerta href="/inventario/vencimientos/" etiqueta="Vencimientos" valor={vencimientos} tono="critical" icono={Clock} />
         <ChipAlerta href="/inventario/vencimientos/#diferencias" etiqueta="Lotes vs SIFA" valor={diferenciasLotes} tono="warning" icono={Scale} />
         <ChipAlerta href="/inventario/" etiqueta="Riesgo de agotamiento" valor={enRiesgo} tono="warning" icono={AlertTriangle} />
+        {reaparecidos > 0 && <ChipAlerta href="/inventario/marcados/" etiqueta="Marcados para revisar" valor={reaparecidos} tono="warning" icono={Ban} />}
         {es771 && (
           <ChipAlerta href="/registros/traslados/" etiqueta="Traslados pendientes" valor={traslados === undefined ? null : trasladosPendientes(traslados).length} tono="info" icono={ArrowRightLeft} />
         )}
