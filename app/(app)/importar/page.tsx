@@ -2,7 +2,8 @@
 
 import { FileUp } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState, type DragEvent } from 'react';
+import { useMemo, useRef, useState, type DragEvent } from 'react';
+import { CargaMultiple } from '@/components/importar/CargaMultiple';
 import { VistaPrevia } from '@/components/importar/VistaPrevia';
 import { VistaPreviaConsumos } from '@/components/importar/VistaPreviaConsumos';
 import { VistaPreviaLotes } from '@/components/importar/VistaPreviaLotes';
@@ -11,68 +12,51 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { consolidarFilas, separarNuevos, validarDespacho, type ProductoConsolidado } from '@/lib/domain/consolidado';
 import { hoyCostaRica } from '@/lib/domain/calendario';
-import { consumosEnBase } from '@/lib/domain/consumo';
 import { TABLA_UD_INICIAL } from '@/lib/domain/unidades';
 import { crearCodigosCatalogo, leerCodigosCatalogo } from '@/lib/db/catalogo';
 import { leerExistencias } from '@/lib/db/existencias';
 import { guardarCargaConsumos, guardarImportacion } from '@/lib/db/importaciones';
 import { guardarCargaLotes, leerLotes } from '@/lib/db/lotes';
-import { alinearLotes, LARGO_LOTE_RECORTADO, lotesDesdeFilas, revisarCarga, type Lote, type LoteGuardado, type RevisionLotes } from '@/lib/domain/lotes';
 import { useEstadoSync } from '@/lib/db/sync';
-import { parsearConsumos, type ResultadoConsumos } from '@/lib/pdf/consumos';
-import { parsearExistenciasLote } from '@/lib/pdf/existenciasLote';
+import {
+  leerInforme,
+  prepararCarga,
+  prepararConsumos,
+  prepararExistencias,
+  prepararLotes,
+  type ArchivoLeido,
+  type ContextoCarga,
+  type ElementoCarga,
+  type PreviaConsumos,
+  type PreviaExistencias,
+  type PreviaLotes,
+} from '@/lib/pdf/carga';
 import { leerPdfEnNavegador } from '@/lib/pdf/leerPdf';
-import { parsearLotes, type FilaLote, type ResultadoLotes } from '@/lib/pdf/lotes';
-import { parsearReporte } from '@/lib/pdf/parser';
-import { detectarTipoArchivo, ETIQUETA_ARCHIVO, resolverTipoArchivo, TIPOS_ARCHIVO, type EleccionArchivo } from '@/lib/pdf/tipoArchivo';
-import { ErrorReporte, type ResultadoReporte } from '@/lib/pdf/tipos';
+import { ETIQUETA_ARCHIVO, TIPOS_ARCHIVO, type EleccionArchivo } from '@/lib/pdf/tipoArchivo';
+import { ErrorReporte } from '@/lib/pdf/tipos';
 
 const MAX_BYTES = 25 * 1024 * 1024;
-
-interface Previa {
-  archivo: string;
-  resultado: ResultadoReporte;
-  productos: ProductoConsolidado[];
-  nuevos: string[];
-  sembrar: boolean;
-  catalogoDisponible: boolean;
-  bloqueo: string | null;
-}
-
-interface PreviaLotes {
-  archivo: string;
-  resultado: ResultadoLotes;
-  lotes: Lote[];
-  anteriores: LoteGuardado[];
-  /** Documentos con el número de lote recortado que se reemplazan al guardar. */
-  reemplazados: string[];
-  revision: RevisionLotes;
-  /** Filas cuyo nombre no se pudo leer bien y que no tienen otra fuente (el reporte de existencias). */
-  dudosas: FilaLote[];
-  /** Filas con la descripción partida cuyo nombre se tomó del reporte de existencias. */
-  conNombreDeExistencias: number;
-  bloqueo: string | null;
-}
-
-interface PreviaConsumos {
-  archivo: string;
-  resultado: ResultadoConsumos;
-  /** Consumo de cada producto con existencias, en unidades base. */
-  consumos: ReturnType<typeof consumosEnBase>['consumos'];
-  /** Filas de productos que no están en las existencias: no se guardan. */
-  sinProducto: ResultadoConsumos['filas'];
-  bloqueo: string | null;
-}
+const MAX_ARCHIVOS = 12;
 
 type Fase =
   | { tipo: 'inicio' }
   | { tipo: 'leyendo'; archivo: string }
-  | { tipo: 'previa'; previa: Previa }
+  | { tipo: 'previa'; previa: PreviaExistencias }
   | { tipo: 'previaConsumos'; previa: PreviaConsumos }
   | { tipo: 'previaLotes'; previa: PreviaLotes }
-  | { tipo: 'listo'; filas: number; unidad: 'productos' | 'lotes' };
+  /** Varios archivos a la vez: se revisan juntos. */
+  | { tipo: 'carga'; archivos: ArchivoLeido[]; ctx: ContextoCarga; excluidos: ReadonlySet<number> }
+  | { tipo: 'listo'; resumen: string; omitidos: { archivo: string; motivo: string }[] };
+
+const mensajeDe = (e: unknown) => (e instanceof ErrorReporte ? e.message : 'No pude leer el PDF. Verifica que no esté dañado ni protegido.');
+
+/** Lo que se puede rechazar sin abrir el archivo; `null` si pasa. */
+function revisarArchivo(archivo: File): string | null {
+  if (archivo.type !== 'application/pdf' && !archivo.name.toLowerCase().endsWith('.pdf')) return 'El archivo debe ser un PDF.';
+  if (archivo.size > MAX_BYTES) return 'El PDF pesa más de 25 MB. Revisa que sea el reporte correcto.';
+  return null;
+}
 
 export default function Importar() {
   const { estado } = useAuth();
@@ -87,141 +71,84 @@ export default function Importar() {
   const [revisado, setRevisado] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
 
+  const elementos = useMemo(() => (fase.tipo === 'carga' ? prepararCarga(fase.archivos, fase.ctx, fase.excluidos) : []), [fase]);
+
   if (estado.fase !== 'listo') return null;
   const { sesion } = estado;
 
-  async function procesar(archivo: File) {
-    setError(null);
-    if (archivo.type !== 'application/pdf' && !archivo.name.toLowerCase().endsWith('.pdf')) {
-      setError('El archivo debe ser un PDF.');
-      return;
-    }
-    if (archivo.size > MAX_BYTES) {
-      setError('El PDF pesa más de 25 MB. Revisa que sea el reporte correcto.');
-      return;
-    }
-    setFase({ tipo: 'leyendo', archivo: archivo.name });
+  async function leer(archivo: File): Promise<ArchivoLeido> {
+    const rechazo = revisarArchivo(archivo);
+    if (rechazo) return { archivo: archivo.name, error: rechazo };
     try {
-      const lineas = await leerPdfEnNavegador(archivo);
-      const resolucion = resolverTipoArchivo(eleccion, detectarTipoArchivo(lineas));
-      if (!resolucion.ok) {
+      return { archivo: archivo.name, informe: leerInforme(await leerPdfEnNavegador(archivo), eleccion) };
+    } catch (e) {
+      return { archivo: archivo.name, error: mensajeDe(e) };
+    }
+  }
+
+  /**
+   * Lo guardado que hace falta para revisar estos reportes (solo se lee lo necesario). Sin red y sin copia local queda
+   * en `null` y cada reporte decide si puede seguir.
+   */
+  async function leerContexto(leidos: readonly ArchivoLeido[]): Promise<ContextoCarga> {
+    const hay = (...clases: string[]) => leidos.some((a) => 'informe' in a && clases.includes(a.informe.clase));
+    const intentar = <T,>(necesario: boolean, f: () => Promise<T>): Promise<T | null> => (necesario ? f().catch(() => null) : Promise.resolve(null));
+    const [catalogo, existencias, lotes] = await Promise.all([
+      intentar(hay('existencias'), leerCodigosCatalogo),
+      intentar(hay('lotes', 'consumos'), () => leerExistencias(sesion.uid)),
+      intentar(hay('lotes'), () => leerLotes(sesion.uid)),
+    ]);
+    return { unidad: sesion.unidad, esSuperadmin: sesion.rol === 'superadmin', hoy: hoyCostaRica(), catalogo, existencias, lotes };
+  }
+
+  async function procesar(archivos: readonly File[]) {
+    const primero = archivos[0];
+    if (!primero) return;
+    setError(null);
+    if (archivos.length > MAX_ARCHIVOS) {
+      setError(`Elige como máximo ${MAX_ARCHIVOS} archivos a la vez.`);
+      return;
+    }
+    try {
+      // De uno en uno: leer varios PDF grandes a la vez agota la memoria del celular.
+      const leidos: ArchivoLeido[] = [];
+      for (const [i, a] of archivos.entries()) {
+        setFase({ tipo: 'leyendo', archivo: archivos.length > 1 ? `${a.name} (${i + 1} de ${archivos.length})` : a.name });
+        leidos.push(await leer(a));
+      }
+      const ctx = await leerContexto(leidos);
+      if (leidos.length > 1) {
+        setFase({ tipo: 'carga', archivos: leidos, ctx, excluidos: new Set() });
+        return;
+      }
+      const unico = leidos[0]!;
+      if ('error' in unico) {
         setFase({ tipo: 'inicio' });
-        setError(resolucion.error);
+        setError(unico.error);
         return;
       }
-      if (resolucion.tipo === 'lotesVencimientos' || resolucion.tipo === 'existenciasPorLote') {
-        await procesarLotes(archivo.name, resolucion.tipo === 'existenciasPorLote' ? parsearExistenciasLote(lineas) : parsearLotes(lineas));
-        return;
+      const { informe } = unico;
+      if (informe.clase === 'lotes') {
+        setRevisado(false);
+        setFase({ tipo: 'previaLotes', previa: prepararLotes(unico.archivo, informe.resultado, ctx) });
+      } else if (informe.clase === 'consumos') {
+        setFase({ tipo: 'previaConsumos', previa: prepararConsumos(unico.archivo, informe.resultado, ctx) });
+      } else {
+        setFase({ tipo: 'previa', previa: prepararExistencias(unico.archivo, informe.resultado, ctx) });
       }
-      if (resolucion.tipo === 'consumosBodega') {
-        await procesarConsumos(archivo.name, lineas);
-        return;
-      }
-      const resultado = parsearReporte(lineas);
-      const bloqueo = validarDespacho(resultado.despacho, sesion.unidad, sesion.rol === 'superadmin')?.motivo ?? null;
-
-      let catalogo = new Set<string>();
-      let catalogoDisponible = true;
-      try {
-        catalogo = await leerCodigosCatalogo();
-      } catch {
-        catalogoDisponible = false;
-      }
-      const { nuevos, sembrar } = catalogoDisponible
-        ? separarNuevos(resultado.filas.map((f) => f.codigo), catalogo)
-        : { nuevos: [], sembrar: false };
-
-      setFase({
-        tipo: 'previa',
-        previa: {
-          archivo: archivo.name,
-          resultado,
-          productos: consolidarFilas(resultado.filas, TABLA_UD_INICIAL),
-          nuevos,
-          sembrar,
-          catalogoDisponible,
-          bloqueo,
-        },
-      });
     } catch (e) {
       setFase({ tipo: 'inicio' });
-      setError(e instanceof ErrorReporte ? e.message : 'No pude leer el PDF. Verifica que no esté dañado ni protegido.');
+      setError(mensajeDe(e));
     }
   }
 
-  async function procesarLotes(nombre: string, resultado: ResultadoLotes) {
-    const bloqueoDespacho = validarDespacho(resultado.despacho, sesion.unidad, sesion.rol === 'superadmin')?.motivo ?? null;
-
-    // Lo guardado antes y las existencias de SIFA sirven para comparar; sin red y sin copia local se sigue sin ellas.
-    let anteriores: LoteGuardado[] = [];
-    let comparacionDisponible = true;
-    try {
-      anteriores = await leerLotes(sesion.uid);
-    } catch {
-      comparacionDisponible = false;
-    }
-    let existencias: Awaited<ReturnType<typeof leerExistencias>> | null = null;
-    try {
-      existencias = await leerExistencias(sesion.uid);
-    } catch {
-      existencias = null;
-    }
-
-    // El nombre se toma de las existencias (completo); el del reporte de lotes viene cortado o mezclado.
-    const nombres = new Map((existencias ?? []).map((e) => [e.codigo, e.descripcion]));
-    // El mismo lote con el número recortado o completo es uno solo (el reporte de vencimientos lo recorta).
-    const alineados = alinearLotes(lotesDesdeFilas(resultado.filas, TABLA_UD_INICIAL, nombres), anteriores);
-    const lotes = alineados.nuevos;
-    const partidas = resultado.filas.filter((f) => f.dudosa);
-    const dudosas = partidas.filter((f) => !nombres.has(f.codigo));
-
-    const revision = revisarCarga({ nuevos: lotes, anteriores: alineados.anteriores, existencias, fechaReporte: resultado.fechaReporte, hoy: hoyCostaRica() });
-    const avisos = [...resultado.advertencias];
-    if (resultado.fuente === 'venceBodega' && alineados.anteriores.some((l) => l.estado !== 'agotado' && l.lote.length > LARGO_LOTE_RECORTADO)) {
-      avisos.push('Este reporte recorta los números de lote y puede omitir lotes que el de existencias por lote sí trae: los que falten quedarán como agotados. Es preferible cargar el de existencias por lote.');
-    }
-    if (alineados.ambiguos > 0) avisos.push(`${alineados.ambiguos} lote(s) recortados corresponden a varios lotes guardados: revísalos en los cambios.`);
-    // Sin poder ver lo anterior no se guarda: marcaría como agotado lo que no se pudo comparar.
-    const bloqueo =
-      bloqueoDespacho ??
-      (!comparacionDisponible ? 'No pude leer los lotes guardados (sin conexión y sin copia local), así que no puedo comparar. Conéctate e inténtalo de nuevo.' : null) ??
-      (resultado.cuadra === false ? 'Lo leído no cuadra con los totales del reporte: falta o sobra alguna fila. No se guarda.' : null) ??
-      (revision.fecha.nivel === 'bloqueo' ? revision.fecha.mensaje : null);
-    setRevisado(false);
-    setFase({
-      tipo: 'previaLotes',
-      previa: { archivo: nombre, resultado: { ...resultado, advertencias: avisos }, lotes, anteriores: alineados.anteriores, reemplazados: alineados.reemplazados, revision, dudosas, conNombreDeExistencias: partidas.length - dudosas.length, bloqueo },
-    });
-  }
-
-  async function procesarConsumos(nombre: string, lineas: string[]) {
-    const resultado = parsearConsumos(lineas);
-    const bloqueoDespacho = validarDespacho(resultado.despacho, sesion.unidad, sesion.rol === 'superadmin')?.motivo ?? null;
-
-    // El reporte no trae la UD: sin las existencias no se puede convertir ninguna cantidad.
-    let existencias: Awaited<ReturnType<typeof leerExistencias>> = [];
-    try {
-      existencias = await leerExistencias(sesion.uid);
-    } catch {
-      existencias = [];
-    }
-    const { consumos, sinProducto } = consumosEnBase(resultado.filas, existencias, TABLA_UD_INICIAL);
-    const bloqueo =
-      bloqueoDespacho ??
-      (consumos.length === 0
-        ? 'Primero importa el reporte de existencias: este reporte no trae la UD de los productos y sin ella no puedo convertir las cantidades.'
-        : null);
-    setFase({ tipo: 'previaConsumos', previa: { archivo: nombre, resultado, consumos, sinProducto, bloqueo } });
-  }
-
-  function guardarConsumos(p: PreviaConsumos) {
+  // Las tres escrituras quedan en el dispositivo de inmediato y se sincronizan solas: no se esperan.
+  function escribirConsumos(p: PreviaConsumos) {
     const { confirmada } = guardarCargaConsumos({ uid: sesion.uid, desde: p.resultado.desde, hasta: p.resultado.hasta, archivo: p.archivo, consumos: p.consumos });
     void confirmada.catch(() => mostrar('No se pudieron sincronizar los consumos con el servidor. Se reintentará.', { tono: 'error' }));
-    mostrar(online ? `Consumos guardados · ${p.consumos.length} productos.` : 'Guardado en este dispositivo. Se sincroniza al volver la conexión.', { tono: 'ok' });
-    setFase({ tipo: 'listo', filas: p.consumos.length, unidad: 'productos' });
   }
 
-  function guardarLotes(p: PreviaLotes) {
+  function escribirLotes(p: PreviaLotes) {
     const { confirmada } = guardarCargaLotes({
       uid: sesion.uid,
       fechaReporte: p.resultado.fechaReporte ?? hoyCostaRica(),
@@ -233,11 +160,9 @@ export default function Importar() {
       reemplazados: p.reemplazados,
     });
     void confirmada.catch(() => mostrar('No se pudieron sincronizar los lotes con el servidor. Se reintentará.', { tono: 'error' }));
-    mostrar(online ? `Lotes guardados · ${p.lotes.length} lotes.` : 'Guardado en este dispositivo. Se sincroniza al volver la conexión.', { tono: 'ok' });
-    setFase({ tipo: 'listo', filas: p.lotes.length, unidad: 'lotes' });
   }
 
-  function guardar(p: Previa) {
+  function escribirExistencias(p: PreviaExistencias) {
     const { confirmada } = guardarImportacion({
       uid: sesion.uid,
       tipo: p.resultado.tipo,
@@ -247,27 +172,61 @@ export default function Importar() {
       codigosNuevos: p.nuevos.length,
     });
     void confirmada.catch(() => mostrar('No se pudo sincronizar el reporte con el servidor. Se reintentará.', { tono: 'error' }));
-
-    if (p.catalogoDisponible) {
-      const aCrear = p.sembrar ? p.productos : p.productos.filter((x) => p.nuevos.includes(x.codigo));
-      if (aCrear.length > 0) {
-        void crearCodigosCatalogo(aCrear, !p.sembrar, TABLA_UD_INICIAL).catch(() =>
-          mostrar('No se pudieron registrar los códigos nuevos en el catálogo.', { tono: 'error' }),
-        );
-      }
+    if (p.aCrear.length > 0) {
+      void crearCodigosCatalogo(p.aCrear, !p.sembrar, TABLA_UD_INICIAL).catch(() =>
+        mostrar('No se pudieron registrar los códigos nuevos en el catálogo.', { tono: 'error' }),
+      );
     }
-    mostrar(
-      online ? `Reporte guardado · ${p.productos.length} productos.` : 'Guardado en este dispositivo. Se sincroniza al volver la conexión.',
-      { tono: 'ok' },
+  }
+
+  function terminar(resumen: string, omitidos: { archivo: string; motivo: string }[] = []) {
+    mostrar(online ? resumen : 'Guardado en este dispositivo. Se sincroniza al volver la conexión.', { tono: 'ok' });
+    setFase({ tipo: 'listo', resumen, omitidos });
+  }
+
+  function guardarConsumos(p: PreviaConsumos) {
+    escribirConsumos(p);
+    terminar(`Consumos guardados · ${p.consumos.length} productos.`);
+  }
+
+  function guardarLotes(p: PreviaLotes) {
+    escribirLotes(p);
+    terminar(`Lotes guardados · ${p.lotes.length} lotes.`);
+  }
+
+  function guardar(p: PreviaExistencias) {
+    escribirExistencias(p);
+    terminar(`Reporte guardado · ${p.productos.length} productos.`);
+  }
+
+  /** Los elementos ya vienen en el orden en que se deben guardar. */
+  function guardarCarga(lista: readonly ElementoCarga[]) {
+    for (const e of lista) {
+      if (!e.seGuarda) continue;
+      if (e.clase === 'existencias') escribirExistencias(e.previa);
+      else if (e.clase === 'lotes') escribirLotes(e.previa);
+      else if (e.clase === 'consumos') escribirConsumos(e.previa);
+    }
+    const guardados = lista.filter((e) => e.seGuarda).length;
+    terminar(
+      guardados === 1 ? 'Se guardó 1 reporte.' : `Se guardaron ${guardados} reportes.`,
+      lista.filter((e) => !e.seGuarda).map((e) => ({ archivo: e.archivo, motivo: e.bloqueo ?? 'Lo dejaste fuera.' })),
     );
-    setFase({ tipo: 'listo', filas: p.productos.length, unidad: 'productos' });
+  }
+
+  function alternar(indice: number) {
+    setFase((f) => {
+      if (f.tipo !== 'carga') return f;
+      const excluidos = new Set(f.excluidos);
+      if (!excluidos.delete(indice)) excluidos.add(indice);
+      return { ...f, excluidos };
+    });
   }
 
   function alSoltar(e: DragEvent) {
     e.preventDefault();
     setArrastrando(false);
-    const f = e.dataTransfer.files[0];
-    if (f) void procesar(f);
+    void procesar([...e.dataTransfer.files]);
   }
 
   return (
@@ -305,18 +264,21 @@ export default function Importar() {
             className={`flex flex-col items-center gap-3 border-2 border-dashed p-8 text-center transition duration-200 ${arrastrando ? 'border-accent bg-surface-2' : 'border-white/10'}`}
           >
             <FileUp aria-hidden className="size-8 text-accent" />
-            <p className="font-semibold">Arrastra el PDF de SIFA aquí</p>
-            <p className="text-sm text-text-muted">o elígelo desde tu dispositivo. El archivo se lee en tu equipo y no se sube a ningún servidor.</p>
+            <p className="font-semibold">Arrastra aquí uno o varios PDF de SIFA</p>
+            <p className="text-sm text-text-muted">
+              o elígelos desde tu dispositivo: puedes subir todos los del mes juntos. Se leen en tu equipo y no se suben a ningún servidor.
+            </p>
             <Button onClick={() => entrada.current?.click()}>Elegir PDF</Button>
             <input
               ref={entrada}
               type="file"
               accept="application/pdf,.pdf"
+              multiple
               className="hidden"
-              aria-label="Elegir PDF del reporte"
+              aria-label="Elegir los PDF de los reportes"
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void procesar(f);
+                // La lista se copia antes de vaciar el campo.
+                void procesar([...(e.target.files ?? [])]);
                 e.target.value = '';
               }}
             />
@@ -326,7 +288,7 @@ export default function Importar() {
               {error}
             </p>
           )}
-          <p className="text-xs text-text-muted">Reportes reconocidos: existencias de despacho, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Importa primero las existencias de despacho: los consumos usan su UD.</p>
+          <p className="text-xs text-text-muted">Reportes reconocidos: existencias de despacho, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Los consumos usan la UD de las existencias de despacho: súbelos juntos o importa primero las existencias.</p>
         </>
       )}
 
@@ -411,9 +373,25 @@ export default function Importar() {
         </>
       )}
 
+      {fase.tipo === 'carga' && (
+        <CargaMultiple elementos={elementos} alAlternar={alternar} alCancelar={() => setFase({ tipo: 'inicio' })} alGuardar={() => guardarCarga(elementos)} />
+      )}
+
       {fase.tipo === 'listo' && (
         <Card className="flex flex-col items-start gap-3">
-          <p className="font-semibold text-ok">Listo: {fase.filas} {fase.unidad} guardados.</p>
+          <p className="font-semibold text-ok">{fase.resumen}</p>
+          {fase.omitidos.length > 0 && (
+            <div className="text-sm">
+              <p className="font-semibold text-warning">No se guardaron:</p>
+              <ul className="mt-1 flex flex-col gap-1 text-text-muted">
+                {fase.omitidos.map((o, i) => (
+                  <li key={i}>
+                    <span className="text-text">{o.archivo}</span>: {o.motivo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex gap-3">
             <Link href="/hoy/" className="inline-flex min-h-11 items-center rounded-2xl bg-accent px-4 text-sm font-semibold text-bg">
               Ir a Hoy

@@ -535,3 +535,14 @@ Cambia la regla «en esta versión no ejecuta acciones» (CLAUDE.md §9): la per
 - **Compatibilidad:** la app envía `aceptaAcciones`; una versión anterior en caché sigue solo consultando. Cada pedido cuenta en el tope diario.
 - **Pruebas:** dominio (Vitest); la Function contra el emulador con el modelo simulado; las cuatro tarjetas en el navegador con la respuesta simulada y las reglas reales del emulador. **No se probó con Gemini real ni el micrófono.**
 
+## 2026-12-01 · Fase 5: carga de todos los reportes en un paso
+
+- **Confirmación (decisión de la persona usuaria):** una sola revisión y un solo «Guardar». Cada archivo muestra su resumen y su detalle desplegable; **lo que tenga un problema no se guarda y lo demás sí**; se puede dejar un archivo fuera.
+- **Cómo se usa:** en Importar se eligen o arrastran hasta 12 PDF. Con uno solo, el flujo es el de siempre. La elección «¿Qué reporte es?» vale para todos.
+- **Orden de guardado:** existencias (de la más antigua a la más nueva), lotes y consumos. Lotes y consumos se revisan contra las existencias que quedarán tras esa misma carga, así que no hace falta importar las existencias primero.
+- **Repetidos:** de cada tipo de existencias, el más reciente; de lotes, **uno solo** (existencias por lote antes que vencimientos; si ese tiene un problema o se deja fuera, el otro); de consumos, uno por período (períodos distintos, todos).
+- **Lotes:** si se va a guardar uno, se exige marcar que se revisaron los cambios, como en la carga individual.
+- **PRD:** se agregó RF-1.13 y se ajustaron RF-1.11 y §11, a pedido de la persona usuaria.
+- **Código:** la preparación de las importaciones pasó de la pantalla a `lib/pdf/carga.ts` (pura), que usan la carga de un archivo y la de varios.
+- **Pruebas:** `lib/pdf/carga.test.ts`; en el navegador con emuladores y PDF ficticios. **No se probó con los reportes reales ni en el celular.**
+
