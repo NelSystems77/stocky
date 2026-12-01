@@ -67,3 +67,5 @@ El plan **Blaze** ya está activo (requerido por las Functions programadas).
 ## Probar localmente (sin tocar producción)
 
 `npm run emulators` levanta Auth, Firestore, Functions y Storage. Con `NEXT_PUBLIC_USE_EMULATORS=true` la app apunta a ellos. Para las Functions, antes: `npm --prefix functions run build`.
+
+Para ver las pantallas: `.env.development.local` (ignorado por git) con `NEXT_PUBLIC_USE_EMULATORS=true`, valores ficticios en las demás `NEXT_PUBLIC_FIREBASE_*` y `NEXT_PUBLIC_FIREBASE_PROJECT_ID=stocky-bbda4`; después `npm run dev`. La cuenta de prueba se crea en el emulador de Auth con los claims `role` y `unidad`, y su documento `usuarios/{uid}`.
