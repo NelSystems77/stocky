@@ -546,3 +546,14 @@ Cambia la regla «en esta versión no ejecuta acciones» (CLAUDE.md §9): la per
 - **Código:** la preparación de las importaciones pasó de la pantalla a `lib/pdf/carga.ts` (pura), que usan la carga de un archivo y la de varios.
 - **Pruebas:** `lib/pdf/carga.test.ts`; en el navegador con emuladores y PDF ficticios. **No se probó con los reportes reales ni en el celular.**
 
+## 2026-12-01 · Fase 5: tendencia de consumo
+
+- **Reportes (decisión de la persona usuaria):** se subirá uno de consumos de bodega **por mes**; el de 6 meses ya cargado sirve de base.
+- **Comparación (decisión de la persona usuaria):** el período más reciente contra el **promedio de todos los anteriores** (ponderado por días), llevado a un mes de 30,4 días.
+- **Traslapes:** se toman primero los períodos cortos; de un reporte largo que contiene meses ya contados se usa **lo que sobra** (su consumo menos el de ellos, sin negativos). Los que se cruzan a medias y los de menos de 14 días no se usan, y la pantalla los lista.
+- **Grupos:** sube, baja, estable, nuevo consumo y sin movimiento; diferencia de 20 % (o 50 %). Por defecto se ocultan los productos de menos de 1 UD al mes. Se marca el producto en 0.
+- **Dónde:** Inventario → Tendencia, solo 771, con PDF y Excel. Lee hasta 18 cargas de consumo al entrar. No guarda nada ni cambia riesgo, pedido ni cuotas.
+- **Por revisar:** el riesgo, el Pedido al ALDI y las cuotas siguen promediando las últimas 4 cargas sin importar si se traslapan: al mezclar el de 6 meses con mensuales, ese promedio pesa cada carga igual.
+- **PRD:** se agregó M13 y se actualizaron la navegación, §7 y §11, a pedido de la persona usuaria.
+- **Pruebas:** dominio y reporte (Vitest); pantalla en local con emuladores. **No se probó en el celular ni con reportes reales.**
+
