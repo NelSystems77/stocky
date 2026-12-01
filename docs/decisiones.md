@@ -407,6 +407,16 @@ La primera versión (PR 26) usaba `cuota × factor × (días ÷ 30) − existenc
 ### Pendiente nuevo: sugerir ajustar las cuotas (idea de la persona usuaria, 2026-11-21)
 Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de cargas de consumo) Stocky debería **sugerir ajustar la cuota** de un producto según su consumo. Es solo una sugerencia: la cuota se cambia en SIFA. Por diseñar con la persona usuaria (cuánta diferencia entre cuota y consumo justifica sugerir, subir y bajar, cómo se muestra y si Chango la menciona). Las líneas «limitadas por la cuota» del pedido ya son la primera señal. Requiere leer más de las últimas 4 cargas de consumo (hoy el riesgo solo lee esas).
 
+## 2026-11-30 · Pedido al ALDI: aviso de lo que no llega al próximo ingreso
+
+**Motivo:** evitar el desabasto. El pedido se recibe cerca del segundo sábado, y una parte de los productos se acaba antes: con los datos del 30/11, 105.
+
+- **Regla:** con consumo, si la existencia no cubre *consumo diario × días hábiles hasta el próximo ingreso* (los mismos que usa el riesgo, medidos a la fecha del reporte de existencias). Es la condición de A3, incluyendo los que ya están en 0.
+- **No cambia ninguna cantidad:** esta compra no llega a tiempo; el aviso dice que se gestione un pedido extraordinario o un traslado.
+- **También avisa lo que no va en el pedido:** productos cubiertos por una cuota muy baja y líneas puestas en 0.
+- **Dónde:** tarjeta con filtro «por urgencia» y marca en cada línea; en PDF y Excel, «URGENTE» en la nota y el resumen con los que quedan fuera. Se guarda con el pedido (los que quedan fuera no se guardan en el historial).
+- **Pruebas:** la condición, sus bordes, el texto y el reporte. **La pantalla no se probó en el navegador.**
+
 ## 2026-11-30 · Reporte de existencias por lote (`Rpt_SIFA066`)
 
 **Motivo:** en la muestra del 30/11, `Rpt_VenceBodega` recortaba 136 números de lote a 7 caracteres y no traía 2 lotes (uno vencido el 30/07/2026 con existencia). `Rpt_SIFA066` cuadra exacto con las existencias en los 434 productos.
