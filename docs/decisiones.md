@@ -407,6 +407,18 @@ La primera versión (PR 26) usaba `cuota × factor × (días ÷ 30) − existenc
 ### Pendiente nuevo: sugerir ajustar las cuotas (idea de la persona usuaria, 2026-11-21)
 Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de cargas de consumo) Stocky debería **sugerir ajustar la cuota** de un producto según su consumo. Es solo una sugerencia: la cuota se cambia en SIFA. Por diseñar con la persona usuaria (cuánta diferencia entre cuota y consumo justifica sugerir, subir y bajar, cómo se muestra y si Chango la menciona). Las líneas «limitadas por la cuota» del pedido ya son la primera señal. Requiere leer más de las últimas 4 cargas de consumo (hoy el riesgo solo lee esas).
 
+## 2026-11-30 · Pedido al ALDI: en camino, factor por producto, recordatorio y Chango
+
+**Dicho por la persona usuaria:** el ingreso es, por lo general, el segundo fin de semana del mes y el pedido se hace **de 15 a 9 días naturales antes** (para el 12/12 lo hará el 03/12, y así contempla el despacho semanal al 772, que es los miércoles). El 771 abastece al 772 y a los puestos: **el pedido se rige por los consumos del 771**. Hay otra herramienta que suma las existencias del 771 y del 772; se decidió **no** replicarla.
+
+- **En camino (decisión de la persona usuaria):** solo los **traslados de recepción pendientes**. Se restan de lo que falta (objetivo − existencia − en camino). No quitan el aviso de «no llega al ingreso» porque no tienen fecha. La pantalla lista las órdenes descontadas para cerrar las que ya llegaron o no llegarán.
+- **Factor por producto:** reemplaza al del pedido y se guarda en la cuenta (`ajustes.factoresAldi`) para los siguientes; no aplica a los que se reponen hasta la cuota (sin consumo). La cuota sigue siendo el tope.
+- **Recordatorio:** la fecha del pedido «Pedido al ALDI» (Agenda → Pedidos) es el **último día** (9 días antes del segundo sábado; feriado → hábil anterior) y avisa 4 días hábiles antes, cuando se abre la ventana. Nueva periodicidad `antesDelIngreso`. Se activa desde la pantalla del pedido (no se agrega solo ni entra en los sugeridos).
+- **Chango (solo 771):** conoce la ventana y el último pedido guardado (resumen, lo urgente y las líneas de los productos preguntados). No sabe si se tramitó o se recibió, y no calcula cantidades nuevas.
+- **Redondeo y cuota (decisión de la persona usuaria):** existencia + en camino + pedido no pasa la cuota; si redondear hacia arriba la pasaría, se redondea hacia abajo (cuota 1.2 y 0 → 1). Si no cabe ni 1 UD y el producto está **en 0**, se pide 1 y se marca «pasa la cuota»; si tiene algo de existencia, queda omitido como «pedir pasaría la cuota». Con los datos del 30/11, 28 líneas pasaban la cuota; 10 de ellas estaban en 0 y no les cabía 1.
+- **`npm run dev`:** fallaba porque Next 16 usa Turbopack y el proyecto tiene configuración de webpack; el script ahora usa `--webpack`.
+- **Pruebas:** reglas en Vitest y, en local con emuladores y los datos del 30/11, la pantalla: en camino, factor propio, activar el recordatorio (aparece en Hoy), guardar el pedido y vista de 375 px. **Chango no se probó con Gemini** y el aviso push no se probó.
+
 ## 2026-11-30 · Pedido al ALDI: aviso de lo que no llega al próximo ingreso
 
 **Motivo:** evitar el desabasto. El pedido se recibe cerca del segundo sábado, y una parte de los productos se acaba antes: con los datos del 30/11, 105.

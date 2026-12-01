@@ -5,7 +5,10 @@ import {
   cantidadAPedir,
   diasHabilesDelPeriodo,
   etiquetaPeriodo,
+  enCaminoPorCodigo,
   faltaAntesDelIngreso,
+  normalizarFactores,
+  ventanaPedidoAldi,
   textoFaltaAntes,
   leerCantidadAjustada,
   resumenPedidoAldi,
@@ -161,6 +164,95 @@ describe('aviso: no llega al próximo ingreso', () => {
   });
 });
 
+describe('lo que viene en camino', () => {
+  // Cuota 100 CN, hay 40, consumo 70 CN → objetivo 100 (tope) → sin nada en camino pide 60.
+  it('se descuenta de lo que falta y queda anotado', () => {
+    const l = calcularPedidoAldi([producto(70, { enCamino: 2500 })], P).lineas[0]!;
+    expect(l).toMatchObject({ calculada: 35, enCamino: 2500, objetivo: 10000 });
+  });
+  it('si lo que viene alcanza, no se pide: queda como ya cubierto con lo que viene', () => {
+    const r = calcularPedidoAldi([producto(70, { enCamino: 6000 })], P);
+    expect(r.lineas).toEqual([]);
+    expect(r.omitidos[0]).toMatchObject({ motivo: 'yaCubierto', enCamino: 6000 });
+  });
+  it('no quita el aviso de que no llega al ingreso: el traslado no tiene fecha', () => {
+    const r = calcularPedidoAldi([producto(70, { existencia: 0, enCamino: 20000, diasAlIngreso: 7 })], P);
+    expect(r.omitidos[0]?.antesDelIngreso).toBeDefined();
+  });
+  it('también se descuenta en los que están en 0 sin consumo', () => {
+    expect(calcularPedidoAldi([producto(0, { existencia: 0, enCamino: 4000 })], P).lineas[0]?.calculada).toBe(60);
+  });
+  it('solo cuentan las recepciones pendientes, sumadas por producto', () => {
+    const t = (id: string, tipo: 'envio' | 'recepcion', estado: 'pendiente' | 'recibido' | 'enviado', cantidad: number) => ({
+      id, tipo, estado, fecha: '2026-11-20', ordenSAP: `50000${id}`, unidad: 'Hospital', items: [{ codigo: '110-16-0010', cantidad }], fechaCierre: null, enSAP: false, enSIFA: false, notas: '',
+    });
+    const m = enCaminoPorCodigo([t('1', 'recepcion', 'pendiente', 1000), t('2', 'recepcion', 'pendiente', 500), t('3', 'recepcion', 'recibido', 9000), t('4', 'envio', 'pendiente', 7000)]);
+    expect(m.get('110-16-0010')).toMatchObject({ cantidad: 1500 });
+    expect(m.get('110-16-0010')?.traslados.map((x) => x.ordenSAP)).toHaveLength(2);
+  });
+});
+
+describe('factor propio por producto', () => {
+  it('reemplaza al del pedido solo en ese producto, sin pasar la cuota', () => {
+    const r = calcularPedidoAldi([producto(40, { factor: 2 }), producto(40, { codigo: '110-16-0020' }), producto(70, { codigo: '110-16-0030', factor: 5 })], P);
+    expect(r.lineas.map((l) => [l.calculada, l.factorPropio])).toEqual([
+      [40, 2],
+      [20, undefined],
+      [60, 5],
+    ]);
+    expect(resumenPedidoAldi(r.lineas).factorPropio).toBe(2);
+  });
+  it('un factor inválido se ignora', () => {
+    for (const factor of [0, -1, 11, Number.NaN]) expect(calcularPedidoAldi([producto(40, { factor })], P).lineas[0]).toMatchObject({ calculada: 20 });
+  });
+  it('lo guardado se normaliza', () => {
+    expect(normalizarFactores({ a: 2, b: 0, c: '3', d: 1.25 })).toEqual({ a: 2, d: 1.25 });
+    expect(normalizarFactores(undefined)).toEqual({});
+  });
+});
+
+describe('ventana para hacer el pedido: de 15 a 9 días antes del segundo sábado', () => {
+  it('para el ingreso del 12/12/2026 va del viernes 27/11 al jueves 3/12', () => {
+    expect(ventanaPedidoAldi('2026-11-30')).toEqual({ ingreso: '2026-12-12', desde: '2026-11-27', limite: '2026-12-03', abierta: true });
+    expect(ventanaPedidoAldi('2026-12-03')).toMatchObject({ limite: '2026-12-03', abierta: true });
+  });
+  it('antes de abrir lo dice; pasado el límite muestra la siguiente', () => {
+    expect(ventanaPedidoAldi('2026-11-20')).toMatchObject({ ingreso: '2026-12-12', abierta: false });
+    expect(ventanaPedidoAldi('2026-12-04')).toEqual({ ingreso: '2027-01-09', desde: '2026-12-25', limite: '2026-12-31', abierta: false });
+  });
+  it('si el límite es feriado, pasa al día hábil anterior', () => {
+    expect(ventanaPedidoAldi('2026-11-30', ['2026-12-03']).limite).toBe('2026-12-02');
+  });
+});
+
+describe('el redondeo no pasa la cuota (salvo un producto en 0)', () => {
+  // Cantidades en unidades base: 100 = 1 CN.
+  const conCuota = (cuota: number, existencia: number, extra: Partial<ProductoAldi> = {}) => calcularPedidoAldi([producto(null, { cuota, existencia, ...extra })], P);
+  it('si hacia arriba pasaría la cuota, redondea hacia abajo', () => {
+    // Cuota 1.2 CN y 0 de existencia: hacia arriba serían 2; cabe 1.
+    const l = conCuota(120, 0).lineas[0]!;
+    expect(l.calculada).toBe(1);
+    expect(l.pasaCuota).toBeUndefined();
+  });
+  it('en 0 y sin que quepa ni 1: pide 1 y lo marca', () => {
+    expect(conCuota(20, 0).lineas[0]).toMatchObject({ calculada: 1, pasaCuota: true });
+  });
+  it('con algo de existencia y sin que quepa 1: no se pide y se explica', () => {
+    const r = conCuota(150, 80);
+    expect(r.lineas).toEqual([]);
+    expect(r).toMatchObject({ porTope: 1, yaCubiertos: 0 });
+    expect(r.omitidos[0]?.motivo).toBe('topeCuota');
+  });
+  it('lo que viene en camino cuenta para el tope', () => {
+    // Cuota 10 CN, hay 4, vienen 3.5: caben 2.5 → 2.
+    expect(conCuota(1000, 400, { enCamino: 350 }).lineas[0]?.calculada).toBe(2);
+  });
+  it('si cabe justo no cambia, y sin cuota no hay tope', () => {
+    expect(conCuota(1000, 400).lineas[0]?.calculada).toBe(6);
+    expect(calcularPedidoAldi([producto(1, { cuota: 0, existencia: 0 })], P).lineas[0]).toMatchObject({ calculada: 2, criterio: 'sinCuota' });
+  });
+});
+
 describe('alcance y omitidos', () => {
   const productos: ProductoAldi[] = [
     producto(70, { codigo: '110-16-0020' }), //        pide 60
@@ -200,7 +292,7 @@ describe('alcance y omitidos', () => {
     expect(r.lineas.length + r.omitidos.length).toBe(productos.length);
   });
   it('sin productos devuelve un pedido vacío', () => {
-    expect(calcularPedidoAldi([], P)).toEqual({ lineas: [], omitidos: [], sinCuota: 0, sinExistencia: 0, sinMovimiento: 0, yaCubiertos: 0 });
+    expect(calcularPedidoAldi([], P)).toEqual({ lineas: [], omitidos: [], sinCuota: 0, sinExistencia: 0, sinMovimiento: 0, yaCubiertos: 0, porTope: 0 });
   });
 });
 
@@ -217,7 +309,7 @@ describe('ajustes a mano y resumen', () => {
     for (const malo of ['', '-5', '1.5', 'abc', ' ']) expect(aplicarAjustes(lineas, { '110-16-0010': malo })[0]?.cantidad).toBe(60);
   });
   it('el resumen cuenta las limitadas por la cuota y las sin consumo', () => {
-    expect(resumenPedidoAldi(lineas)).toEqual({ productos: 3, ajustadas: 0, limitadasPorCuota: 1, sinConsumo: 1, sinCuota: 0, porRevisar: 0, antesDelIngreso: 0 });
+    expect(resumenPedidoAldi(lineas)).toEqual({ productos: 3, ajustadas: 0, limitadasPorCuota: 1, sinConsumo: 1, sinCuota: 0, porRevisar: 0, antesDelIngreso: 0, enCamino: 0, factorPropio: 0 });
   });
   it('leerCantidadAjustada solo acepta enteros', () => {
     expect(leerCantidadAjustada('15')).toBe(15);

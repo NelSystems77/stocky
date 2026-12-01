@@ -1,12 +1,17 @@
-import { diaSemana, esDiaLaborable, sumarDias } from './calendario';
+import { diaSemana, esDiaLaborable, esSegundoSabado, sumarDias } from './calendario';
+import { DIAS_APERTURA_ALDI, DIAS_LIMITE_ALDI, ID_RECORDATORIO_ALDI } from './pedidoAldi';
 import { ocurreEn } from './recurrencia';
 import type { DiaSemana, FechaISO, Recurrencia } from './types';
 
 /** Un pedido (trámite) o un envío a un puesto (EBAIS). Ninguno maneja cantidades: solo recuerda el trámite. */
 export type ClaseProgramado = 'pedido' | 'envio';
 
-/** Recurrencias de tareas más «el último <día> del mes» (p. ej. último jueves: envío extra a R). */
-export type Programacion = Recurrencia | { tipo: 'ultimoDiaSemana'; dia: DiaSemana };
+/** Recurrencias de tareas más «el último <día> del mes» (p. ej. último jueves: envío extra a R) y «N días antes del ingreso». */
+export type Programacion =
+  | Recurrencia
+  | { tipo: 'ultimoDiaSemana'; dia: DiaSemana }
+  /** `dias` naturales antes del ingreso (segundo sábado): p. ej. la fecha límite del pedido al ALDI. */
+  | { tipo: 'antesDelIngreso'; dias: number };
 
 export interface Programado {
   id: string;
@@ -73,6 +78,7 @@ export function ocurreProgramacion(p: Programacion, fecha: FechaISO, feriados: r
   if (p.tipo === 'ultimoDiaSemana') {
     return esDiaLaborable(fecha, feriados) && diaSemana(fecha) === p.dia && ultimoDiaSemanaDelMes(fecha, p.dia) === fecha;
   }
+  if (p.tipo === 'antesDelIngreso') return esSegundoSabado(sumarDias(fecha, p.dias));
   return ocurreEn(p, fecha, feriados);
 }
 
@@ -196,6 +202,8 @@ export function describirProgramacion(p: Programacion): string {
   switch (p.tipo) {
     case 'ultimoDiaSemana':
       return `el último ${DIAS_NOMBRE[p.dia]} del mes`;
+    case 'antesDelIngreso':
+      return `${p.dias} días antes del ingreso (segundo sábado)`;
     case 'diasSemana':
       return p.dias.length === 0 ? 'sin días' : `los ${[...p.dias].sort((a, b) => a - b).map((d) => DIAS_PLURAL[d]).join(', ')}`;
     case 'quincenal':
@@ -230,6 +238,26 @@ export function validarProgramado(e: { nombre: string; recurrencias: readonly Pr
     return { ok: false, error: `La anticipación va de 0 a ${ANTICIPACION_MAX} días hábiles.` };
   }
   return { ok: true };
+}
+
+/** Días hábiles entre la apertura de la ventana (15 días antes, viernes) y la fecha límite (9 antes, jueves). */
+const ANTICIPACION_ALDI = 4;
+
+/**
+ * Recordatorio del pedido al ALDI: la fecha es el **último día** para hacerlo (9 días antes del ingreso) y el aviso
+ * sale cuando se abre la ventana (15 días antes). Si el último día es feriado, pasa al hábil anterior.
+ */
+export function recordatorioPedidoAldi(hoy: FechaISO): Programado {
+  return {
+    id: ID_RECORDATORIO_ALDI,
+    clase: 'pedido',
+    nombre: 'Pedido al ALDI',
+    recurrencias: [{ tipo: 'antesDelIngreso', dias: DIAS_LIMITE_ALDI }],
+    anticipacion: ANTICIPACION_ALDI,
+    activo: true,
+    desde: hoy,
+    notas: `Hacerlo entre ${DIAS_APERTURA_ALDI} y ${DIAS_LIMITE_ALDI} días antes del ingreso. Esta fecha es el último día.`,
+  };
 }
 
 /**

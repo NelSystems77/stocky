@@ -6,12 +6,13 @@ import { ETIQUETA_OMITIDO, type MotivoOmitido, type OmitidoAldi } from '@/lib/do
 import { deUnidadesBase } from '@/lib/domain/unidades';
 
 const PAGINA = 50;
-const ORDEN: MotivoOmitido[] = ['sinCuota', 'yaCubierto', 'sinMovimiento', 'sinExistencia'];
+const ORDEN: MotivoOmitido[] = ['sinCuota', 'yaCubierto', 'topeCuota', 'sinMovimiento', 'sinExistencia'];
 
 const EXPLICACION: Record<MotivoOmitido, string> = {
   sinCuota: 'No tienen cuota en SIFA ni consumo registrado: no hay con qué calcular, así que no entran al pedido.',
-  yaCubierto: 'Su existencia ya llega al objetivo (la cuota o el consumo × factor): no hace falta pedir.',
+  yaCubierto: 'Su existencia, sumada a lo que viene en camino, ya llega al objetivo (la cuota o el consumo × factor): no hace falta pedir.',
   sinMovimiento: 'Tienen consumo cargado pero en cero: no se mueven, no se pide.',
+  topeCuota: 'Tienen algo de existencia y pedir una unidad entera más pasaría la cuota.',
   sinExistencia: 'Tienen cuota o consumo pero el reporte no trae su existencia: no se pide a ciegas.',
 };
 
@@ -22,7 +23,7 @@ export function OmitidosAldi({ omitidos }: { omitidos: readonly OmitidoAldi[] })
   const [visibles, setVisibles] = useState(PAGINA);
 
   const cuentas = useMemo(() => {
-    const c: Record<MotivoOmitido, number> = { sinCuota: 0, yaCubierto: 0, sinMovimiento: 0, sinExistencia: 0 };
+    const c: Record<MotivoOmitido, number> = { sinCuota: 0, yaCubierto: 0, sinMovimiento: 0, sinExistencia: 0, topeCuota: 0 };
     for (const o of omitidos) c[o.motivo]++;
     return c;
   }, [omitidos]);
@@ -75,6 +76,7 @@ export function OmitidosAldi({ omitidos }: { omitidos: readonly OmitidoAldi[] })
                 <span className="truncate text-sm">{o.descripcion}</span>
                 <span className="text-xs text-text-muted">
                   Cuota {o.cuota === undefined ? '—' : formatearNumero(deUnidadesBase(o.cuota, o.ud))} · hay {o.existencia === undefined ? '—' : formatearNumero(deUnidadesBase(o.existencia, o.ud))}
+                  {o.enCamino ? ` · en camino ${formatearNumero(deUnidadesBase(o.enCamino, o.ud))}` : ''}
                 </span>
               </li>
             ))}

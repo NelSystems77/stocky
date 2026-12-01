@@ -6,6 +6,7 @@ import {
   ocurreProgramacion,
   ocurrenciasProgramadas,
   programadosSugeridos,
+  recordatorioPedidoAldi,
   restarDiasHabiles,
   siguienteEstado,
   validarProgramado,
@@ -197,5 +198,27 @@ describe('texto y validación', () => {
   it('los precargados tienen id fijo y todos son válidos', () => {
     expect(sug.map((p) => p.id)).toEqual(programadosSugeridos('2030-01-01').map((p) => p.id));
     for (const p of sug) expect(validarProgramado(p).ok).toBe(true);
+  });
+});
+
+describe('recordatorio del pedido al ALDI (de 15 a 9 días antes del ingreso)', () => {
+  const aldi = recordatorioPedidoAldi('2026-11-01');
+  const en = (desde: string, hasta: string, feriados: string[] = []) => ocurrenciasProgramadas([aldi], [], desde, hasta, feriados);
+  it('la fecha es el último día (jueves 9 días antes) y el aviso sale al abrirse la ventana (viernes 15 antes)', () => {
+    expect(en('2026-12-01', '2026-12-31').map((o) => [o.fecha, o.fechaAviso])).toEqual([
+      ['2026-12-03', '2026-11-27'],
+      ['2026-12-31', '2026-12-25'],
+    ]);
+  });
+  it('una vez por mes', () => {
+    expect(en('2027-01-01', '2027-03-31').map((o) => o.fecha)).toEqual(['2027-02-04', '2027-03-04']);
+  });
+  it('si el último día es feriado pasa al hábil anterior', () => {
+    expect(en('2026-12-01', '2026-12-05', ['2026-12-03'])[0]?.fecha).toBe('2026-12-02');
+  });
+  it('es un pedido con id fijo (se activa desde la pantalla del Pedido al ALDI) y se describe', () => {
+    expect(aldi).toMatchObject({ id: 'sug-pedido-aldi', clase: 'pedido', nombre: 'Pedido al ALDI' });
+    expect(describirProgramado(aldi)).toBe('9 días antes del ingreso (segundo sábado)');
+    expect(validarProgramado(aldi).ok).toBe(true);
   });
 });

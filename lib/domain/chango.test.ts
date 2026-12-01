@@ -125,6 +125,29 @@ describe('armarContexto', () => {
   });
 });
 
+describe('armarContexto: Pedido al ALDI', () => {
+  const ventana = { ingreso: '2026-12-12', desde: '2026-11-27', limite: '2026-12-03', abierta: true };
+  const linea = { codigo: '110-16-0010', descripcion: 'PARACETAMOL 500 MG', ud: 'CN', cuota: 10000, existencia: 400, consumo: 3000, objetivo: 4500, criterio: 'consumo' as const, calculada: 41, cantidad: 41, enCamino: 100, antesDelIngreso: { cobertura: 2, diasAlIngreso: 7 } };
+  const productos = [prod('110-16-0010', 'PARACETAMOL 500 MG')];
+
+  it('dice cuándo toca y que no hay pedido guardado', () => {
+    const t = armarContexto(base({ pedidoAldi: { ventana, ultimo: null } }));
+    expect(t).toContain('del 2026-11-27 al 2026-12-03 (la ventana está abierta)');
+    expect(t).toContain('No hay ningún pedido al ALDI guardado');
+  });
+  it('resume el último pedido, lo urgente y la línea del producto preguntado con su porqué', () => {
+    const t = armarContexto(base({ productos, pedidoAldi: { ventana, ultimo: { fecha: '2026-12-03', fechaReporteSifa: '2026-12-03', factor: 1.5, dias: 30, lineas: [linea] } } }), '¿cuánto pedí de paracetamol?');
+    expect(t).toContain('Último pedido guardado: 2026-12-03 · 1 productos');
+    expect(t).toContain('Stocky no sabe si ya se tramitó');
+    expect(t).toContain('## Líneas del pedido de los productos que menciona la pregunta');
+    expect(t).toContain('pedido 41 CN · existencia 4 CN · consumo del período 30 CN · en camino 1 CN · según consumo × factor');
+    expect(t).toContain('lo que no llegaba al ingreso');
+  });
+  it('la cuenta que no hace pedidos no tiene la sección', () => {
+    expect(armarContexto(base({ unidad: '772' }))).not.toContain('## Pedido al ALDI');
+  });
+});
+
 describe('promptSistema', () => {
   it('fija las reglas de CLAUDE.md §9', () => {
     const p = promptSistema();

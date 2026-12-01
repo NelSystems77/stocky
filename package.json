@@ -4,7 +4,7 @@
   "private": true,
   "description": "Stocky by NelSystems — asistente de pendientes para el Almacén Local 771",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "build": "next build --webpack",
     "lint": "eslint .",
     "test": "vitest run",
