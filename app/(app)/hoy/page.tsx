@@ -26,6 +26,7 @@ import { usePedidosEnvios } from '@/lib/pedidos/usePedidosEnvios';
 import { contarUrgentes } from '@/lib/domain/vencimientos';
 import { useVencimientos } from '@/lib/vencimientos/useVencimientos';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
+import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
 
 function saludo(ahora: Date): string {
   const hora = Number(
@@ -37,7 +38,6 @@ function saludo(ahora: Date): string {
 }
 
 const ETIQUETA_TIPO = {
-  existenciasDespacho: 'Existencias de despacho',
   productosEnDespacho: 'Productos en despacho',
   consumosBodega: 'Consumos de bodega',
   lotesVencimientos: 'Lotes y vencimientos',
@@ -174,7 +174,7 @@ export default function Hoy() {
       {ultima && (
         <Card className="flex items-center justify-between gap-3 text-sm">
           <div>
-            <p className="font-semibold">Último reporte: {ETIQUETA_TIPO[ultima.tipoReporte]}</p>
+            <p className="font-semibold">Último reporte: {ultima.tipoReporte === 'existenciasDespacho' ? nombreExistencias(estado.fase === 'listo' ? estado.sesion.unidad : null) : ETIQUETA_TIPO[ultima.tipoReporte]}</p>
             <p className="text-text-muted">
               {format(ultima.fechaReporte.toDate(), "d 'de' MMMM yyyy", { locale: es })} · {ultima.filas} {ultima.tipoReporte === 'lotesVencimientos' ? 'lotes' : 'productos'}
             </p>

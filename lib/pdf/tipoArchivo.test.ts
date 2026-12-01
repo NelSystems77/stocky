@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectarTipoArchivo, resolverTipoArchivo } from './tipoArchivo';
+import { detectarTipoArchivo, etiquetaArchivo, resolverTipoArchivo } from './tipoArchivo';
 
 const EXISTENCIAS = ['Fecha: 12/11/2026', 'Rpt_ExistenciasDespacho.rpt', 'Reporte de existencias de Despacho 771'];
 const CONSUMOS = ['CAJA COSTARRICENSE DE SEGURO SOCIAL Fecha: 01/11/2024', 'Reporte de Productos en Despacho RptSIFA032.rpt'];
@@ -30,16 +30,28 @@ describe('resolverTipoArchivo', () => {
     expect(resolverTipoArchivo('existenciasDespacho', 'existenciasDespacho')).toEqual({ ok: true, tipo: 'existenciasDespacho' });
   });
   it('si eligió un tipo y el PDF es de otro, no pasa y el mensaje dice cuál es cuál', () => {
-    const r = resolverTipoArchivo('lotesVencimientos', 'existenciasDespacho');
+    const r = resolverTipoArchivo('lotesVencimientos', 'existenciasDespacho', '771');
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.error).toContain('Vencimientos por lote');
-      expect(r.error).toContain('Existencias de despacho');
+      expect(r.error).toContain('Existencias 771');
       expect(r.error).toContain('No se guardó nada');
     }
   });
   it('un PDF no reconocido no pasa, ni en automático ni con un tipo elegido', () => {
     expect(resolverTipoArchivo('auto', null).ok).toBe(false);
     expect(resolverTipoArchivo('productosEnDespacho', null).ok).toBe(false);
+  });
+});
+
+describe('etiquetaArchivo', () => {
+  it('las existencias se nombran por la unidad, sin la palabra «despacho»', () => {
+    expect(etiquetaArchivo('existenciasDespacho', '771')).toBe('Existencias 771');
+    expect(etiquetaArchivo('existenciasDespacho', '772')).toBe('Existencias 772');
+    expect(etiquetaArchivo('existenciasDespacho', null)).toBe('Existencias');
+  });
+  it('los demás reportes conservan su nombre', () => {
+    expect(etiquetaArchivo('consumosBodega', '771')).toBe('Consumos de bodega');
+    expect(etiquetaArchivo('productosEnDespacho', '771')).toBe('Productos en despacho');
   });
 });

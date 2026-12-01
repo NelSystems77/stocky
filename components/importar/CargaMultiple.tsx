@@ -10,7 +10,7 @@ import { VistaPreviaLotes } from '@/components/importar/VistaPreviaLotes';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { ElementoCarga } from '@/lib/pdf/carga';
-import { ETIQUETA_ARCHIVO } from '@/lib/pdf/tipoArchivo';
+import { etiquetaArchivo } from '@/lib/pdf/tipoArchivo';
 
 const fecha = (f: string) => format(parseISO(f), "d 'de' MMM yyyy", { locale: es });
 
@@ -66,6 +66,7 @@ function Detalle({ e }: { e: ElementoCarga }) {
 }
 
 interface Props {
+  unidad: string | null;
   elementos: readonly ElementoCarga[];
   alAlternar: (indice: number) => void;
   alCancelar: () => void;
@@ -73,7 +74,7 @@ interface Props {
 }
 
 /** Revisión de varios reportes juntos: qué se guarda, qué no y por qué; un solo «Guardar». */
-export function CargaMultiple({ elementos, alAlternar, alCancelar, alGuardar }: Props) {
+export function CargaMultiple({ unidad, elementos, alAlternar, alCancelar, alGuardar }: Props) {
   const [revisado, setRevisado] = useState(false);
   const cuantos = elementos.filter((e) => e.seGuarda).length;
   const conLotes = elementos.some((e) => e.clase === 'lotes' && e.seGuarda);
@@ -93,7 +94,7 @@ export function CargaMultiple({ elementos, alAlternar, alCancelar, alGuardar }: 
                 <div className="flex items-start gap-3">
                   <Icono aria-hidden className={`mt-0.5 size-5 shrink-0 ${e.seGuarda ? 'text-ok' : e.bloqueo ? 'text-critical' : 'text-text-muted'}`} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{e.tipo ? ETIQUETA_ARCHIVO[e.tipo] : 'No se pudo leer'}</p>
+                    <p className="font-semibold">{e.tipo ? etiquetaArchivo(e.tipo, unidad) : 'No se pudo leer'}</p>
                     <p className="truncate text-xs text-text-muted">{e.archivo}</p>
                     <p className="text-xs text-text-muted">{datos(e)}</p>
                   </div>

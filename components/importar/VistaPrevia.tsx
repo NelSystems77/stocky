@@ -1,11 +1,7 @@
 import { AlertTriangle, FileCheck2, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
+import { etiquetaArchivo } from '@/lib/pdf/tipoArchivo';
 import type { Columna, ResultadoReporte } from '@/lib/pdf/tipos';
-
-const ETIQUETA_TIPO = {
-  existenciasDespacho: 'Existencias de despacho',
-  productosEnDespacho: 'Productos en despacho',
-} as const;
 
 const ETIQUETA_COLUMNA: Record<Columna, string> = {
   cuota: 'Cuota',
@@ -36,7 +32,7 @@ export function VistaPrevia({ resultado, archivo, nuevos, sembrar, catalogoDispo
       <Card className="flex flex-col gap-2">
         <p className="flex items-center gap-2 font-semibold">
           <FileCheck2 aria-hidden className="size-5 text-ok" />
-          {ETIQUETA_TIPO[resultado.tipo]}
+          {etiquetaArchivo(resultado.tipo, resultado.despacho.codigo)}
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-text-muted">Archivo</dt>

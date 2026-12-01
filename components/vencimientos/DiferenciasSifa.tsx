@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/Card';
 import { formatearEnUD, formatearNumero } from '@/lib/domain/formato';
 import type { DiferenciasSifa } from '@/lib/domain/lotes';
+import { useNombreExistencias } from '@/lib/auth/useNombreExistencias';
 
 const fecha = (f: string) => format(parseISO(f), "d 'de' MMM yyyy", { locale: es });
 
@@ -27,12 +28,13 @@ function Bloque({ titulo, nota, cantidad, children }: { titulo: string; nota: st
  * existencias). Solo se comparan si ambos son de la misma fecha.
  */
 export function DiferenciasSifa({ sifa, hayLotes }: { sifa: DiferenciasSifa; hayLotes: boolean }) {
+  const existencias = useNombreExistencias();
   if (!hayLotes || sifa.fechaExistencias === null) {
     return (
       <Card className="flex items-start gap-3 text-sm text-text-muted">
         <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
         <p>
-          Para comparar hacen falta los dos reportes del mismo día: el de <strong className="text-text">existencias de despacho</strong> y el de{' '}
+          Para comparar hacen falta los dos reportes del mismo día: el de <strong className="text-text">{existencias}</strong> y el de{' '}
           <strong className="text-text">lotes y vencimientos</strong>.{' '}
           <Link href="/importar/" className="text-accent">
             Importar reporte

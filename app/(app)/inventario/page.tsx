@@ -16,6 +16,7 @@ import { hoyCostaRica } from '@/lib/domain/calendario';
 import { estadoStock } from '@/lib/domain/stock';
 import { reporteBajos } from '@/lib/reports/construir';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
+import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
 
 type Filtro = 'todos' | 'bajos' | 'agotados' | 'riesgo';
 const PAGINA = 50;
@@ -116,7 +117,7 @@ export default function Inventario() {
       {lista?.length === 0 && (
         <Card className="flex flex-col items-start gap-3">
           <p className="font-semibold">Aún no hay existencias</p>
-          <p className="text-sm text-text-muted">Importa el reporte de existencias de despacho para ver tu inventario.</p>
+          <p className="text-sm text-text-muted">Importa el reporte de {nombreExistencias(estado.fase === 'listo' ? estado.sesion.unidad : null).toLowerCase()} para ver tu inventario.</p>
           <Link href="/importar/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-accent px-4 text-sm font-semibold text-bg">
             <Upload aria-hidden className="size-4" />
             Importar reporte
