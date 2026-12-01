@@ -7,7 +7,7 @@ import { parsearConsumos, type ResultadoConsumos } from './consumos';
 import { parsearExistenciasLote } from './existenciasLote';
 import { parsearLotes, type FilaLote, type ResultadoLotes } from './lotes';
 import { parsearReporte } from './parser';
-import { detectarTipoArchivo, ETIQUETA_ARCHIVO, resolverTipoArchivo, type EleccionArchivo, type TipoArchivo } from './tipoArchivo';
+import { detectarTipoArchivo, etiquetaArchivo, resolverTipoArchivo, type EleccionArchivo, type TipoArchivo } from './tipoArchivo';
 import { ErrorReporte, type ResultadoReporte } from './tipos';
 
 /**
@@ -21,8 +21,8 @@ export type Informe =
   | { clase: 'consumos'; resultado: ResultadoConsumos };
 
 /** @throws ErrorReporte si el PDF no se reconoce, no es del tipo elegido o no se puede leer. */
-export function leerInforme(lineas: string[], eleccion: EleccionArchivo): Informe {
-  const r = resolverTipoArchivo(eleccion, detectarTipoArchivo(lineas));
+export function leerInforme(lineas: string[], eleccion: EleccionArchivo, unidad: string | null = null): Informe {
+  const r = resolverTipoArchivo(eleccion, detectarTipoArchivo(lineas), unidad);
   if (!r.ok) throw new ErrorReporte(r.error);
   if (r.tipo === 'existenciasPorLote') return { clase: 'lotes', resultado: parsearExistenciasLote(lineas) };
   if (r.tipo === 'lotesVencimientos') return { clase: 'lotes', resultado: parsearLotes(lineas) };
@@ -234,7 +234,7 @@ export function prepararCarga(archivos: readonly ArchivoLeido[], ctx: ContextoCa
     const elegido = ganador.get(a.informe.resultado.tipo);
     const repetido =
       elegido !== undefined && elegido !== a.indice && !excluidos.has(a.indice)
-        ? `En esta carga hay otro reporte de «${ETIQUETA_ARCHIVO[a.informe.resultado.tipo]}» más reciente: se guarda ese.`
+        ? `En esta carga hay otro reporte de «${etiquetaArchivo(a.informe.resultado.tipo, ctx.unidad)}» más reciente: se guarda ese.`
         : null;
     const e = elemento(a, { clase: 'existencias', previa }, previa.bloqueo ?? repetido);
     resultado.push(e);

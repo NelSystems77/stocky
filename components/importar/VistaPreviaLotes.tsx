@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, FileCheck2, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/Card';
+import { useNombreExistencias } from '@/lib/auth/useNombreExistencias';
 import { formatearEnUD, formatearNumero } from '@/lib/domain/formato';
 import { clasificarRepetidos, type Lote, type RevisionLotes } from '@/lib/domain/lotes';
 import type { FilaLote, ResultadoLotes } from '@/lib/pdf/lotes';
@@ -70,6 +71,7 @@ interface Props {
 }
 
 export function VistaPreviaLotes({ resultado, archivo, lotes, revision, dudosas, conNombreDeExistencias }: Props) {
+  const existencias = useNombreExistencias();
   const { cambios, cuadre } = revision;
   const despacho = [resultado.despacho.codigo, resultado.despacho.nombre].filter(Boolean).join(' ');
   const total = resultado.totalDeclarado;
@@ -263,7 +265,7 @@ export function VistaPreviaLotes({ resultado, archivo, lotes, revision, dudosas,
           </Detalle>
         </div>
       ) : (
-        <Card className="text-sm text-text-muted">No hay existencias de SIFA guardadas para cuadrar: carga primero el reporte de existencias de despacho si quieres esta comparación.</Card>
+        <Card className="text-sm text-text-muted">No hay existencias de SIFA guardadas para cuadrar: carga primero el reporte de {existencias} si quieres esta comparación.</Card>
       )}
 
       {dudosas.length > 0 && (

@@ -97,7 +97,7 @@ export function parsearReporte(lineas: readonly string[]): ResultadoReporte {
   const todo = lineas.join('\n');
   const tipo = detectarTipoReporte(todo);
   if (!tipo) {
-    throw new ErrorReporte('No reconozco este reporte. Sube el PDF de existencias de despacho o de productos en despacho.');
+    throw new ErrorReporte('No reconozco este reporte. Sube el PDF de existencias o de productos en despacho.');
   }
   const columnas = detectarColumnas(lineas);
   if (!columnas || columnas.length === 0) {

@@ -569,3 +569,6 @@ Reemplaza la «media móvil de las últimas 4 cargas», a pedido de la persona u
 - Se leen hasta 12 cargas de consumo (antes 4) y se revisan 120 importaciones.
 - **Pruebas:** `promedioConsumo.test.ts` y las de riesgo, cuotas y tendencia; pantalla de línea base y Pedido al ALDI en local. **No se probó con los reportes reales.**
 
+## 2026-12-01 · Nombre del reporte de existencias
+
+La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772**: «Existencias de despacho» confunde en el 771. El reporte se muestra como **«Existencias 771»** (o «Existencias 772», según quien usa la app). El nombre de SIFA (`Rpt_ExistenciasDespacho`) y el tipo interno no cambian. «Productos en despacho» se dejó igual (por confirmar).

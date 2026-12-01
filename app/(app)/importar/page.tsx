@@ -33,7 +33,7 @@ import {
   type PreviaLotes,
 } from '@/lib/pdf/carga';
 import { leerPdfEnNavegador } from '@/lib/pdf/leerPdf';
-import { ETIQUETA_ARCHIVO, TIPOS_ARCHIVO, type EleccionArchivo } from '@/lib/pdf/tipoArchivo';
+import { etiquetaArchivo, nombreExistencias, TIPOS_ARCHIVO, type EleccionArchivo } from '@/lib/pdf/tipoArchivo';
 import { ErrorReporte } from '@/lib/pdf/tipos';
 
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -80,7 +80,7 @@ export default function Importar() {
     const rechazo = revisarArchivo(archivo);
     if (rechazo) return { archivo: archivo.name, error: rechazo };
     try {
-      return { archivo: archivo.name, informe: leerInforme(await leerPdfEnNavegador(archivo), eleccion) };
+      return { archivo: archivo.name, informe: leerInforme(await leerPdfEnNavegador(archivo), eleccion, sesion.unidad) };
     } catch (e) {
       return { archivo: archivo.name, error: mensajeDe(e) };
     }
@@ -239,7 +239,7 @@ export default function Importar() {
               {(
                 [
                   ['auto', 'Detectar solo', 'Por el encabezado del PDF'],
-                  ...TIPOS_ARCHIVO.map((t) => [t, ETIQUETA_ARCHIVO[t], ''] as const),
+                  ...TIPOS_ARCHIVO.map((t) => [t, etiquetaArchivo(t, sesion.unidad), ''] as const),
                 ] as const
               ).map(([id, etiqueta, detalle]) => (
                 <label
@@ -288,7 +288,7 @@ export default function Importar() {
               {error}
             </p>
           )}
-          <p className="text-xs text-text-muted">Reportes reconocidos: existencias de despacho, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Los consumos usan la UD de las existencias de despacho: súbelos juntos o importa primero las existencias.</p>
+          <p className="text-xs text-text-muted">Reportes reconocidos: {nombreExistencias(sesion.unidad).toLowerCase()}, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Los consumos usan la UD de las {nombreExistencias(sesion.unidad).toLowerCase()}: súbelos juntos o importa primero ese.</p>
         </>
       )}
 
@@ -374,7 +374,7 @@ export default function Importar() {
       )}
 
       {fase.tipo === 'carga' && (
-        <CargaMultiple elementos={elementos} alAlternar={alternar} alCancelar={() => setFase({ tipo: 'inicio' })} alGuardar={() => guardarCarga(elementos)} />
+        <CargaMultiple unidad={sesion.unidad} elementos={elementos} alAlternar={alternar} alCancelar={() => setFase({ tipo: 'inicio' })} alGuardar={() => guardarCarga(elementos)} />
       )}
 
       {fase.tipo === 'listo' && (
