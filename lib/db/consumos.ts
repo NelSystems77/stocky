@@ -1,4 +1,4 @@
-import { collection, limit, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
+import { collection, getDocs, limit, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
 import { z } from 'zod';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { IMPORTACIONES_A_REVISAR, TIPOS_CON_CONSUMO, type ConsumoImportado } from '@/lib/domain/riesgo';
@@ -6,6 +6,12 @@ import { firestore } from '@/lib/firebase';
 
 /** Cuántas cargas de consumo se leen (la media móvil usa las últimas 4). */
 const CARGAS = 4;
+
+/** Cargas que se leen para la tendencia (un año de reportes mensuales y el de base) y entre cuántas importaciones se buscan. */
+const CARGAS_HISTORIAL = 18;
+const IMPORTACIONES_HISTORIAL = 300;
+/** Máximo de valores que admite una consulta `in` de Firestore. */
+const POR_CONSULTA = 30;
 
 const Fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -60,6 +66,27 @@ export function suscribirConsumosRecientes(uid: string, alCambiar: (porCodigo: M
     bajaImportaciones();
     bajaConsumos?.();
   };
+}
+
+/** Consumos de las últimas cargas, agrupados por código, para ver la tendencia. Lee una sola vez (sirve la caché sin red). */
+export async function leerConsumosHistoricos(uid: string): Promise<Map<string, ConsumoImportado[]>> {
+  const base = `usuarios/${uid}`;
+  const importaciones = await getDocs(query(collection(firestore(), `${base}/importaciones`), orderBy('fechaReporte', 'desc'), limit(IMPORTACIONES_HISTORIAL)));
+  const ids = importaciones.docs
+    .filter((d) => TIPOS_CON_CONSUMO.includes(d.get('tipoReporte') as string))
+    .slice(0, CARGAS_HISTORIAL)
+    .map((d) => d.id);
+  const tandas: string[][] = [];
+  for (let i = 0; i < ids.length; i += POR_CONSULTA) tandas.push(ids.slice(i, i + POR_CONSULTA));
+  const respuestas = await Promise.all(tandas.map((t) => getDocs(query(collection(firestore(), `${base}/consumos`), where('importacionId', 'in', t)))));
+  const mapa = new Map<string, ConsumoImportado[]>();
+  for (const d of respuestas.flatMap((r) => r.docs)) {
+    const r = ConsumoSchema.safeParse(d.data());
+    if (!r.success) continue;
+    const { codigo, ...consumo } = r.data;
+    mapa.set(codigo, [...(mapa.get(codigo) ?? []), consumo]);
+  }
+  return mapa;
 }
 
 /**

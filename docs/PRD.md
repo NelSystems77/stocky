@@ -115,7 +115,7 @@ Al abrir Stocky, la persona ve en una sola pantalla qué tiene que hacer hoy y q
 | Celular (barra inferior) | PC (menú lateral) |
 | --- | --- |
 | Hoy | Hoy |
-| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, cuotas, ubicaciones) | Inventario, con las mismas subsecciones |
+| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, cuotas, tendencia de consumo, ubicaciones) | Inventario, con las mismas subsecciones |
 | Agenda (tareas, pedidos, envíos, calendario) | Agenda |
 | Registros (preconteo, traslados, vencidos, dañados; la farmacia 772 solo ve lo que el 771 le habilite) | Registros |
 | Más (reportes, importar, ajustes) | Reportes, Importar, Ajustes |
@@ -249,6 +249,16 @@ Propuesta para reponer las existencias del 771 con el ALDI, cada mes o cada tant
 - **RF-12.10** **Factor por producto:** opcional, reemplaza al del pedido y se recuerda; la cuota sigue siendo el tope.
 - **RF-12.11** **Cuándo se hace:** de 15 a 9 días naturales antes del segundo sábado del ingreso. La pantalla muestra la ventana y permite activar el recordatorio en la agenda de pedidos (fecha = último día; avisa al abrirse la ventana). El pedido se rige por los consumos y existencias del 771.
 
+### M13. Tendencia de consumo (solo 771; fase 5, 2026-12-01)
+
+Qué productos se consumen más o menos que antes. Se llega desde Inventario. **Solo informa:** no cambia el riesgo, el pedido al ALDI ni las cuotas.
+
+- **RF-13.1** Está pensada para subir **un reporte de consumos de bodega por mes**; un reporte largo anterior sirve de base.
+- **RF-13.2** Compara el período **más reciente** con el **promedio de todos los anteriores** (ponderado por días), llevado a un mes de 30,4 días.
+- **RF-13.3** Ningún día se cuenta dos veces: se toman primero los períodos cortos y de un reporte largo que los contiene se usa lo que sobra (su consumo menos el de ellos, sin negativos). No se usan los períodos de menos de 14 días ni los que se cruzan a medias; la pantalla dice cuáles compara y cuáles no.
+- **RF-13.4** Grupos: sube, baja, estable, nuevo consumo y sin movimiento, con diferencia de 20 % (o 50 %). Se pueden ocultar los productos de menos de 1 UD al mes (activado por defecto) y ver solo medicamentos. Se marca el producto en 0 (su consumo puede verse menor).
+- **RF-13.5** Con un solo período se explica qué falta. Exporta a PDF y Excel.
+
 ## 6. Reglas de alertas y notificaciones
 
 Todas las alertas salen de dos números por producto: el consumo diario promedio y los días que alcanza la existencia. Los umbrales son editables en ajustes.
@@ -302,6 +312,7 @@ El reporte estrella es el Resumen mensual de labores en PDF; los demás salen en
 | Ubicaciones | Al día | PDF | Mapa y contenido por espacio, para imprimir y pegar |
 | Conteo físico | Al día (por conteo) | PDF y Excel | Código, descripción, UD, SIFA, contado, diferencia y observación (por lote, también lote y vencimiento); filas con diferencia en gris |
 | Cuotas sugeridas | Al día | PDF y Excel | Código, descripción, UD, cuota actual, consumo mensual, cuota sugerida, cambio, grupo y nota |
+| Tendencia de consumo | Último período contra los anteriores | PDF y Excel | Código, descripción, UD, consumo al mes antes y reciente, cambio, grupo y nota |
 | Pedido al ALDI | Al día (por pedido) | PDF y Excel | Código, descripción, UD, cuota, existencia, consumo del período, objetivo, a pedir y nota (urgente, para revisar, sin cuota, limitada por la cuota); filas en gris las que hay que revisar |
 
 El resumen mensual se genera solo el último día hábil del mes y queda listo para descargar; Chango IA puede añadirle una nota de análisis opcional.
@@ -434,6 +445,6 @@ Estado al 2026-12-01: las fases 1 a 3 están construidas; las definiciones que s
 2. **Fase 2, alertas** *(hecha, con A8)*: vencimientos (A1, A2), riesgo y bajos (A3–A5), agotados, agenda de pedidos y envíos a puestos.
 3. **Fase 3, registros** *(hecha; falta que el resumen mensual se genere solo el último día hábil)*: preconteo, traslados con orden SAP, dañados y reportes PDF/Excel con resumen mensual.
 4. **Fase 4, almacén e IA** *(a medias: Chango IA está construido y responde; el mapa de espacios con QR y la reubicación del mes están pendientes, a la espera de los estantes y tarimas del 771)*: mapa de espacios con QR, reubicación del mes y Chango IA.
-5. **Fase 5, mejoras** *(en curso)*: acciones por voz en Chango IA (hechas, §8), carga mensual de todos los reportes en un paso (hecha, RF-1.13), tendencia de consumo (pendiente), más funciones para el 772 (pendiente).
+5. **Fase 5, mejoras** *(en curso: queda ampliar las funciones del 772)*: acciones por voz en Chango IA (hechas, §8), carga mensual de todos los reportes en un paso (hecha, RF-1.13), tendencia de consumo (hecha, M13), más funciones para el 772 (pendiente).
 
 **Fuera de las fases originales, a pedido de la persona usuaria (2026-11-21):** conteo físico contra SIFA (M11) y pedido al ALDI (M12), ya construidos.
