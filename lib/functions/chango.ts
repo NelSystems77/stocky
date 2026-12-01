@@ -1,17 +1,16 @@
 import { httpsCallable } from 'firebase/functions';
+import type { AccionChango } from '@/lib/domain/accionesChango';
 import type { TurnoChango } from '@/lib/domain/chango';
 import { firebaseFunctions } from '@/lib/firebase';
 
 export type RespuestaChango =
-  | { estado: 'ok'; respuesta: string; modelo: string; fechaDatos: string | null }
+  | { estado: 'ok'; respuesta: string; modelo: string; fechaDatos: string | null; accion?: AccionChango }
   | { estado: 'sin-cuota' | 'limite' | 'error'; respuesta: string };
 
 /** Pregunta a Chango IA. Requiere conexión: la consulta pasa por una Cloud Function y por Gemini. */
 export async function preguntarAChango(pregunta: string, historial: readonly TurnoChango[]): Promise<RespuestaChango> {
-  const r = await httpsCallable<{ pregunta: string; historial: readonly TurnoChango[] }, RespuestaChango>(firebaseFunctions(), 'changoPreguntar', { timeout: 90_000 })({
-    pregunta,
-    historial,
-  });
+  const llamar = httpsCallable<{ pregunta: string; historial: readonly TurnoChango[]; aceptaAcciones: boolean }, RespuestaChango>(firebaseFunctions(), 'changoPreguntar', { timeout: 90_000 });
+  const r = await llamar({ pregunta, historial, aceptaAcciones: true });
   return r.data;
 }
 

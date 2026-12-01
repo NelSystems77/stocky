@@ -201,7 +201,7 @@ Doce módulos alimentados por un mismo consolidado por código; cada requisito l
 - **RF-8.1** Registro por entrega (lunes, miércoles, jueves, viernes): fecha, producto, cantidad de cajas cerradas y unidades, presentación del preconteo (30, 60, 90 u otra indicada).
 - **RF-8.2** Recepción: confirmar que volvió la totalidad precontada (o anotar diferencia).
 - **RF-8.3** Totales mensuales por producto y presentación para el resumen de labores.
-- **RF-8.4** Recordatorio de entregas sin recibir: contador **«Entregas sin recibir»** en Hoy (solo 771), con la antigüedad de la más vieja; sin aviso push (decisión del 2026-11-21).
+- **RF-8.4** Recordatorio de entregas sin recibir: contador **«Entregas sin recibir»** en Hoy (solo 771), con la antigüedad de la más vieja, y **aviso push** a las 7:00 de cada día laborable mientras haya entregas de días anteriores sin recibir (2026-12-01; antes era solo el contador).
 - **RF-8.5** Editar una entrega ya guardada (con Deshacer); lo ya recibido no se toca.
 
 ### M9. Traslados
@@ -223,13 +223,14 @@ Doce módulos alimentados por un mismo consolidado por código; cada requisito l
 
 La persona cuenta físicamente los productos y Stocky compara lo contado con la existencia que dice SIFA, señalando las diferencias. Se llega desde Inventario.
 
-- **RF-11.1** Alcance: todos los productos o una lista elegida buscando por código o nombre. (El filtro por ubicación llegará con M6; contar por lote queda pendiente.)
+- **RF-11.1** Alcance: todos los productos o una lista elegida buscando por código o nombre. Se elige además contar **por producto** o **por lote** (RF-11.8). (El filtro por ubicación llegará con M6.)
 - **RF-11.2** **Foto de SIFA:** al iniciar se congela la existencia y la fecha de su reporte; importar otro reporte después no cambia un conteo ya iniciado.
 - **RF-11.3** Captura en **unidades sueltas** (`20000`); Stocky la muestra en la UD del producto (`= 200 CN`, con decimales). Internamente todo va en unidades base.
 - **RF-11.4** **Diferencia = contado − SIFA**, en la UD del producto: signo `-` si falta, `+` si sobra, `0` si coincide. Un producto sin contar no tiene diferencia (no cuenta como 0).
 - **RF-11.5** Un producto contado que **no está en SIFA** se agrega con código, nombre y UD, con SIFA = 0 (todo lo contado sobra) y queda marcado.
 - **RF-11.6** Las filas con diferencia van en **gris** (pantalla, PDF y Excel) con la diferencia en negrita; filtros «con diferencias» y «sin contar»; observación por producto.
-- **RF-11.7** Funciona sin conexión. Exporta a PDF y Excel con Código, Descripción, UD, SIFA, Contado, Diferencia y Observación, encabezado con usuario, unidad, fecha del conteo y fecha del reporte de SIFA, y resumen al pie (contados, con diferencia, faltantes, sobrantes).
+- **RF-11.7** Funciona sin conexión. Exporta a PDF y Excel con Código, Descripción, UD, SIFA, Contado, Diferencia y Observación, encabezado con usuario, unidad, fecha del conteo y fecha del reporte de SIFA, y resumen al pie (contados, con diferencia, faltantes, sobrantes). Por lote se agregan las columnas Lote y Vence.
+- **RF-11.8** **Por lote** (2026-12-01): la foto congela cada lote con existencia de la última carga de lotes (también vencidos y gestionados) y la fecha de esa carga; un producto sin lotes se cuenta en un renglón con su existencia total. La diferencia es por renglón; el total del producto se muestra cuando todos sus renglones están contados. Un lote hallado que no está en SIFA se agrega con número y vencimiento, con SIFA = 0, y queda marcado. Si las existencias y los lotes son de fechas distintas, se avisa al iniciar.
 
 ### M12. Pedido al ALDI (solo 771; fuera del PRD original, 2026-11-21)
 
@@ -281,6 +282,8 @@ Todas las alertas salen de dos números por producto: el consumo diario promedio
 | Tercer jueves del mes, 7:00 a. m. | Cargar el reporte de existencias con lotes y vencimientos |
 | 15 días después, 7:00 a. m. | Cargar reporte de existencias para ajustar la proyección de lotes |
 | Lunes tras el ingreso | Completar la reubicación del mes |
+| 7:00 a. m., días laborales (solo 771) | Entregas de preconteo de días anteriores sin recibir |
+| 7:00 a. m., días laborales (solo 771) | Diferencias entre lotes y existencias de la misma fecha, solo si un producto empieza a no cuadrar |
 
 No se envían avisos fuera del calendario laboral; cada tipo se puede silenciar en ajustes.
 
@@ -296,7 +299,7 @@ El reporte estrella es el Resumen mensual de labores en PDF; los demás salen en
 | Vencimientos | Al día | PDF y Excel | Lotes en alerta A1 y A2 con acción tomada |
 | Bajos y riesgo | Al día | PDF y Excel | Productos en A3, A4 y A5 |
 | Ubicaciones | Al día | PDF | Mapa y contenido por espacio, para imprimir y pegar |
-| Conteo físico | Al día (por conteo) | PDF y Excel | Código, descripción, UD, SIFA, contado, diferencia y observación; filas con diferencia en gris |
+| Conteo físico | Al día (por conteo) | PDF y Excel | Código, descripción, UD, SIFA, contado, diferencia y observación (por lote, también lote y vencimiento); filas con diferencia en gris |
 | Cuotas sugeridas | Al día | PDF y Excel | Código, descripción, UD, cuota actual, consumo mensual, cuota sugerida, cambio, grupo y nota |
 | Pedido al ALDI | Al día (por pedido) | PDF y Excel | Código, descripción, UD, cuota, existencia, consumo del período, objetivo, a pedir y nota (urgente, para revisar, sin cuota, limitada por la cuota); filas en gris las que hay que revisar |
 
@@ -314,7 +317,7 @@ El resumen mensual se genera solo el último día hábil del mes y queda listo p
 
 ## 8. Chango IA
 
-Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky; en esta versión no crea ni modifica registros.
+Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky. Además puede **proponer** algunas acciones; nunca guarda nada sin que la persona lo confirme.
 
 **Acceso.** Botón flotante en todas las pantallas; abre un panel de chat (hoja inferior en celular, panel lateral en PC) con sugerencias rápidas.
 
@@ -345,7 +348,13 @@ Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky; 
 
 **Primera acción: ubicaciones.** Chango IA propone ubicaciones a partir de una lista escrita y la persona las confirma antes de guardarlas (RF-6.9). Al preguntar «¿dónde está X?» responde con la ubicación vigente y la fecha en que se confirmó; si hay varias, las lista todas; si no hay, dice que no la tiene. El contexto de Chango incluirá las ubicaciones vigentes.
 
-**Fase posterior.** Más acciones por voz o texto ("crea tarea", "registra dañado"), siempre con confirmación.
+**Acciones por voz o texto (fase 5, 2026-12-01).** Chango prepara: crear una tarea (una vez, diaria, semanal o mensual), marcar como hecha una tarea de hoy o atrasada, registrar un dañado y registrar una entrega de preconteo, solo en los módulos habilitados de la cuenta.
+
+- La función pide al modelo la acción, la valida y devuelve una propuesta; no escribe el registro. La app muestra una tarjeta editable y guarda al confirmar, con las mismas validaciones y reglas de cada pantalla, con Deshacer.
+- Si falta un dato obligatorio, Chango lo pregunta. Si varios productos o tareas coinciden, la persona elige; un producto que no está en las existencias no se registra desde Chango.
+- Un dañado se entiende en unidades sueltas y un preconteo en la UD del producto, salvo que se diga otra cosa; la tarjeta muestra la conversión.
+- Voz: botón de micrófono con el reconocimiento del navegador (español de Costa Rica); el texto queda en el campo para revisarlo. Donde no exista, se usa el micrófono del teclado. El audio lo procesa el proveedor del navegador: no se dictan datos de pacientes.
+- Cada pedido cuenta en el tope diario de preguntas.
 
 ## 9. Modelo de datos
 
@@ -369,7 +378,8 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Traslados | `usuarios/{uid}/traslados/{id}` | ordenSAP, tipo, unidad, items [codigo, cantidad, recibida (opcional, solo recepciones)], estado, enSAP, enSIFA |
 | Dañados | `usuarios/{uid}/danados/{id}` | fecha, codigo, lote, cantidad, motivo, fotoUrl |
 | Chango IA | `usuarios/{uid}/changoIA/{id}` | pregunta, respuesta, modelo, fecha, expiraEn (la escribe solo la Function) |
-| Conteos físicos | `usuarios/{uid}/conteos/{id}` y `.../lineas/{codigo}` | fecha, fechaReporteSifa, alcance, **foto** de SIFA congelada (codigo → descripcion, ud, sifa); cada línea: contado (unidades base), observacion, fueraDeSifa. Solo 771; la foto no se edita |
+| Conteos físicos | `usuarios/{uid}/conteos/{id}` y `.../lineas/{codigo}` | fecha, fechaReporteSifa, alcance, modo (producto o lote), fechaReporteLotes, **foto** de SIFA congelada (código o id de lote → descripcion, ud, sifa y, por lote, codigo, lote, vence); cada línea: contado (unidades base), observacion, fueraDeSifa y, por lote, lote y vence. Solo 771; la foto no se edita |
+| Estado de avisos | `usuarios/{uid}/avisosEstado/diferenciasLotes` | codigos ya avisados, actualizadoEn (solo la Function) |
 | Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad; opcionales: antesDelIngreso, enCamino, factorPropio]. Solo 771; no se edita |
 
 Los campos calculados (cobertura, nivelRiesgo) se recalculan en cada importación, para que la pantalla Hoy cargue sin hacer cálculos.
@@ -423,6 +433,6 @@ Estado al 2026-12-01: las fases 1 a 3 están construidas; las definiciones que s
 2. **Fase 2, alertas** *(hecha, con A8)*: vencimientos (A1, A2), riesgo y bajos (A3–A5), agotados, agenda de pedidos y envíos a puestos.
 3. **Fase 3, registros** *(hecha; falta que el resumen mensual se genere solo el último día hábil)*: preconteo, traslados con orden SAP, dañados y reportes PDF/Excel con resumen mensual.
 4. **Fase 4, almacén e IA** *(a medias: Chango IA está construido y responde; el mapa de espacios con QR y la reubicación del mes están pendientes, a la espera de los estantes y tarimas del 771)*: mapa de espacios con QR, reubicación del mes y Chango IA.
-5. **Fase 5, mejoras** *(pendiente)*: acciones por voz en Chango IA, paso a carga mensual de consumos, más funciones para el 772.
+5. **Fase 5, mejoras** *(en curso)*: acciones por voz en Chango IA (hechas, §8), carga mensual de todos los reportes en un paso (pendiente), tendencia de consumo (pendiente), más funciones para el 772 (pendiente).
 
 **Fuera de las fases originales, a pedido de la persona usuaria (2026-11-21):** conteo físico contra SIFA (M11) y pedido al ALDI (M12), ya construidos.

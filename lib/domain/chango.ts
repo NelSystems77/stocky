@@ -429,14 +429,22 @@ export function armarContexto(d: DatosChango, pregunta = ''): string {
   return ajustarAlTope(texto);
 }
 
-/** Prompt de sistema (CLAUDE.md §9): solo datos de Stocky, cita la fecha, no inventa, sugiere sin decidir. */
-export function promptSistema(): string {
+/**
+ * Prompt de sistema (CLAUDE.md §9): solo datos de Stocky, cita la fecha, no inventa, sugiere sin decidir.
+ * Con `hoy` se permite proponer acciones (fase 5): siempre las confirma la persona en la app.
+ */
+export function promptSistema(hoy?: FechaISO): string {
   return [
     'Eres Chango IA, el asistente de Stocky, una aplicación de pendientes del Almacén Local de medicamentos 771 y la farmacia 772 del Área de Salud de Coronado (CCSS, Costa Rica).',
     'Reglas:',
     '- Responde solo con los datos de Stocky que aparecen abajo. Si falta un dato, di claramente «no tengo ese dato» y qué haría falta cargar. No inventes cifras, productos, lotes ni fechas.',
     '- Cita la fecha de cada dato que uses (la del reporte de SIFA o la del registro).',
-    '- Sugiere, no decidas: presenta las recomendaciones como criterio para la persona. No tomas acciones ni modificas registros; solo consultas, analizas y sugieres.',
+    ...(hoy
+      ? [
+          '- Sugiere, no decidas: presenta las recomendaciones como criterio para la persona.',
+          `- Solo si la persona te pide crear, marcar o registrar algo, llama a la función correspondiente (una sola por mensaje). La app le mostrará la propuesta para que la confirme: nunca digas que ya quedó guardado. Hoy es ${DIAS_NOMBRE[diaSemana(hoy)]} ${hoy}; calcula desde ahí «mañana», «el viernes», etc. Si falta un dato obligatorio, pregúntalo en vez de inventarlo. Para lo demás no hay funciones: dilo.`,
+        ]
+      : ['- Sugiere, no decidas: presenta las recomendaciones como criterio para la persona. No tomas acciones ni modificas registros; solo consultas, analizas y sugieres.']),
     '- No calcules cantidades de pedido nuevas: la única propuesta es la de la pantalla «Pedido al ALDI»; usa el último pedido guardado que aparezca abajo. Stocky no escribe en SIFA ni SAP.',
     '- Nunca pidas ni uses datos de pacientes. Si la persona menciona uno, no lo repitas y recuérdale que Stocky solo maneja datos de medicamentos y de operación.',
     '- Español de Costa Rica, tono cercano y directo, respuestas breves (listas cortas cuando ayuden). Cantidades en la UD del producto como aparecen.',
@@ -463,11 +471,19 @@ export interface PeticionGemini {
   systemInstruction: { parts: { text: string }[] };
   contents: { role: 'user' | 'model'; parts: { text: string }[] }[];
   generationConfig: { temperature: number; maxOutputTokens: number };
+  /** Funciones que el modelo puede pedir (solo para proponer acciones). */
+  tools?: unknown[];
 }
 
-export function construirPeticionGemini(contexto: string, historial: readonly TurnoChango[], pregunta: string): PeticionGemini {
+export function construirPeticionGemini(
+  contexto: string,
+  historial: readonly TurnoChango[],
+  pregunta: string,
+  acciones?: { hoy: FechaISO; herramientas: unknown[] },
+): PeticionGemini {
   return {
-    systemInstruction: { parts: [{ text: `${promptSistema()}\n\n${contexto}` }] },
+    systemInstruction: { parts: [{ text: `${promptSistema(acciones?.hoy)}\n\n${contexto}` }] },
+    ...(acciones ? { tools: acciones.herramientas } : {}),
     contents: [
       ...historial.map((t) => ({ role: (t.rol === 'usuario' ? 'user' : 'model') as 'user' | 'model', parts: [{ text: t.texto }] })),
       { role: 'user', parts: [{ text: pregunta }] },
@@ -501,6 +517,21 @@ export function extraerTexto(cuerpo: unknown): string | null {
   return texto === '' ? null : texto;
 }
 
+/** Función que el modelo pidió ejecutar. No se ejecuta: se valida y se le propone a la persona. */
+export interface LlamadaModelo {
+  nombre: string;
+  args: unknown;
+}
+
+/** La primera función pedida en la respuesta de Gemini, o `null` si no pidió ninguna. */
+export function extraerLlamada(cuerpo: unknown): LlamadaModelo | null {
+  const c = (cuerpo as { candidates?: { content?: { parts?: { functionCall?: { name?: unknown; args?: unknown } }[] } }[] } | null)?.candidates?.[0];
+  for (const p of c?.content?.parts ?? []) {
+    if (typeof p.functionCall?.name === 'string') return { nombre: p.functionCall.name, args: p.functionCall.args };
+  }
+  return null;
+}
+
 export interface RespuestaHttp {
   status: number;
   json: () => Promise<unknown>;
@@ -518,7 +549,9 @@ export interface IntentoGemini {
   detalle?: string;
 }
 
-export type ResultadoConsulta = { estado: 'ok'; texto: string; modelo: string } | { estado: 'sin-cuota' } | { estado: 'error' };
+export type ResultadoConsulta =
+  /** `texto` vacío cuando el modelo solo pidió una función. */
+  { estado: 'ok'; texto: string; modelo: string; llamada?: LlamadaModelo } | { estado: 'sin-cuota' } | { estado: 'error' };
 
 const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -547,7 +580,10 @@ export async function consultarGemini(fetcher: Fetcher, clave: string, peticion:
     const clase = clasificarRespuesta(status, cuerpo);
     if (clase === 'ok') {
       const texto = extraerTexto(cuerpo);
-      registrar?.({ modelo, status, resultado: texto === null ? 'vacio' : 'ok' });
+      // Sin herramientas en la petición, una función pedida se ignora: no hay dónde proponerla.
+      const llamada = peticion.tools ? extraerLlamada(cuerpo) : null;
+      registrar?.({ modelo, status, resultado: texto === null && !llamada ? 'vacio' : 'ok' });
+      if (llamada) return { estado: 'ok', texto: texto ?? '', modelo, llamada };
       if (texto !== null) return { estado: 'ok', texto, modelo };
       continue;
     }

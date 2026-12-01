@@ -2,6 +2,7 @@ import { FieldValue, Timestamp, type DocumentData, type Firestore } from 'fireba
 import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
+import { describirAccion, herramientasChango, interpretarLlamada, type AccionChango, type PermisosAcciones } from './dominio/accionesChango.js';
 import type { RegistroAgotado } from './dominio/agotados.js';
 import { hoyCostaRica, sumarDias } from './dominio/calendario.js';
 import {
@@ -39,10 +40,12 @@ export const PeticionChango = z.object({
     .array(z.object({ rol: z.enum(['usuario', 'chango']), texto: z.string().max(4000) }))
     .max(30)
     .optional(),
+  /** La app sabe mostrar propuestas para confirmar; una versión anterior no lo manda y Chango solo consulta. */
+  aceptaAcciones: z.boolean().optional(),
 });
 
 export type RespuestaChango =
-  | { estado: 'ok'; respuesta: string; modelo: string; fechaDatos: string | null }
+  | { estado: 'ok'; respuesta: string; modelo: string; fechaDatos: string | null; accion?: AccionChango }
   | { estado: 'sin-cuota' | 'limite' | 'error'; respuesta: string };
 
 const Fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -262,20 +265,27 @@ export async function preguntarAChango(
 
   const datos = await cargarDatos(dep.db, quien.uid, quien.unidad, quien.modulos, hoy);
   const historial: TurnoChango[] = limitarHistorial(entrada.historial);
-  const r = await consultarGemini(dep.fetcher, dep.clave, construirPeticionGemini(armarContexto(datos, pregunta), historial, pregunta), dep.modelos?.length ? dep.modelos : undefined, (i) =>
-    logger.info('chango: intento con Gemini', i),
-  );
+  const puede = (m: string) => quien.unidad === '771' || quien.modulos.has(m);
+  const permisos: PermisosAcciones = { tareas: puede('tareas') || quien.unidad === '772', danados: puede('danados'), preconteo: puede('preconteo') };
+  const herramientas = entrada.aceptaAcciones ? herramientasChango(permisos) : undefined;
+  const peticion = construirPeticionGemini(armarContexto(datos, pregunta), historial, pregunta, herramientas ? { hoy, herramientas } : undefined);
+  const r = await consultarGemini(dep.fetcher, dep.clave, peticion, dep.modelos?.length ? dep.modelos : undefined, (i) => logger.info('chango: intento con Gemini', i));
 
   if (r.estado === 'sin-cuota') return { estado: 'sin-cuota', respuesta: MENSAJE_SIN_CUOTA };
   if (r.estado === 'error') return { estado: 'error', respuesta: 'Chango no pudo responder ahora. Inténtalo de nuevo en unos minutos.' };
 
+  // Chango no guarda nada: devuelve la propuesta (o la pregunta por lo que falta) para que la persona la confirme.
+  const interpretada = r.llamada ? interpretarLlamada(r.llamada.nombre, r.llamada.args, hoy, permisos) : null;
+  const accion = interpretada?.ok ? interpretada.accion : undefined;
+  const respuesta = interpretada ? (interpretada.ok ? describirAccion(interpretada.accion) : interpretada.error) : r.texto;
+
   await dep.db.collection(`usuarios/${quien.uid}/changoIA`).add({
     pregunta,
-    respuesta: r.texto,
+    respuesta,
     modelo: r.modelo,
     fecha: FieldValue.serverTimestamp(),
     expiraEn: Timestamp.fromMillis(ahora.getTime() + 90 * 86_400_000),
   });
   const fechas = datos.productos.map((p) => p.fechaReporte).sort();
-  return { estado: 'ok', respuesta: r.texto, modelo: r.modelo, fechaDatos: fechas.at(-1) ?? null };
+  return { estado: 'ok', respuesta, modelo: r.modelo, fechaDatos: fechas.at(-1) ?? null, ...(accion ? { accion } : {}) };
 }

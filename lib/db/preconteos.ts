@@ -32,8 +32,7 @@ export function suscribirPreconteos(uid: string, alCambiar: (lista: RegistroPrec
 }
 
 /** Registra una entrega (pendiente de recibir). El ID nace en el cliente para que funcione sin conexión. */
-export function crearPreconteo(uid: string, e: EntregaValida): Promise<void> {
-  const id = crypto.randomUUID();
+export function crearPreconteo(uid: string, e: EntregaValida, id: string = crypto.randomUUID()): Promise<void> {
   return registrarEscritura(setDoc(doc(firestore(), `${coleccion(uid)}/${id}`), { ...e, recibida: null, creadoEn: serverTimestamp() }));
 }
 

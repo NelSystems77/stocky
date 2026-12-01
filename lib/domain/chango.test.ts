@@ -6,6 +6,7 @@ import {
   construirPeticionGemini,
   consultarGemini,
   detalleError,
+  extraerLlamada,
   extraerTexto,
   limitarHistorial,
   limpiarPregunta,
@@ -402,3 +403,38 @@ describe('armarContexto: vencimientos (lotes)', () => {
   });
 });
 
+
+describe('acciones (funciones del modelo)', () => {
+  const herramientas = [{ functionDeclarations: [] }];
+  const conAcciones = construirPeticionGemini('C', [], 'crea una tarea', { hoy: '2026-12-01', herramientas });
+  const llamada = { candidates: [{ content: { parts: [{ functionCall: { name: 'crear_tarea', args: { titulo: 'X' } } }] } }] };
+
+  it('sin acciones la petición no lleva herramientas y el modelo solo consulta', () => {
+    const p = construirPeticionGemini('C', [], 'hola');
+    expect(p.tools).toBeUndefined();
+    expect(p.systemInstruction.parts[0]?.text).toContain('No tomas acciones');
+  });
+  it('con acciones lleva las herramientas, la fecha de hoy y la regla de confirmar', () => {
+    expect(conAcciones.tools).toBe(herramientas);
+    const prompt = conAcciones.systemInstruction.parts[0]?.text ?? '';
+    expect(prompt).toContain('Hoy es martes 2026-12-01');
+    expect(prompt).toContain('para que la confirme');
+    expect(prompt).not.toContain('No tomas acciones');
+  });
+  it('lee la función pedida aunque venga sin texto', async () => {
+    expect(extraerLlamada(llamada)).toEqual({ nombre: 'crear_tarea', args: { titulo: 'X' } });
+    expect(extraerLlamada({ candidates: [{ content: { parts: [{ text: 'hola' }] } }] })).toBeNull();
+    const r = await consultarGemini(async () => ({ status: 200, json: async () => llamada }), 'k', conAcciones);
+    expect(r).toMatchObject({ estado: 'ok', texto: '', llamada: { nombre: 'crear_tarea' } });
+  });
+  it('sin herramientas ignora una función pedida y prueba el siguiente modelo', async () => {
+    let n = 0;
+    const r = await consultarGemini(
+      async () => ({ status: 200, json: async () => (n++ === 0 ? llamada : { candidates: [{ content: { parts: [{ text: 'bien' }] } }] }) }),
+      'k',
+      construirPeticionGemini('C', [], 'hola'),
+    );
+    expect(r).toMatchObject({ estado: 'ok', texto: 'bien' });
+    expect(r).not.toHaveProperty('llamada');
+  });
+});

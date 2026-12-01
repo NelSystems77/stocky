@@ -523,3 +523,15 @@ Cambia lo decidido el 2026-11-21 (ambos eran solo chip en Hoy). Los dos son **so
 - **Hora:** una carga hecha después de las 7:00 se avisa el siguiente día laborable.
 - **Pruebas:** dominio (Vitest) y la Function contra el emulador de Firestore con envío simulado. **No se ha recibido ningún aviso en un celular.**
 
+## 2026-12-01 · Fase 5: acciones de Chango por voz o texto
+
+Cambia la regla «en esta versión no ejecuta acciones» (CLAUDE.md §9): la persona usuaria pidió la fase 5 y que se actualizaran `CLAUDE.md` (§9 y §13) y el PRD (M8, M11, §6, §7, §8, §9 y §11), incluidos el conteo por lote y los avisos push.
+
+- **Acciones (decisión de la persona usuaria):** crear tarea (una vez, diaria, semanal o mensual), marcar una tarea de hoy o atrasada como hecha, registrar un dañado y registrar una entrega de preconteo. Solo las de los módulos de la cuenta.
+- **Chango propone, la persona confirma:** la Function pide al modelo una función (*function calling*), la valida y devuelve una propuesta; **no escribe** esos registros. La app muestra una tarjeta editable y guarda con las mismas validaciones, `lib/db` y reglas de cada pantalla, con Deshacer. Si falta un dato obligatorio, Chango lo pregunta.
+- **Producto y tarea:** se eligen entre los que coinciden con lo dicho; con varios, la persona escoge. Un producto que no está en las existencias no se registra desde Chango.
+- **Unidades:** un dañado se entiende en unidades sueltas y un preconteo en la UD, salvo que se diga otra cosa; la tarjeta muestra la conversión y permite cambiarla.
+- **Voz (decisión de la persona usuaria):** botón de micrófono con el reconocimiento del navegador (`es-CR`); lo dictado queda en el campo para revisarlo y enviarlo. Donde no exista, el micrófono del teclado. El audio lo procesa el proveedor del navegador: se avisa y se pide no dictar datos de pacientes.
+- **Compatibilidad:** la app envía `aceptaAcciones`; una versión anterior en caché sigue solo consultando. Cada pedido cuenta en el tope diario.
+- **Pruebas:** dominio (Vitest); la Function contra el emulador con el modelo simulado; las cuatro tarjetas en el navegador con la respuesta simulada y las reglas reales del emulador. **No se probó con Gemini real ni el micrófono.**
+
