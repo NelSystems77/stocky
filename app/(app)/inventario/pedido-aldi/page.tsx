@@ -36,6 +36,7 @@ import {
 import type { RegistroTraslado } from '@/lib/domain/traslados';
 import { deUnidadesBase } from '@/lib/domain/unidades';
 import { reportePedidoAldi } from '@/lib/reports/pedidoAldi';
+import { sinMarcados, type Marcas } from '@/lib/domain/marcados';
 
 const PAGINA = 50;
 const fecha = (f: string) => format(parseISO(f), "d 'de' MMM yyyy", { locale: es });
@@ -61,7 +62,7 @@ export default function PedidoAldiPantalla() {
   // Ver todo el pedido, solo lo que no llega al ingreso o solo lo que hay que revisar.
   const [filtro, setFiltro] = useState<'todo' | 'urgentes' | 'revisar'>('todo');
   // Feriados (los días hábiles del período salen del calendario laboral) y factores propios; `undefined` = cargando.
-  const [datosUsuario, setDatosUsuario] = useState<{ feriados: readonly string[]; factores: Record<string, number> } | undefined>(undefined);
+  const [datosUsuario, setDatosUsuario] = useState<{ feriados: readonly string[]; factores: Record<string, number>; marcas: Marcas } | undefined>(undefined);
   const feriados = useMemo(() => datosUsuario?.feriados ?? [], [datosUsuario]);
   // Traslados: las recepciones por recibir son lo que viene en camino. `undefined` = cargando.
   const [traslados, setTraslados] = useState<RegistroTraslado[] | undefined>(undefined);
@@ -73,7 +74,7 @@ export default function PedidoAldiPantalla() {
     const bajas = [
       suscribirExistencias(uid, setExistencias),
       suscribirPedidosAldi(uid, setGuardados),
-      suscribirUsuario(uid, (d) => setDatosUsuario({ feriados: d.feriados, factores: d.factoresAldi })),
+      suscribirUsuario(uid, (d) => setDatosUsuario({ feriados: d.feriados, factores: d.factoresAldi, marcas: d.codigosMarcados })),
       suscribirTraslados(uid, setTraslados),
     ];
     return () => bajas.forEach((b) => b());
@@ -96,7 +97,7 @@ export default function PedidoAldiPantalla() {
       // Sin los traslados y los factores propios la propuesta saldría distinta: se espera a tenerlos.
       parametros.ok && existencias && hayConsumos !== undefined && datosUsuario && traslados && diasHabiles > 0
         ? calcularPedidoAldi(
-            existencias.map((e) => ({
+            sinMarcados(existencias, datosUsuario.marcas).map((e) => ({
               ...e,
               consumoDiario: riesgos.get(e.codigo)?.consumoDiario ?? null,
               diasAlIngreso: riesgos.get(e.codigo)?.diasAlIngreso,
@@ -289,7 +290,7 @@ export default function PedidoAldiPantalla() {
                 {resumen.productos} {resumen.productos === 1 ? 'producto' : 'productos'} a pedir · {etiquetaPeriodo(parametros.valor.dias)} · × {formatearNumero(parametros.valor.factor)}
               </p>
               <p className="text-xs text-text-muted">
-                Existencias del reporte de SIFA{fechaReporte ? ` del ${fecha(fechaReporte)}` : ''}. Omitidos: sin cuota ni consumo {calculado.sinCuota} · sin existencia en el reporte {calculado.sinExistencia} · sin movimiento (consumo 0) {calculado.sinMovimiento} · ya cubiertos {calculado.yaCubiertos}{calculado.porTope > 0 ? ` · pedir pasaría la cuota ${calculado.porTope}` : ''}
+                {datosUsuario && datosUsuario.marcas.size > 0 && `${datosUsuario.marcas.size} código(s) marcado(s) no entran. `}Existencias del reporte de SIFA{fechaReporte ? ` del ${fecha(fechaReporte)}` : ''}. Omitidos: sin cuota ni consumo {calculado.sinCuota} · sin existencia en el reporte {calculado.sinExistencia} · sin movimiento (consumo 0) {calculado.sinMovimiento} · ya cubiertos {calculado.yaCubiertos}{calculado.porTope > 0 ? ` · pedir pasaría la cuota ${calculado.porTope}` : ''}
                 {resumen.ajustadas > 0 ? ` · ajustados a mano: ${resumen.ajustadas}` : ''}.
               </p>
             </Card>

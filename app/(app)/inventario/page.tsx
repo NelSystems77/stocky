@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarClock, ClipboardCheck, PackagePlus, Search, SlidersHorizontal, TrendingUp, Upload } from 'lucide-react';
+import { Ban, CalendarClock, ClipboardCheck, PackagePlus, Search, SlidersHorizontal, TrendingUp, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { FilaProducto } from '@/components/inventario/FilaProducto';
@@ -17,6 +17,9 @@ import { estadoStock } from '@/lib/domain/stock';
 import { reporteBajos } from '@/lib/reports/construir';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
+import { useMarcarCodigo } from '@/components/marcados/useMarcarCodigo';
+import { sinMarcados } from '@/lib/domain/marcados';
+import { useMarcas } from '@/lib/marcados/useMarcas';
 
 type Filtro = 'todos' | 'bajos' | 'agotados' | 'riesgo';
 const PAGINA = 50;
@@ -30,6 +33,8 @@ export default function Inventario() {
   const [visibles, setVisibles] = useState(PAGINA);
   const buscar = useDeferredValue(consulta);
   const { riesgos, hayConsumos } = useRiesgo(lista);
+  const { marcas } = useMarcas();
+  const { abrir: marcar, hoja: hojaMarcar } = useMarcarCodigo(marcas);
   const uid = estado.fase === 'listo' ? estado.sesion.uid : null;
 
   useEffect(() => {
@@ -41,7 +46,7 @@ export default function Inventario() {
     let bajos = 0;
     let agotados = 0;
     let enRiesgo = 0;
-    for (const p of lista ?? []) {
+    for (const p of sinMarcados(lista ?? [], marcas)) {
       const e = estadoStock(p);
       if (e === 'bajo') bajos++;
       else if (e === 'agotado') agotados++;
@@ -49,10 +54,12 @@ export default function Inventario() {
       if (n === 'critico' || n === 'riesgo') enRiesgo++;
     }
     return { bajos, agotados, enRiesgo };
-  }, [lista, riesgos]);
+  }, [lista, riesgos, marcas]);
 
   const filtrada = useMemo(() => {
     const coincidentes = (lista ?? []).filter((p) => {
+      // Lo marcado solo aparece en «Todos»: no es bajo, agotado ni está en riesgo.
+      if (filtro !== 'todos' && marcas.has(p.codigo)) return false;
       if (filtro === 'riesgo') {
         const n = riesgos.get(p.codigo)?.nivel;
         if (n !== 'critico' && n !== 'riesgo') return false;
@@ -64,7 +71,7 @@ export default function Inventario() {
       coincidentes.sort((a, b) => (riesgos.get(a.codigo)?.cobertura ?? Infinity) - (riesgos.get(b.codigo)?.cobertura ?? Infinity));
     }
     return coincidentes;
-  }, [lista, buscar, filtro, riesgos]);
+  }, [lista, buscar, filtro, riesgos, marcas]);
 
   if (estado.fase !== 'listo') return null;
 
@@ -107,6 +114,10 @@ export default function Inventario() {
             Tendencia
           </Link>
         )}
+        <Link href="/inventario/marcados/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+          <Ban aria-hidden className="size-4" />
+          Códigos marcados{marcas.size > 0 ? ` (${marcas.size})` : ''}
+        </Link>
       </div>
       {lista === undefined && (
         <Card role="status" className="animate-pulse text-center text-sm text-text-muted">
@@ -166,7 +177,7 @@ export default function Inventario() {
               <p className="text-sm">Lista de productos bajos ({conteos.bajos})</p>
               <BotonesExportar
                 armar={() =>
-                  reporteBajos(lista, fechaReporte ? hoyCostaRica(fechaReporte) : null, {
+                  reporteBajos(sinMarcados(lista, marcas), fechaReporte ? hoyCostaRica(fechaReporte) : null, {
                     usuario: estado.sesion.nombre,
                     unidad: estado.sesion.unidad ?? '',
                     generadoEn: new Date(),
@@ -198,7 +209,7 @@ export default function Inventario() {
           ) : (
             <ul className="flex flex-col gap-2">
               {filtrada.slice(0, visibles).map((p) => (
-                <FilaProducto key={p.codigo} p={p} riesgo={riesgos.get(p.codigo)} />
+                <FilaProducto key={p.codigo} p={p} riesgo={riesgos.get(p.codigo)} marca={marcas.get(p.codigo)} alMarcar={() => marcar(p)} />
               ))}
             </ul>
           )}
@@ -214,6 +225,7 @@ export default function Inventario() {
           )}
         </>
       )}
+      {hojaMarcar}
     </Pantalla>
   );
 }

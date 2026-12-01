@@ -36,6 +36,7 @@ import { bajosYRiesgo } from '@/lib/domain/bajosRiesgo';
 import { reporteBajosYRiesgo } from '@/lib/reports/bajosRiesgo';
 import { inicioFinMes, reporteResumenMensual } from '@/lib/reports/resumen';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
+import { sinMarcados } from '@/lib/domain/marcados';
 
 const DETALLE_SECCION: Record<SeccionResumen, string> = {
   tareas: 'Hechas, pospuestas, descartadas y sin hacer, por tarea',
@@ -130,7 +131,7 @@ export default function Reportes() {
         traslados,
         danados,
         vencidos,
-        agotados,
+        agotados: sinMarcados(agotados, datosUsuario?.codigosMarcados ?? new Map()),
         envios,
         pedidos,
         seguimientos,
@@ -144,10 +145,11 @@ export default function Reportes() {
   }
 
   function armarBajosRiesgo() {
-    if (hayConsumos === undefined || existencias.length === 0) return null;
+    // Sin saber qué está marcado el reporte saldría con códigos que no deben contar.
+    if (hayConsumos === undefined || existencias.length === 0 || !datosUsuario) return null;
     const fechaReporte = hoyCostaRica(new Date(Math.max(...existencias.map((p) => p.actualizadoEn.toMillis()))));
     return reporteBajosYRiesgo(
-      bajosYRiesgo(existencias, riesgos),
+      bajosYRiesgo(sinMarcados(existencias, datosUsuario.codigosMarcados), riesgos),
       { fechaReporte, margen: datosUsuario?.margenRiesgo ?? MARGEN_RIESGO_INICIAL, hayConsumos },
       { usuario: sesion.nombre, unidad: sesion.unidad ?? '', generadoEn: new Date() },
       hoy,

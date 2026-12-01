@@ -23,6 +23,7 @@ import { diasDesdeRegistro, ETIQUETA_ESTADO_TRASLADO, ETIQUETA_TIPO_TRASLADO, tr
 import type { FechaISO } from './types';
 import type { NivelVencimiento, ResumenVencimientos, UmbralesVencimiento } from './vencimientos';
 import { ordenarVencidos, totalesVencidos, vencidosDelMes, type RegistroVencido } from './vencidos';
+import { sinMarcados, textoMarca, type Marcas } from './marcados';
 
 /** Modelos de Gemini en orden: el primero que responda. Dentro de la cuota gratuita (CLAUDE.md §9). */
 export const MODELOS_CHANGO = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'] as const;
@@ -128,6 +129,8 @@ export interface DatosChango {
   pedidoAldi?: PedidoAldiChango;
   /** `undefined` si la cuenta no tiene los módulos de pedidos ni de envíos. */
   agenda?: AgendaChango;
+  /** Códigos que la persona marcó para que no cuenten en las alertas. */
+  marcados?: Marcas;
 }
 
 const MAX_LISTA = 25;
@@ -355,20 +358,22 @@ export function armarContexto(d: DatosChango, pregunta = ''): string {
   const mes = d.hoy.slice(0, 7);
   const fechas = d.productos.map((p) => p.fechaReporte).sort();
   const reporte = fechas.at(-1);
-  const conEstado = d.productos.map((p) => ({ p, estado: estadoStock(p) }));
+  const marcas = d.marcados ?? new Map();
+  const activos = sinMarcados(d.productos, marcas);
+  const conEstado = activos.map((p) => ({ p, estado: estadoStock(p) }));
   const agotados = conEstado.filter((x) => x.estado === 'agotado').map((x) => x.p);
   const bajos = conEstado
     .filter((x) => x.estado === 'bajo')
     .map((x) => x.p)
     .sort((a, b) => (a.existencia ?? 0) / (a.cuotaMinima || 1) - (b.existencia ?? 0) / (b.cuotaMinima || 1) || a.codigo.localeCompare(b.codigo));
   const porCobertura = (nivel: NivelRiesgo) =>
-    d.productos
+    activos
       .filter((p) => p.riesgo?.nivel === nivel)
       .sort((a, b) => (a.riesgo?.cobertura ?? Infinity) - (b.riesgo?.cobertura ?? Infinity) || a.codigo.localeCompare(b.codigo));
   const criticos = porCobertura('critico');
   const enRiesgo = porCobertura('riesgo');
 
-  const abiertos = d.agotados.filter((r) => r.fechaIngreso === null).sort((a, b) => a.fechaAgotado.localeCompare(b.fechaAgotado));
+  const abiertos = sinMarcados(d.agotados, marcas).filter((r) => r.fechaIngreso === null).sort((a, b) => a.fechaAgotado.localeCompare(b.fechaAgotado));
   const descripcion = new Map(d.productos.map((p) => [p.codigo, p.descripcion]));
   const udDe = new Map(d.productos.map((p) => [p.codigo, p.ud]));
   const enUD = (codigo: string, base: number) => {
@@ -391,7 +396,13 @@ export function armarContexto(d: DatosChango, pregunta = ''): string {
   texto += `Resumen: agotados ${agotados.length} · bajos ${bajos.length} · críticos ${criticos.length} · en riesgo ${enRiesgo.length}.\n`;
 
   const mencionados = seleccionarProductos(pregunta, d.productos);
-  texto += seccion('Productos que menciona la pregunta', mencionados.map(lineaProducto));
+  texto += seccion(
+    'Productos que menciona la pregunta',
+    mencionados.map((p) => {
+      const m = marcas.get(p.codigo);
+      return m ? `${lineaProducto(p)} · MARCADO (${textoMarca(m)}): no cuenta en alertas ni pedidos` : lineaProducto(p);
+    }),
+  );
   // Va arriba para que el recorte por tamaño no se lo lleve.
   texto += seccionPedidoAldi(d, pregunta);
   texto += seccionAgenda(d);

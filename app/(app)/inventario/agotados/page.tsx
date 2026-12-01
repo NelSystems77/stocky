@@ -2,7 +2,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { ArrowLeft, Check, Plus } from 'lucide-react';
+import { ArrowLeft, Ban, Check, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormularioAgotadoManual } from '@/components/agotados/FormularioAgotadoManual';
@@ -28,6 +28,9 @@ import { hoyCostaRica } from '@/lib/domain/calendario';
 import { rangoPeriodo, type TipoPeriodo } from '@/lib/domain/periodos';
 import { reporteAgotados } from '@/lib/reports/construir';
 import type { FechaISO } from '@/lib/domain/types';
+import { useMarcarCodigo } from '@/components/marcados/useMarcarCodigo';
+import { avisosDeMarcas, sinMarcados } from '@/lib/domain/marcados';
+import { useMarcas } from '@/lib/marcados/useMarcas';
 
 const fecha = (f: FechaISO) => format(parseISO(f), "d 'de' MMM yyyy", { locale: es });
 const dias = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
@@ -54,6 +57,8 @@ export default function Agotados() {
   const [manual, setManual] = useState(false);
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const { marcas, cargando: cargandoMarcas } = useMarcas();
+  const { abrir: marcar, hoja: hojaMarcar } = useMarcarCodigo(marcas);
 
   useEffect(() => {
     if (!uid) return;
@@ -63,8 +68,11 @@ export default function Agotados() {
 
   const productos = useMemo(() => (existencias ?? []).map(aProducto), [existencias]);
   const porCodigo = useMemo(() => new Map((existencias ?? []).map((e) => [e.codigo, e])), [existencias]);
-  const propuestos = useMemo(() => proponerAgotados(productos, registros ?? []), [productos, registros]);
-  const { activos, cerrados } = useMemo(() => separarRegistros(registros ?? []), [registros]);
+  // Lo marcado no es un agotado real: ni se propone ni se lista (el registro guardado se conserva).
+  const propuestos = useMemo(() => sinMarcados(proponerAgotados(productos, registros ?? []), marcas), [productos, registros, marcas]);
+  const reales = useMemo(() => sinMarcados(registros ?? [], marcas), [registros, marcas]);
+  const { activos, cerrados } = useMemo(() => separarRegistros(reales), [reales]);
+  const reaparecidos = useMemo(() => avisosDeMarcas(marcas, existencias ?? []), [marcas, existencias]);
 
   // Los registros abiertos se cierran solos cuando un reporte posterior trae existencia (idempotente).
   useEffect(() => {
@@ -110,12 +118,20 @@ export default function Agotados() {
         Inventario
       </Link>
 
-      {existencias === undefined || registros === undefined ? (
+      {existencias === undefined || registros === undefined || cargandoMarcas ? (
         <Card role="status" className="animate-pulse text-center text-sm text-text-muted">
           Cargando…
         </Card>
       ) : (
         <>
+          {marcas.size > 0 && (
+            <Link href="/inventario/marcados/" className={`flex min-h-11 items-center gap-2 rounded-2xl bg-surface p-3 text-sm ${reaparecidos.length > 0 ? 'text-warning' : 'text-text-muted'}`}>
+              <Ban aria-hidden className="size-4 shrink-0" />
+              {marcas.size === 1 ? '1 código marcado no cuenta aquí' : `${marcas.size} códigos marcados no cuentan aquí`}
+              {reaparecidos.length > 0 && ` · ${reaparecidos.length} con existencia: revisa`}
+            </Link>
+          )}
+
           {existencias.length === 0 && (
             <Card className="text-sm text-text-muted">Importa un reporte de existencias para detectar agotados.</Card>
           )}
@@ -128,7 +144,9 @@ export default function Agotados() {
                   Confirmar todos
                 </Button>
               </div>
-              <p className="text-xs text-text-muted">Productos con cuota y existencia 0 en el último reporte.</p>
+              <p className="text-xs text-text-muted">
+                Productos con cuota y existencia 0 en el último reporte. Si uno ya no rota o se reemplazó, márcalo con el círculo tachado y dejará de contar.
+              </p>
               <ul className="flex flex-col gap-2">
                 {propuestos.map((p) => (
                   <li key={p.codigo} className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-3">
@@ -137,6 +155,15 @@ export default function Agotados() {
                       <span className="block truncate text-sm">{nombre(p.codigo)}</span>
                       <span className="block text-xs text-text-muted">Reporte del {fecha(p.fechaReporte)}</span>
                     </span>
+                    <span className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Marcar ${p.codigo} como sin rotación o reemplazado`}
+                      onClick={() => marcar({ codigo: p.codigo, descripcion: nombre(p.codigo) })}
+                      className="grid size-11 place-items-center rounded-xl bg-surface-2 text-text-muted"
+                    >
+                      <Ban aria-hidden className="size-5" />
+                    </button>
                     <button
                       type="button"
                       aria-label={`Confirmar agotado ${p.codigo}`}
@@ -145,6 +172,7 @@ export default function Agotados() {
                     >
                       <Check aria-hidden className="size-5" />
                     </button>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -164,13 +192,20 @@ export default function Agotados() {
             ) : (
               <ul className="flex flex-col gap-2">
                 {activos.map((r) => (
-                  <FilaRegistro key={r.id} r={r} nombre={nombre(r.codigo)} hoy={hoy} alGuardar={(t) => guardar(r.id, t)} />
+                  <FilaRegistro
+                    key={r.id}
+                    r={r}
+                    nombre={nombre(r.codigo)}
+                    hoy={hoy}
+                    alGuardar={(t) => guardar(r.id, t)}
+                    alMarcar={() => marcar({ codigo: r.codigo, descripcion: nombre(r.codigo) })}
+                  />
                 ))}
               </ul>
             )}
           </section>
 
-          {(registros.length > 0) && (
+          {(reales.length > 0) && (
             <section aria-label="Reporte de agotados" className="flex flex-col gap-3 rounded-2xl bg-surface p-3">
               <h2 className="text-lg font-semibold">Reporte</h2>
               <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Período del reporte">
@@ -209,7 +244,7 @@ export default function Agotados() {
                   const periodo = rangoPeriodo(tipoPeriodo, hoy, desde, hasta);
                   if (!periodo || estado.fase !== 'listo') return null;
                   const descripciones = new Map((existencias ?? []).map((e) => [e.codigo, e.descripcion]));
-                  return reporteAgotados(registros, descripciones, periodo, hoy, {
+                  return reporteAgotados(reales, descripciones, periodo, hoy, {
                     usuario: estado.sesion.nombre,
                     unidad: estado.sesion.unidad ?? '',
                     generadoEn: new Date(),
@@ -232,6 +267,8 @@ export default function Agotados() {
         </>
       )}
 
+      {hojaMarcar}
+
       <Hoja abierta={manual} alCerrar={() => setManual(false)} titulo="Registrar un agotado">
         <FormularioAgotadoManual existencias={existencias ?? []} registros={registros ?? []} hoy={hoy} alGuardar={registrarManual} />
       </Hoja>
@@ -239,7 +276,7 @@ export default function Agotados() {
   );
 }
 
-function FilaRegistro({ r, nombre, hoy, alGuardar }: { r: RegistroAgotado; nombre: string; hoy: FechaISO; alGuardar: (notas: string) => void }) {
+function FilaRegistro({ r, nombre, hoy, alGuardar, alMarcar }: { r: RegistroAgotado; nombre: string; hoy: FechaISO; alGuardar: (notas: string) => void; alMarcar?: () => void }) {
   const [notas, setNotas] = useState(r.notas);
   return (
     <li className="flex flex-col gap-2 rounded-2xl bg-surface p-3">
@@ -270,6 +307,12 @@ function FilaRegistro({ r, nombre, hoy, alGuardar }: { r: RegistroAgotado; nombr
           className="w-full rounded-xl bg-surface-2 p-2 text-sm text-text"
         />
       </label>
+      {alMarcar && (
+        <button type="button" onClick={alMarcar} className="inline-flex min-h-11 items-center gap-2 self-start text-sm text-text-muted">
+          <Ban aria-hidden className="size-4" />
+          Ya no rota o se reemplazó
+        </button>
+      )}
     </li>
   );
 }
