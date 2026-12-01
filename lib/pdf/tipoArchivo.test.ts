@@ -6,8 +6,11 @@ const CONSUMOS = ['CAJA COSTARRICENSE DE SEGURO SOCIAL Fecha: 01/11/2024', 'Repo
 const BODEGA = ['Fecha 30-nov-2026', 'Rpt_Bod0001.rp', 'Reporte de consumos de bodega'];
 const LOTES = ['Fecha: 20/11/2026', 'Rpt_VenceBodega.rpt', 'Reporte por lotes próximos a vencer'];
 
+const POR_LOTE = ['Fecha 11/30/2026', 'Rpt_SIFA066.rpt', 'Existencias por Lotes de vencimiento'];
+
 describe('detectarTipoArchivo', () => {
-  it('reconoce los cuatro reportes por su encabezado', () => {
+  it('reconoce los cinco reportes por su encabezado', () => {
+    expect(detectarTipoArchivo(POR_LOTE)).toBe('existenciasPorLote');
     expect(detectarTipoArchivo(BODEGA)).toBe('consumosBodega');
     expect(detectarTipoArchivo(EXISTENCIAS)).toBe('existenciasDespacho');
     expect(detectarTipoArchivo(CONSUMOS)).toBe('productosEnDespacho');
@@ -30,7 +33,7 @@ describe('resolverTipoArchivo', () => {
     const r = resolverTipoArchivo('lotesVencimientos', 'existenciasDespacho');
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.error).toContain('Lotes y vencimientos');
+      expect(r.error).toContain('Vencimientos por lote');
       expect(r.error).toContain('Existencias de despacho');
       expect(r.error).toContain('No se guardó nada');
     }

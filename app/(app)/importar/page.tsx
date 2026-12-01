@@ -19,9 +19,10 @@ import { crearCodigosCatalogo, leerCodigosCatalogo } from '@/lib/db/catalogo';
 import { leerExistencias } from '@/lib/db/existencias';
 import { guardarCargaConsumos, guardarImportacion } from '@/lib/db/importaciones';
 import { guardarCargaLotes, leerLotes } from '@/lib/db/lotes';
-import { lotesDesdeFilas, revisarCarga, type Lote, type LoteGuardado, type RevisionLotes } from '@/lib/domain/lotes';
+import { alinearLotes, LARGO_LOTE_RECORTADO, lotesDesdeFilas, revisarCarga, type Lote, type LoteGuardado, type RevisionLotes } from '@/lib/domain/lotes';
 import { useEstadoSync } from '@/lib/db/sync';
 import { parsearConsumos, type ResultadoConsumos } from '@/lib/pdf/consumos';
+import { parsearExistenciasLote } from '@/lib/pdf/existenciasLote';
 import { leerPdfEnNavegador } from '@/lib/pdf/leerPdf';
 import { parsearLotes, type FilaLote, type ResultadoLotes } from '@/lib/pdf/lotes';
 import { parsearReporte } from '@/lib/pdf/parser';
@@ -45,6 +46,8 @@ interface PreviaLotes {
   resultado: ResultadoLotes;
   lotes: Lote[];
   anteriores: LoteGuardado[];
+  /** Documentos con el número de lote recortado que se reemplazan al guardar. */
+  reemplazados: string[];
   revision: RevisionLotes;
   /** Filas cuyo nombre no se pudo leer bien y que no tienen otra fuente (el reporte de existencias). */
   dudosas: FilaLote[];
@@ -106,8 +109,8 @@ export default function Importar() {
         setError(resolucion.error);
         return;
       }
-      if (resolucion.tipo === 'lotesVencimientos') {
-        await procesarLotes(archivo.name, lineas);
+      if (resolucion.tipo === 'lotesVencimientos' || resolucion.tipo === 'existenciasPorLote') {
+        await procesarLotes(archivo.name, resolucion.tipo === 'existenciasPorLote' ? parsearExistenciasLote(lineas) : parsearLotes(lineas));
         return;
       }
       if (resolucion.tipo === 'consumosBodega') {
@@ -146,8 +149,7 @@ export default function Importar() {
     }
   }
 
-  async function procesarLotes(nombre: string, lineas: string[]) {
-    const resultado = parsearLotes(lineas);
+  async function procesarLotes(nombre: string, resultado: ResultadoLotes) {
     const bloqueoDespacho = validarDespacho(resultado.despacho, sesion.unidad, sesion.rol === 'superadmin')?.motivo ?? null;
 
     // Lo guardado antes y las existencias de SIFA sirven para comparar; sin red y sin copia local se sigue sin ellas.
@@ -167,19 +169,29 @@ export default function Importar() {
 
     // El nombre se toma de las existencias (completo); el del reporte de lotes viene cortado o mezclado.
     const nombres = new Map((existencias ?? []).map((e) => [e.codigo, e.descripcion]));
-    const lotes = lotesDesdeFilas(resultado.filas, TABLA_UD_INICIAL, nombres);
+    // El mismo lote con el número recortado o completo es uno solo (el reporte de vencimientos lo recorta).
+    const alineados = alinearLotes(lotesDesdeFilas(resultado.filas, TABLA_UD_INICIAL, nombres), anteriores);
+    const lotes = alineados.nuevos;
     const partidas = resultado.filas.filter((f) => f.dudosa);
     const dudosas = partidas.filter((f) => !nombres.has(f.codigo));
 
-    const revision = revisarCarga({ nuevos: lotes, anteriores, existencias, fechaReporte: resultado.fechaReporte, hoy: hoyCostaRica() });
+    const revision = revisarCarga({ nuevos: lotes, anteriores: alineados.anteriores, existencias, fechaReporte: resultado.fechaReporte, hoy: hoyCostaRica() });
+    const avisos = [...resultado.advertencias];
+    if (resultado.fuente === 'venceBodega' && alineados.anteriores.some((l) => l.estado !== 'agotado' && l.lote.length > LARGO_LOTE_RECORTADO)) {
+      avisos.push('Este reporte recorta los números de lote y puede omitir lotes que el de existencias por lote sí trae: los que falten quedarán como agotados. Es preferible cargar el de existencias por lote.');
+    }
+    if (alineados.ambiguos > 0) avisos.push(`${alineados.ambiguos} lote(s) recortados corresponden a varios lotes guardados: revísalos en los cambios.`);
     // Sin poder ver lo anterior no se guarda: marcaría como agotado lo que no se pudo comparar.
     const bloqueo =
       bloqueoDespacho ??
       (!comparacionDisponible ? 'No pude leer los lotes guardados (sin conexión y sin copia local), así que no puedo comparar. Conéctate e inténtalo de nuevo.' : null) ??
-      (resultado.cuadra === false ? 'El valor de las filas leídas no cuadra con el total del reporte: falta o sobra alguna fila. No se guarda.' : null) ??
+      (resultado.cuadra === false ? 'Lo leído no cuadra con los totales del reporte: falta o sobra alguna fila. No se guarda.' : null) ??
       (revision.fecha.nivel === 'bloqueo' ? revision.fecha.mensaje : null);
     setRevisado(false);
-    setFase({ tipo: 'previaLotes', previa: { archivo: nombre, resultado, lotes, anteriores, revision, dudosas, conNombreDeExistencias: partidas.length - dudosas.length, bloqueo } });
+    setFase({
+      tipo: 'previaLotes',
+      previa: { archivo: nombre, resultado: { ...resultado, advertencias: avisos }, lotes, anteriores: alineados.anteriores, reemplazados: alineados.reemplazados, revision, dudosas, conNombreDeExistencias: partidas.length - dudosas.length, bloqueo },
+    });
   }
 
   async function procesarConsumos(nombre: string, lineas: string[]) {
@@ -218,6 +230,7 @@ export default function Importar() {
       anteriores: p.anteriores,
       cambios: p.revision.cambios,
       hayAnterior: p.revision.hayAnterior,
+      reemplazados: p.reemplazados,
     });
     void confirmada.catch(() => mostrar('No se pudieron sincronizar los lotes con el servidor. Se reintentará.', { tono: 'error' }));
     mostrar(online ? `Lotes guardados · ${p.lotes.length} lotes.` : 'Guardado en este dispositivo. Se sincroniza al volver la conexión.', { tono: 'ok' });
@@ -313,7 +326,7 @@ export default function Importar() {
               {error}
             </p>
           )}
-          <p className="text-xs text-text-muted">Reportes reconocidos: existencias de despacho, consumos de bodega, lotes y vencimientos y productos en despacho. Los consumos usan la UD de las existencias: impórtalas primero.</p>
+          <p className="text-xs text-text-muted">Reportes reconocidos: existencias de despacho, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Importa primero las existencias de despacho: los consumos usan su UD.</p>
         </>
       )}
 

@@ -329,6 +329,63 @@ export function ultimaCargaLotes(guardados: readonly LoteGuardado[]): FechaISO |
   return guardados.reduce<FechaISO | null>((m, l) => (m === null || l.ultimaVez > m ? l.ultimaVez : m), null);
 }
 
+/** El reporte de vencimientos (`Rpt_VenceBodega`) imprime el número de lote cortado a este largo. */
+export const LARGO_LOTE_RECORTADO = 7;
+
+export interface LotesAlineados {
+  /** Los lotes de la carga; los recortados recuperan el número completo ya guardado. */
+  nuevos: Lote[];
+  /** Lo guardado; los lotes recortados que ahora llegan completos aparecen ya con su número completo. */
+  anteriores: LoteGuardado[];
+  /** Documentos con el número recortado que se reemplazan por los de número completo. */
+  reemplazados: string[];
+  /** Lotes recortados de la carga que corresponden a varios guardados: no se puede saber cuál es cuál. */
+  ambiguos: number;
+}
+
+const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/**
+ * Reconoce como **el mismo lote** el número recortado a 7 caracteres y el completo (mismo producto y vencimiento), en
+ * cualquiera de los dos sentidos, para no perder su historial (ingreso, gestión, vencido) ni verlo salir y entrar.
+ * Si un recortado guardado corresponde a varios completos (SIFA los había juntado), cada uno hereda el historial y se
+ * reparte la cantidad en proporción.
+ */
+export function alinearLotes(nuevos: readonly Lote[], anteriores: readonly LoteGuardado[]): LotesAlineados {
+  const idsNuevos = new Set(nuevos.map((l) => idLote(l.codigo, l.lote, l.vence)));
+  const idsAnteriores = new Set(anteriores.map((l) => l.id));
+  const esRecorteDe = (corto: Lote, largo: Lote) =>
+    corto.lote.length === LARGO_LOTE_RECORTADO && largo.lote.length > LARGO_LOTE_RECORTADO && corto.codigo === largo.codigo && corto.vence === largo.vence && largo.lote.startsWith(corto.lote);
+
+  // 1) Guardado recortado → llega completo.
+  const reemplazados: string[] = [];
+  const previos: LoteGuardado[] = [];
+  for (const p of anteriores) {
+    const completos = idsNuevos.has(p.id) ? [] : nuevos.filter((n) => !idsAnteriores.has(idLote(n.codigo, n.lote, n.vence)) && esRecorteDe(p, n));
+    if (completos.length === 0) {
+      previos.push(p);
+      continue;
+    }
+    reemplazados.push(p.id);
+    const total = completos.reduce((s, n) => s + n.cantidad, 0);
+    for (const n of completos) {
+      const parte = total > 0 ? n.cantidad / total : 1 / completos.length;
+      previos.push({ ...p, id: idLote(n.codigo, n.lote, n.vence), lote: n.lote, cantidad: redondear(p.cantidad * parte), cantidadIngresada: redondear(p.cantidadIngresada * parte) });
+    }
+  }
+
+  // 2) Llega recortado → ya estaba guardado completo.
+  let ambiguos = 0;
+  const alineados = nuevos.map((n): Lote => {
+    if (idsAnteriores.has(idLote(n.codigo, n.lote, n.vence))) return n;
+    const candidatos = anteriores.filter((p) => p.estado !== 'agotado' && !idsNuevos.has(p.id) && esRecorteDe(n, p));
+    if (candidatos.length > 1) ambiguos++;
+    return candidatos.length === 1 ? { ...n, lote: candidatos[0]!.lote } : n;
+  });
+
+  return { nuevos: alineados, anteriores: previos, reemplazados, ambiguos };
+}
+
 export interface RevisionLotes {
   cambios: CambiosLotes;
   /** `false` si no había nada guardado (primera carga). */
@@ -378,6 +435,7 @@ export interface EscrituraLote {
     fechaIngreso: FechaISO;
     ultimaVez: FechaISO;
     noMedicamento: boolean;
+    gestion?: { motivo: string; fecha: FechaISO };
   };
 }
 
@@ -443,6 +501,8 @@ export function planGuardadoLotes(
         fechaIngreso: p?.fechaIngreso ?? fecha,
         ultimaVez: fecha,
         noMedicamento: !esMedicamento(n.codigo),
+        // Se reescribe para que no se pierda cuando el lote cambia de documento (ver `alinearLotes`).
+        ...(gestionado && p.gestion ? { gestion: p.gestion } : {}),
       },
     };
   });

@@ -81,7 +81,7 @@ export function HistorialCargas({ uid }: { uid: string }) {
   useEffect(() => suscribirCargasLotes(uid, setCargas), [uid]);
 
   if (cargas === undefined) return <p role="status" className="animate-pulse text-center text-sm text-text-muted">Cargando historial…</p>;
-  if (cargas.length === 0) return <Card className="text-sm text-text-muted">Todavía no hay cargas de lotes. Importa el reporte de lotes y vencimientos.</Card>;
+  if (cargas.length === 0) return <Card className="text-sm text-text-muted">Todavía no hay cargas de lotes. Importa el reporte de existencias por lote.</Card>;
 
   return (
     <ul className="flex flex-col gap-2">

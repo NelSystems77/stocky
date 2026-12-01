@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FilaLote } from '@/lib/pdf/lotes';
 import {
+  alinearLotes,
   clasificarRepetidos,
   compararLotes,
   detalleDeCambios,
@@ -439,3 +440,62 @@ describe('clasificarRepetidos', () => {
   });
 });
 
+
+describe('alinearLotes: número de lote recortado y completo son el mismo lote', () => {
+  const nuevo = (lote: string, cantidad: number, vence = '2029-01-31') => ({ codigo: '110-13-0003', ud: 'CN', descripcion: 'ROSUVASTATINA', lote, vence, cantidad, valor: 0 });
+  const guardado = (lote: string, cantidad: number, extra: Partial<LoteGuardado> = {}): LoteGuardado => ({
+    ...nuevo(lote, cantidad),
+    id: idLote('110-13-0003', lote, extra.vence ?? '2029-01-31'),
+    estado: 'activo',
+    cantidadIngresada: cantidad,
+    fechaIngreso: '2026-11-01',
+    ultimaVez: '2026-11-20',
+    ...extra,
+  });
+  const plan = (nuevos: ReturnType<typeof nuevo>[], anteriores: LoteGuardado[]) => {
+    const a = alinearLotes(nuevos, anteriores);
+    return { a, cambios: compararLotes(a.anteriores, a.nuevos), escrituras: planGuardadoLotes(a.nuevos, a.anteriores, '2026-11-30') };
+  };
+
+  it('el recortado guardado pasa al completo: sin salidas ni entradas, y se borra el documento viejo', () => {
+    const viejo = guardado('B260225', 1000, { estado: 'gestionado', gestion: { motivo: 'Trasladado', fecha: '2026-11-21' }, cantidadIngresada: 1500 });
+    const { a, cambios, escrituras } = plan([nuevo('B2602253', 1000)], [viejo]);
+    expect(a.reemplazados).toEqual([viejo.id]);
+    expect(cambios).toMatchObject({ sinCambio: 1, nuevos: [], salieron: [] });
+    expect(escrituras.salidas).toEqual([]);
+    expect(escrituras.lotes[0]?.datos).toMatchObject({ lote: 'B2602253', estado: 'gestionado', cantidadIngresada: 1500, fechaIngreso: '2026-11-01', gestion: { motivo: 'Trasladado' } });
+  });
+  it('un vencido que cambia de nombre no se vuelve a registrar', () => {
+    const { escrituras } = plan([nuevo('B2602253', 10, '2026-07-30')], [guardado('B260225', 10, { vence: '2026-07-30', estado: 'vencido' })]);
+    expect(escrituras.vencidos).toEqual([]);
+  });
+  it('si SIFA había juntado dos lotes en un recortado, se reparte entre los completos', () => {
+    const { a, cambios } = plan([nuevo('B2602253', 300), nuevo('B2602254', 100)], [guardado('B260225', 400)]);
+    expect(a.anteriores.map((l) => [l.lote, l.cantidad])).toEqual([
+      ['B2602253', 300],
+      ['B2602254', 100],
+    ]);
+    expect(cambios).toMatchObject({ sinCambio: 2, nuevos: [], salieron: [] });
+  });
+  it('un reporte recortado reconoce el lote ya guardado completo', () => {
+    const { a, cambios } = plan([nuevo('B260225', 900)], [guardado('B2602253', 1000)]);
+    expect(a.nuevos[0]?.lote).toBe('B2602253');
+    expect(a.reemplazados).toEqual([]);
+    expect(cambios.bajaron).toHaveLength(1);
+    expect(cambios.salieron).toEqual([]);
+  });
+  it('si el recortado puede ser cualquiera de dos guardados, no adivina y lo cuenta', () => {
+    const { a } = plan([nuevo('B260225', 400)], [guardado('B2602253', 300), guardado('B2602254', 100)]);
+    expect(a.ambiguos).toBe(1);
+    expect(a.nuevos[0]?.lote).toBe('B260225');
+  });
+  it('no une lotes con otro vencimiento, ni números cortos que no llegan a 7 caracteres', () => {
+    expect(alinearLotes([nuevo('B2602253', 1, '2030-01-31')], [guardado('B260225', 1)]).reemplazados).toEqual([]);
+    expect(alinearLotes([nuevo('L5210', 1)], [guardado('L521', 1)]).reemplazados).toEqual([]);
+  });
+  it('un lote de 7 caracteres que sigue igual no se toca', () => {
+    const { a } = plan([nuevo('AXT2505', 5), nuevo('AXT25051', 3)], [guardado('AXT2505', 5)]);
+    expect(a.reemplazados).toEqual([]);
+    expect(a.nuevos.map((l) => l.lote)).toEqual(['AXT2505', 'AXT25051']);
+  });
+});
