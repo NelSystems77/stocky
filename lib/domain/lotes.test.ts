@@ -5,6 +5,7 @@ import {
   clasificarRepetidos,
   compararLotes,
   detalleDeCambios,
+  codigosConDiferencia,
   diferenciasConSifa,
   idVencidoDeLote,
   cuadrarConExistencias,
@@ -317,6 +318,23 @@ describe('detalleDeCambios', () => {
   });
   it('la primera carga no se detalla (todo sería nuevo)', () => {
     expect(detalleDeCambios(compararLotes([], [lote()]), false)).toEqual([]);
+  });
+});
+
+describe('codigosConDiferencia', () => {
+  const cuadre = {
+    diferencias: [{ codigo: '110-16-0010', descripcion: '', ud: 'CN', lotes: 1, existencia: 2 }],
+    sinLotes: [{ codigo: '110-13-0003', descripcion: '', ud: 'CN', existencia: 40 }],
+    sinExistencia: ['227-02-0140'],
+    coinciden: 3,
+  };
+  const base = { fechaLotes: '2026-11-20', fechaExistencias: '2026-11-20', comparable: true, total: 3 };
+  it('junta los tres tipos, ordenados', () => {
+    expect(codigosConDiferencia({ ...base, cuadre })).toEqual(['110-13-0003', '110-16-0010', '227-02-0140']);
+  });
+  it('si no son comparables no se sabe: null (no es lo mismo que ninguna)', () => {
+    expect(codigosConDiferencia({ ...base, comparable: false, cuadre: null, total: 0 })).toBeNull();
+    expect(codigosConDiferencia({ ...base, total: 0, cuadre: { diferencias: [], sinLotes: [], sinExistencia: [], coinciden: 5 } })).toEqual([]);
   });
 });
 

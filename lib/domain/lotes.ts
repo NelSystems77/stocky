@@ -311,6 +311,16 @@ export function diferenciasConSifa(
   return { fechaLotes, fechaExistencias, comparable: true, cuadre, total: cuadre.diferencias.length + cuadre.sinLotes.length + cuadre.sinExistencia.length };
 }
 
+/**
+ * Códigos de los productos que no cuadran (los mismos que cuenta `total`), sin repetir y ordenados. `null` si los
+ * reportes no son comparables: en ese caso no se sabe si hay diferencias.
+ */
+export function codigosConDiferencia(d: DiferenciasSifa): string[] | null {
+  if (!d.cuadre) return null;
+  const { diferencias, sinLotes, sinExistencia } = d.cuadre;
+  return [...new Set([...diferencias.map((x) => x.codigo), ...sinLotes.map((x) => x.codigo), ...sinExistencia])].toSorted();
+}
+
 /** Qué conviene avisar sobre la fecha del reporte frente a lo ya cargado. */
 export function revisarFechaCarga(fechaReporte: FechaISO | null, ultimaCarga: FechaISO | null): { nivel: 'ok' | 'aviso' | 'bloqueo'; mensaje: string | null } {
   if (fechaReporte === null) return { nivel: 'aviso', mensaje: 'El reporte no trae fecha; se usará la de hoy.' };

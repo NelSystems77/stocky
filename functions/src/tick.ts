@@ -1,6 +1,7 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
-import { hoyCostaRica, sumarDias, ZONA } from './dominio/calendario.js';
+import { esDiaLaborable, hoyCostaRica, sumarDias, ZONA } from './dominio/calendario.js';
+import { codigosConDiferencia, diferenciasConSifa } from './dominio/lotes.js';
 import {
   AJUSTES_NOTIFICACIONES_INICIALES,
   expiraEnAviso,
@@ -10,9 +11,10 @@ import {
   type AjustesNotificaciones,
 } from './dominio/notificaciones.js';
 import type { Programado, Seguimiento } from './dominio/pedidosEnvios.js';
+import type { RegistroPreconteo } from './dominio/preconteo.js';
 import { normalizarMargen } from './dominio/riesgo.js';
 import { normalizarUmbralesVencimiento } from './dominio/vencimientos.js';
-import { evaluarCuenta } from './vencimientos.js';
+import { evaluarCuenta, leerLotesYExistencias } from './vencimientos.js';
 import type { Cumplimiento, Tarea } from './dominio/tareas.js';
 
 const Fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -64,6 +66,16 @@ export const ProgramadoSchema = z.object({
   notas: z.string(),
 });
 export const SeguimientoSchema = z.object({ programadoId: z.string(), fecha: Fecha, estado: z.enum(['en_tramite', 'enviado']) });
+
+/** Entrega de preconteo sin recibir (solo interesan las que tienen `recibida` en null). */
+export const PreconteoPendienteSchema = z.object({
+  fecha: Fecha,
+  codigo: z.string(),
+  cantidad: z.number().finite(),
+  presentacion: z.number().finite(),
+  recibida: z.null(),
+  notas: z.string().default(''),
+});
 
 export interface Envio {
   tokens: string[];
@@ -137,20 +149,53 @@ export async function ejecutarTick(db: Firestore, enviar: Enviar, ahora: Date = 
       }
     }
 
-    // Lotes por vencer: solo a las 7:00 y si la persona no lo silenció (calcula lo mismo que la pantalla de Vencimientos).
+    // Lo que se calcula sobre lotes y preconteo solo se lee a las 7:00 de un día laborable y si no se silenció.
+    const manana = franja === HORA_RESUMEN_MANANA && esDiaLaborable(hoy, feriados);
+    const es771 = datos['unidad'] === '771';
+    const avisarDiferencias = manana && es771 && ajustes.diferenciasLotes;
+    const datosLotes = (manana && ajustes.vencimientos) || avisarDiferencias ? await leerLotesYExistencias(db, u.id) : undefined;
+
+    // Lotes por vencer: calcula lo mismo que la pantalla de Vencimientos.
     const vencimientos =
-      franja === HORA_RESUMEN_MANANA && ajustes.vencimientos
+      manana && ajustes.vencimientos
         ? ((
-            await evaluarCuenta(db, u.id, {
-              hoy,
-              feriados,
-              margen: normalizarMargen(ajustesGuardados.umbrales?.margenRiesgo),
-              umbrales: normalizarUmbralesVencimiento(ajustesGuardados.umbrales?.vencimiento),
-            })
+            await evaluarCuenta(
+              db,
+              u.id,
+              {
+                hoy,
+                feriados,
+                margen: normalizarMargen(ajustesGuardados.umbrales?.margenRiesgo),
+                umbrales: normalizarUmbralesVencimiento(ajustesGuardados.umbrales?.vencimiento),
+              },
+              datosLotes,
+            )
           )?.resumen)
         : undefined;
 
-    for (const aviso of planificarAvisos({ tareas, cumplimientos, hoy, franja, ajustes, feriados, programados, seguimientos, vencimientos })) {
+    // Diferencias lotes vs existencias: se recuerda qué productos ya no cuadraban para avisar solo los nuevos.
+    // Si los reportes no son comparables, no se sabe: no se avisa ni se cambia lo recordado.
+    const estadoDiferencias = u.ref.collection('avisosEstado').doc('diferenciasLotes');
+    let diferenciasLotes: { codigos: string[]; avisados: string[] } | undefined;
+    if (avisarDiferencias && datosLotes) {
+      const codigos = codigosConDiferencia(diferenciasConSifa(datosLotes.lotes, datosLotes.existencias));
+      if (codigos) {
+        const guardados: unknown = (await estadoDiferencias.get()).get('codigos');
+        diferenciasLotes = { codigos, avisados: Array.isArray(guardados) ? guardados.filter((c): c is string => typeof c === 'string') : [] };
+      }
+    }
+
+    let preconteos: RegistroPreconteo[] | undefined;
+    if (manana && es771 && ajustes.entregas) {
+      const snap = await u.ref.collection('preconteos').where('recibida', '==', null).get();
+      preconteos = [];
+      for (const d of snap.docs) {
+        const r = PreconteoPendienteSchema.safeParse(d.data());
+        if (r.success) preconteos.push({ id: d.id, ...r.data });
+      }
+    }
+
+    for (const aviso of planificarAvisos({ tareas, cumplimientos, hoy, franja, ajustes, feriados, programados, seguimientos, vencimientos, preconteos, diferenciasLotes })) {
       const marca = u.ref.collection('avisosEnviados').doc(aviso.clave);
       try {
         // `expiraEn` es el campo de la política TTL de Firestore (colección avisosEnviados).
@@ -167,6 +212,12 @@ export async function ejecutarTick(db: Firestore, enviar: Enviar, ahora: Date = 
         await marca.delete(); // que el próximo intento pueda reenviarlo
         throw e;
       }
+    }
+
+    // Solo después de enviar: si el envío falló, mañana siguen contando como nuevos. También se guarda cuando bajan,
+    // para que un producto que vuelve a no cuadrar se avise otra vez.
+    if (diferenciasLotes && diferenciasLotes.codigos.join() !== diferenciasLotes.avisados.join()) {
+      await estadoDiferencias.set({ codigos: diferenciasLotes.codigos, actualizadoEn: FieldValue.serverTimestamp() });
     }
   }
   return { enviados };
