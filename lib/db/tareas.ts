@@ -95,6 +95,11 @@ export function guardarTarea(uid: string, t: Tarea): Promise<void> {
   return registrarEscritura(setDoc(doc(firestore(), `usuarios/${uid}/tareas/${id}`), datos));
 }
 
+/** Borra una tarea (Deshacer de una recién creada). */
+export function borrarTarea(uid: string, id: string): Promise<void> {
+  return registrarEscritura(deleteDoc(doc(firestore(), `usuarios/${uid}/tareas/${id}`)));
+}
+
 export function sembrarTareas(uid: string, tareas: readonly Tarea[]): Promise<void> {
   const db = firestore();
   const batch = writeBatch(db);

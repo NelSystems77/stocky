@@ -14,7 +14,7 @@ const destino = join(raiz, 'functions', 'src', 'dominio');
 const ARCHIVOS = [
   'types', 'calendario', 'recurrencia', 'pedidosEnvios', 'tareas', 'lotes', 'vencimientos', 'notificaciones',
   // Chango IA (contexto y cascada de modelos) y todo lo que usa.
-  'codigos', 'unidades', 'formato', 'busqueda', 'stock', 'consumo', 'riesgo', 'feriados', 'agotados', 'danados', 'preconteo', 'traslados', 'vencidos', 'pedidoAldi', 'chango',
+  'codigos', 'unidades', 'formato', 'busqueda', 'stock', 'consumo', 'riesgo', 'feriados', 'agotados', 'danados', 'preconteo', 'traslados', 'vencidos', 'pedidoAldi', 'chango', 'accionesChango',
 ];
 
 rmSync(destino, { recursive: true, force: true });

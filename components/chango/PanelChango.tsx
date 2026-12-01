@@ -1,19 +1,26 @@
 'use client';
 
-import { ArrowLeft, Bot, History, Send, Trash2, WifiOff, X } from 'lucide-react';
+import { ArrowLeft, Bot, History, Mic, Send, Square, Trash2, WifiOff, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { HistorialChango } from './HistorialChango';
+import { TarjetaAccion } from './TarjetaAccion';
 import { TextoRespuesta } from './TextoRespuesta';
 import { useAuth } from '@/lib/auth/AuthProvider';
+import { useToast } from '@/components/ui/Toast';
 import { useEstadoSync } from '@/lib/db/sync';
+import type { AccionChango } from '@/lib/domain/accionesChango';
 import { MAX_PREGUNTA, SUGERENCIAS_CHANGO, type TurnoChango } from '@/lib/domain/chango';
 import { mensajeErrorChango, preguntarAChango } from '@/lib/functions/chango';
+import { useDictado } from '@/lib/voz/useDictado';
 
 interface Mensaje extends TurnoChango {
   id: number;
   /** Respuesta que no es un dato de Chango (sin cuota, error): se muestra distinta y no entra al historial. */
   aviso?: boolean;
   fechaDatos?: string | null;
+  /** Propuesta para confirmar; `resuelta` cuando ya se guardó o se descartó. */
+  accion?: AccionChango;
+  resuelta?: boolean;
 }
 
 /** Marca la última pregunta como sin respuesta útil para que no se reenvíe como historial. */
@@ -34,6 +41,12 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
   const fin = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLTextAreaElement>(null);
   const contador = useRef(0);
+  const { mostrar } = useToast();
+  // Lo dictado se escribe en el campo para revisarlo antes de enviar.
+  const dictado = useDictado(
+    (t) => setTexto(t.slice(0, MAX_PREGUNTA)),
+    (m) => mostrar(m, { tono: 'error' }),
+  );
 
   useEffect(() => {
     // En el celular no se enfoca solo: iOS acerca la página y abre el teclado sin que la persona lo pida (tocar el campo basta).
@@ -46,6 +59,7 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
   async function enviar(pregunta: string) {
     const limpia = pregunta.trim();
     if (limpia === '' || enviando || !online) return;
+    dictado.detener();
     // Lo que terminó en aviso (sin cuota, error) no entra al historial, ni la pregunta ni el aviso.
     const historial = mensajes.filter((m) => !m.aviso).map(({ rol, texto: t }) => ({ rol, texto: t }));
     setMensajes((m) => [...m, { id: ++contador.current, rol: 'usuario', texto: limpia }]);
@@ -57,13 +71,24 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
       const aviso = r.estado !== 'ok';
       setMensajes((m) => [
         ...(aviso ? marcarUltimaPregunta(m) : m),
-        { id: ++contador.current, rol: 'chango', texto: r.respuesta, aviso, fechaDatos: r.estado === 'ok' ? r.fechaDatos : undefined },
+        {
+          id: ++contador.current,
+          rol: 'chango',
+          texto: r.respuesta,
+          aviso,
+          ...(r.estado === 'ok' ? { fechaDatos: r.accion ? undefined : r.fechaDatos, accion: r.accion } : {}),
+        },
       ]);
     } catch (e) {
       setMensajes((m) => [...marcarUltimaPregunta(m), { id: ++contador.current, rol: 'chango', texto: mensajeErrorChango(e), aviso: true }]);
     } finally {
       setEnviando(false);
     }
+  }
+
+  /** La propuesta se guardó o se descartó: queda anotado en la conversación para que Chango no la repita. */
+  function resolver(id: number, resultado: string) {
+    setMensajes((m) => [...m.map((x) => (x.id === id ? { ...x, resuelta: true } : x)), { id: ++contador.current, rol: 'chango', texto: resultado }]);
   }
 
   return (
@@ -107,7 +132,10 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
       <div aria-live="polite" className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2 text-sm">
         {mensajes.length === 0 && (
           <div className="flex flex-col gap-3">
-            <p className="text-text-muted">Pregúntame por tu inventario, tus pendientes o tu mes. Respondo solo con los datos que hay en Stocky y te digo de qué fecha son.</p>
+            <p className="text-text-muted">
+              Pregúntame por tu inventario, tus pendientes o tu mes. Respondo solo con los datos que hay en Stocky y te digo de qué fecha son. También puedes pedirme crear una tarea,
+              marcarla hecha o registrar un dañado o un preconteo: yo lo preparo y tú lo confirmas.
+            </p>
             <ul className="flex flex-col gap-2">
               {SUGERENCIAS_CHANGO.map((s) => (
                 <li key={s}>
@@ -128,6 +156,7 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
             <div key={m.id} className={`max-w-[92%] self-start rounded-2xl rounded-bl-md px-3 py-2 ${m.aviso ? 'bg-surface text-warning' : 'bg-surface'}`}>
               <TextoRespuesta texto={m.texto} />
               {m.fechaDatos && <p className="mt-2 text-[11px] text-text-muted">Datos del reporte de SIFA del {m.fechaDatos}. Chango sugiere; tú decides.</p>}
+              {m.accion && !m.resuelta && uid && <TarjetaAccion uid={uid} accion={m.accion} alResolver={(r) => resolver(m.id, r)} />}
             </div>
           ),
         )}
@@ -146,6 +175,11 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
           Chango necesita conexión a internet. El resto de Stocky sigue funcionando sin ella.
         </p>
       )}
+      {dictado.escuchando && (
+        <p role="status" className="mx-4 mb-1 text-[11px] text-text-muted">
+          El reconocimiento de voz lo hace tu navegador, que envía el audio a su proveedor. No dictes datos de pacientes.
+        </p>
+      )}
       <form
         hidden={verHistorial}
         className="flex items-end gap-2 px-4 pt-1 pb-4"
@@ -157,6 +191,18 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
         <label className="sr-only" htmlFor="pregunta-chango">
           Pregunta para Chango
         </label>
+        {dictado.disponible && (
+          <button
+            type="button"
+            aria-label={dictado.escuchando ? 'Dejar de escuchar' : 'Hablarle a Chango'}
+            aria-pressed={dictado.escuchando}
+            disabled={enviando || !online}
+            onClick={() => (dictado.escuchando ? dictado.detener() : dictado.escuchar())}
+            className={`grid size-11 shrink-0 place-items-center rounded-2xl disabled:opacity-50 ${dictado.escuchando ? 'animate-pulse bg-critical text-bg' : 'bg-surface text-accent'}`}
+          >
+            {dictado.escuchando ? <Square aria-hidden className="size-4" /> : <Mic aria-hidden className="size-5" />}
+          </button>
+        )}
         <textarea
           id="pregunta-chango"
           ref={entrada}
@@ -170,7 +216,7 @@ export function PanelChango({ alCerrar }: { alCerrar: () => void }) {
               void enviar(texto);
             }
           }}
-          placeholder="Escribe tu pregunta"
+          placeholder={dictado.escuchando ? 'Te escucho…' : 'Escribe tu pregunta'}
           className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl bg-surface px-3 py-2.5 text-sm text-text"
         />
         <button type="submit" aria-label="Enviar pregunta" disabled={enviando || !online || texto.trim() === ''} className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-bg disabled:opacity-50">

@@ -188,7 +188,7 @@ Modo **oscuro inmersivo por defecto**, claro opcional. El color se reserva para 
 - Cascada de modelos dentro de la cuota gratuita: Flash → Flash-Lite. Si ambos fallan por cuota, responder "Chango vuelve mañana" sin romper la app.
 - Una sola API key. No rotar varias cuentas para evadir límites.
 - Prompt de sistema: responder solo con datos de Stocky, citar la fecha del dato, decir "no tengo ese dato" cuando falte, sugerir sin decidir, español de Costa Rica.
-- En esta versión **no ejecuta acciones** (solo consulta, analiza y sugiere).
+- **Acciones (fase 5, PRD §8):** puede **proponer** crear una tarea, marcarla hecha, registrar un dañado o una entrega de preconteo (*function calling*, solo módulos habilitados). **La Function nunca escribe esos registros:** la persona revisa la propuesta y la app la guarda al confirmar, con las validaciones, `lib/db` y reglas de siempre. Cualquier acción nueva sigue el mismo esquema.
 
 ---
 
@@ -250,4 +250,8 @@ Función pedida por la persona usuaria, fuera de las fases originales; **ya cons
 7. **Exportación PDF** (`jspdf` + `jspdf-autotable`) y **Excel** (`xlsx`). Columnas: Código, Descripción, UD, SIFA, Contado, Diferencia, Observación. Encabezado con logo Stocky by NelSystems, nombre del usuario, unidad (771/772), fecha del conteo y fecha del reporte de SIFA usado. Resumen al pie: productos contados, con diferencia, faltantes y sobrantes.
 8. **Pruebas obligatorias (Vitest):** conversión sueltas → UD (`20000 → 200 CN`, decimales, factor 1), signo de la diferencia, producto sin contar, y que el conteo conserve su foto de SIFA.
 
-**Decidido el 2026-11-21 (ver `docs/decisiones.md`):** la primera versión cuenta **solo por producto**; un producto contado que no está en el reporte de SIFA se agrega con SIFA = 0 y queda marcado. **Sigue pendiente:** contar **por lote** (requiere la muestra del reporte de lotes) y filtrar **por ubicación** (cuando exista M6).
+**Decidido el 2026-11-21 (ver `docs/decisiones.md`):** un producto contado que no está en el reporte de SIFA se agrega con SIFA = 0 y queda marcado.
+
+**Por lote (2026-12-01, PRD RF-11.8):** al iniciar se elige «Por producto» o «Por lote». Por lote, cada renglón es un lote de la última carga (también vencidos y gestionados) y los productos sin lotes van con su existencia total; la diferencia es por renglón y el total del producto solo se muestra con todo contado. Un lote hallado fuera de SIFA se agrega con número y vencimiento, con SIFA = 0. PDF y Excel suman Lote y Vence.
+
+**Sigue pendiente:** filtrar **por ubicación** (cuando exista M6).
