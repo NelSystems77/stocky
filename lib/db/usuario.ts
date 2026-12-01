@@ -1,4 +1,5 @@
-import { arrayRemove, arrayUnion, doc, onSnapshot, updateDoc, type Unsubscribe } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, onSnapshot, updateDoc, type Unsubscribe, deleteField, FieldPath } from 'firebase/firestore';
+import { normalizarFactores } from '@/lib/domain/pedidoAldi';
 import type { FechaISO } from '@/lib/domain/types';
 import { normalizarFeriados } from '@/lib/domain/feriados';
 import { MARGEN_RIESGO_INICIAL, normalizarMargen } from '@/lib/domain/riesgo';
@@ -22,6 +23,8 @@ export interface DatosUsuario {
   modulosHabilitados: string[];
   /** Secciones elegidas para el resumen mensual (`ajustes.resumenSecciones`); `undefined` = nunca eligió. */
   resumenSecciones: unknown;
+  /** Factores propios del Pedido al ALDI (`ajustes.factoresAldi`: código → factor). */
+  factoresAldi: Record<string, number>;
 }
 
 const ref = (uid: string) => doc(firestore(), `usuarios/${uid}`);
@@ -30,7 +33,7 @@ export function suscribirUsuario(uid: string, alCambiar: (d: DatosUsuario) => vo
   return onSnapshot(
     ref(uid),
     (snap) => {
-      const datos = snap.data() as { ajustes?: { notificaciones?: Partial<AjustesNotificaciones>; feriados?: unknown; resumenSecciones?: unknown; umbrales?: { margenRiesgo?: unknown; vencimiento?: unknown } }; tokensFCM?: unknown; modulosHabilitados?: unknown } | undefined;
+      const datos = snap.data() as { ajustes?: { notificaciones?: Partial<AjustesNotificaciones>; feriados?: unknown; resumenSecciones?: unknown; umbrales?: { margenRiesgo?: unknown; vencimiento?: unknown }; factoresAldi?: unknown }; tokensFCM?: unknown; modulosHabilitados?: unknown } | undefined;
       alCambiar({
         existe: snap.exists(),
         notificaciones: { ...AJUSTES_NOTIFICACIONES_INICIALES, ...datos?.ajustes?.notificaciones },
@@ -40,9 +43,10 @@ export function suscribirUsuario(uid: string, alCambiar: (d: DatosUsuario) => vo
         tokens: Array.isArray(datos?.tokensFCM) ? datos.tokensFCM.filter((t): t is string => typeof t === 'string') : [],
         modulosHabilitados: Array.isArray(datos?.modulosHabilitados) ? datos.modulosHabilitados.filter((m): m is string => typeof m === 'string') : [],
         resumenSecciones: datos?.ajustes?.resumenSecciones,
+        factoresAldi: normalizarFactores(datos?.ajustes?.factoresAldi),
       });
     },
-    () => alCambiar({ existe: false, notificaciones: AJUSTES_NOTIFICACIONES_INICIALES, feriados: [], margenRiesgo: MARGEN_RIESGO_INICIAL, umbralesVencimiento: { ...UMBRALES_VENCIMIENTO_INICIALES }, tokens: [], modulosHabilitados: [], resumenSecciones: undefined }),
+    () => alCambiar({ existe: false, notificaciones: AJUSTES_NOTIFICACIONES_INICIALES, feriados: [], margenRiesgo: MARGEN_RIESGO_INICIAL, umbralesVencimiento: { ...UMBRALES_VENCIMIENTO_INICIALES }, tokens: [], modulosHabilitados: [], resumenSecciones: undefined, factoresAldi: {} }),
   );
 }
 
@@ -65,6 +69,11 @@ export function guardarMargenRiesgo(uid: string, dias: number): Promise<void> {
 export function guardarUmbralesVencimiento(uid: string, u: UmbralesVencimiento): Promise<void> {
   if (!validarUmbralesVencimiento(u.alta, u.media).ok) return Promise.reject(new Error('Umbrales de vencimiento inválidos.'));
   return registrarEscritura(updateDoc(ref(uid), { 'ajustes.umbrales.vencimiento': { alta: u.alta, media: u.media } }));
+}
+
+/** Guarda (o quita, con `null`) el factor propio de un producto en el Pedido al ALDI. */
+export function guardarFactorAldi(uid: string, codigo: string, factor: number | null): Promise<void> {
+  return registrarEscritura(updateDoc(ref(uid), new FieldPath('ajustes', 'factoresAldi', codigo), factor ?? deleteField()));
 }
 
 /** Recuerda las secciones elegidas para el resumen mensual (`ajustes.resumenSecciones`). */

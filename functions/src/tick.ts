@@ -52,6 +52,7 @@ const ProgramacionSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('tercerJueves') }),
   z.object({ tipo: z.literal('tercerJuevesMas15') }),
   z.object({ tipo: z.literal('ultimoDiaSemana'), dia: z.number().int().min(0).max(6) }),
+  z.object({ tipo: z.literal('antesDelIngreso'), dias: z.number().int().min(0).max(31) }),
 ]);
 /** Pedido o envío programado; la clase la da la colección (`tiposPedido` = pedido, `puestos` = envío). */
 export const ProgramadoSchema = z.object({

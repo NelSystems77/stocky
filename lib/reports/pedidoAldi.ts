@@ -45,6 +45,8 @@ export function reportePedidoAldi(lineas: readonly LineaAldi[], m: MetaPedidoAld
       m.fechaReporteSifa ? `Existencias según el reporte de SIFA del ${fechaLarga(m.fechaReporteSifa)}` : 'Existencias según el último reporte de SIFA',
       'A pedir = lo menor entre la cuota y (consumo del período × factor), menos la existencia, redondeado hacia arriba a la UD entera',
       'Productos sin cuota con consumo: consumo del período × factor, menos la existencia',
+      'De lo que falta se descuenta lo que viene en camino (traslados de recepción por recibir)',
+      'El redondeo no pasa la cuota; un producto en 0 al que no le quepa ni 1 pide 1',
     ],
     columnas: ['Código', 'Descripción', 'UD', 'Cuota', 'Existencia', 'Consumo del período', 'Objetivo', 'A pedir', 'Nota'],
     filas: lineas.map((l) => [
@@ -56,7 +58,15 @@ export function reportePedidoAldi(lineas: readonly LineaAldi[], m: MetaPedidoAld
       l.consumo === null || l.consumo === undefined ? '—' : enUD(l.consumo, l.ud),
       enUD(l.objetivo, l.ud),
       l.cantidad,
-      [l.antesDelIngreso ? `URGENTE. ${textoFaltaAntes(l.antesDelIngreso)}` : '', l.criterio ? NOTA[l.criterio] : ''].filter(Boolean).join(' · '),
+      [
+        l.antesDelIngreso ? `URGENTE. ${textoFaltaAntes(l.antesDelIngreso)}` : '',
+        l.criterio ? NOTA[l.criterio] : '',
+        l.enCamino ? `En camino: ${enUD(l.enCamino, l.ud)}` : '',
+        l.factorPropio ? `Factor propio × ${formatearNumero(l.factorPropio)}` : '',
+        l.pasaCuota ? 'En 0: se pide 1 aunque pase la cuota' : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
     ]),
     columnasNumericas: [3, 4, 5, 6, 7],
     // En gris y con código, cantidad y nota en negrita: las que hay que revisar antes de tramitar.
@@ -70,6 +80,8 @@ export function reportePedidoAldi(lineas: readonly LineaAldi[], m: MetaPedidoAld
       ...(r.sinConsumo > 0 ? [`Sin consumo cargado: ${r.sinConsumo} (se repuso hasta la cuota)`] : []),
       ...(r.sinCuota > 0 ? [`Sin cuota en SIFA: ${r.sinCuota} (se calcularon solo con el consumo: revísalos antes de tramitar)`] : []),
       ...(r.porRevisar > 0 ? [`Para revisar: ${r.porRevisar} en 0 y sin consumo (filas en gris; se propone hasta la cuota)`] : []),
+      ...(r.enCamino > 0 ? [`Con producto en camino descontado: ${r.enCamino}`] : []),
+      ...(r.factorPropio > 0 ? [`Con factor propio: ${r.factorPropio}`] : []),
       ...(r.ajustadas > 0 ? [`Cantidades ajustadas a mano: ${r.ajustadas}`] : []),
       'Es una propuesta: el pedido se tramita en SIFA/SAP.',
     ],

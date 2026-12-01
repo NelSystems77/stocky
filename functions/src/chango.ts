@@ -18,10 +18,12 @@ import {
   type Fetcher,
   type ProductoChango,
   type TurnoChango,
+  type PedidoAldiChango,
 } from './dominio/chango.js';
 import type { RegistroDanado } from './dominio/danados.js';
 import { normalizarFeriados } from './dominio/feriados.js';
 import { normalizarUmbralesVencimiento } from './dominio/vencimientos.js';
+import { ventanaPedidoAldi } from './dominio/pedidoAldi.js';
 import type { RegistroPreconteo } from './dominio/preconteo.js';
 import { analizarRiesgo, normalizarMargen, type ConsumoImportado } from './dominio/riesgo.js';
 import { vistaHoy, type Cumplimiento, type Tarea } from './dominio/tareas.js';
@@ -76,6 +78,31 @@ const TrasladoDoc = z.object({
   notas: z.string(),
 });
 const VencidoDoc = z.object({ fecha: Fecha, codigo: z.string(), lote: z.string(), fechaVencimiento: Fecha, cantidad: z.number().finite().positive(), origen: z.enum(['manual', 'reporte']), notas: z.string() });
+
+const PedidoAldiDoc = z.object({
+  fecha: Fecha,
+  fechaReporteSifa: Fecha.nullable(),
+  factor: z.number().finite().positive(),
+  dias: z.number().int().positive(),
+  lineas: z.array(
+    z.object({
+      codigo: z.string(),
+      descripcion: z.string(),
+      ud: z.string(),
+      cuota: z.number().finite(),
+      existencia: z.number().finite(),
+      objetivo: z.number().finite(),
+      consumo: z.number().finite().nullable().optional(),
+      criterio: z.enum(['consumo', 'limitadaPorCuota', 'sinConsumo', 'sinCuota', 'agotadoSinConsumo']).optional(),
+      calculada: z.number(),
+      cantidad: z.number(),
+      antesDelIngreso: z.object({ cobertura: z.number(), diasAlIngreso: z.number() }).optional(),
+      enCamino: z.number().optional(),
+      factorPropio: z.number().optional(),
+      pasaCuota: z.boolean().optional(),
+    }),
+  ),
+});
 
 function leer<T extends z.ZodType>(docs: { id: string; data: () => DocumentData }[], esquema: T): (z.infer<T> & { id: string })[] {
   const lista: (z.infer<T> & { id: string })[] = [];
@@ -148,10 +175,20 @@ export async function cargarDatos(db: Firestore, uid: string, unidad: string, mo
     base.collection('vencidos').where('fecha', '>=', inicioMes).get(),
   ]);
 
+  // El pedido al ALDI es solo del 771: su ventana y el último guardado.
+  let pedidoAldi: PedidoAldiChango | undefined;
+  if (unidad === '771') {
+    const snapPedido = await base.collection('pedidosAldi').orderBy('creadoEn', 'desc').limit(1).get();
+    const doc = snapPedido.docs[0];
+    const r = doc ? PedidoAldiDoc.safeParse(doc.data()) : null;
+    pedidoAldi = { ventana: ventanaPedidoAldi(hoy, feriados), ultimo: r?.success ? (r.data as PedidoAldiChango['ultimo']) : null };
+  }
+
   return {
     hoy,
     unidad,
     productos,
+    ...(pedidoAldi ? { pedidoAldi } : {}),
     agotados: leer(snapAgot.docs, AgotadoDoc) as unknown as RegistroAgotado[],
     tareasHoy: vista.hoy.map((o) => ({ titulo: o.titulo, hora: o.hora, fecha: o.fechaVence })),
     tareasAtrasadas: vista.atrasadas.map((o) => ({ titulo: o.titulo, hora: o.hora, fecha: o.fechaVence })),

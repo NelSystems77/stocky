@@ -17,6 +17,7 @@ const Fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const ProgramacionSchema = z.union([
   RecurrenciaSchema,
   z.object({ tipo: z.literal('ultimoDiaSemana'), dia: z.number().int().min(0).max(6) }),
+  z.object({ tipo: z.literal('antesDelIngreso'), dias: z.number().int().min(0).max(31) }),
 ]);
 
 /** La clase no se guarda: la dice la colección (`tiposPedido` = pedido, `puestos` = envío; PRD §9). */

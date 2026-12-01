@@ -19,6 +19,9 @@ const LineaSchema = z.object({
   calculada: z.number().int().positive(),
   cantidad: z.number().int().positive(),
   antesDelIngreso: z.object({ cobertura: z.number().finite().nonnegative(), diasAlIngreso: z.number().int().positive() }).optional(),
+  enCamino: z.number().finite().positive().optional(),
+  factorPropio: z.number().finite().positive().optional(),
+  pasaCuota: z.boolean().optional(),
 });
 
 export const PedidoAldiSchema = z.object({

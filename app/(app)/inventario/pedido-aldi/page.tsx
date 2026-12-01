@@ -6,14 +6,17 @@ import { ArrowLeft, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Pantalla } from '@/components/layout/Pantalla';
+import { FactorProducto } from '@/components/pedidos/FactorProducto';
 import { OmitidosAldi } from '@/components/pedidos/OmitidosAldi';
+import { VentanaAldi } from '@/components/pedidos/VentanaAldi';
 import { BotonesExportar } from '@/components/reportes/BotonesExportar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
-import { suscribirUsuario } from '@/lib/db/usuario';
+import { suscribirTraslados } from '@/lib/db/traslados';
+import { guardarFactorAldi, suscribirUsuario } from '@/lib/db/usuario';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { borrarPedidoAldi, guardarPedidoAldi, restaurarPedidoAldi, suscribirPedidosAldi, type PedidoAldi } from '@/lib/db/pedidosAldi';
 import { hoyCostaRica, proximoIngreso } from '@/lib/domain/calendario';
@@ -22,6 +25,7 @@ import {
   aplicarAjustes,
   calcularPedidoAldi,
   diasHabilesDelPeriodo,
+  enCaminoPorCodigo,
   etiquetaPeriodo,
   FACTORES_ALDI,
   PERIODOS_ALDI,
@@ -29,6 +33,7 @@ import {
   textoFaltaAntes,
   validarParametrosAldi,
 } from '@/lib/domain/pedidoAldi';
+import type { RegistroTraslado } from '@/lib/domain/traslados';
 import { deUnidadesBase } from '@/lib/domain/unidades';
 import { reportePedidoAldi } from '@/lib/reports/pedidoAldi';
 
@@ -55,14 +60,22 @@ export default function PedidoAldiPantalla() {
   const [visibles, setVisibles] = useState(PAGINA);
   // Ver todo el pedido, solo lo que no llega al ingreso o solo lo que hay que revisar.
   const [filtro, setFiltro] = useState<'todo' | 'urgentes' | 'revisar'>('todo');
-  // Feriados del usuario: los días hábiles del período salen del calendario laboral.
-  const [feriados, setFeriados] = useState<readonly string[]>([]);
+  // Feriados (los días hábiles del período salen del calendario laboral) y factores propios; `undefined` = cargando.
+  const [datosUsuario, setDatosUsuario] = useState<{ feriados: readonly string[]; factores: Record<string, number> } | undefined>(undefined);
+  const feriados = useMemo(() => datosUsuario?.feriados ?? [], [datosUsuario]);
+  // Traslados: las recepciones por recibir son lo que viene en camino. `undefined` = cargando.
+  const [traslados, setTraslados] = useState<RegistroTraslado[] | undefined>(undefined);
   // Consumo diario por producto (el mismo que usa el riesgo de agotamiento); `hayConsumos` es `undefined` mientras carga.
   const { riesgos, hayConsumos } = useRiesgo(es771 ? existencias : undefined);
 
   useEffect(() => {
     if (!uid || !es771) return;
-    const bajas = [suscribirExistencias(uid, setExistencias), suscribirPedidosAldi(uid, setGuardados), suscribirUsuario(uid, (d) => setFeriados(d.feriados))];
+    const bajas = [
+      suscribirExistencias(uid, setExistencias),
+      suscribirPedidosAldi(uid, setGuardados),
+      suscribirUsuario(uid, (d) => setDatosUsuario({ feriados: d.feriados, factores: d.factoresAldi })),
+      suscribirTraslados(uid, setTraslados),
+    ];
     return () => bajas.forEach((b) => b());
   }, [uid, es771]);
 
@@ -77,15 +90,29 @@ export default function PedidoAldiPantalla() {
 
   const diasHabiles = useMemo(() => (parametros.ok ? diasHabilesDelPeriodo(hoyCostaRica(), parametros.valor.dias, feriados) : 0), [parametros, feriados]);
 
+  const enCamino = useMemo(() => enCaminoPorCodigo(traslados ?? []), [traslados]);
   const calculado = useMemo(
     () =>
-      parametros.ok && existencias && hayConsumos !== undefined && diasHabiles > 0
+      // Sin los traslados y los factores propios la propuesta saldría distinta: se espera a tenerlos.
+      parametros.ok && existencias && hayConsumos !== undefined && datosUsuario && traslados && diasHabiles > 0
         ? calcularPedidoAldi(
-            existencias.map((e) => ({ ...e, consumoDiario: riesgos.get(e.codigo)?.consumoDiario ?? null, diasAlIngreso: riesgos.get(e.codigo)?.diasAlIngreso })),
+            existencias.map((e) => ({
+              ...e,
+              consumoDiario: riesgos.get(e.codigo)?.consumoDiario ?? null,
+              diasAlIngreso: riesgos.get(e.codigo)?.diasAlIngreso,
+              enCamino: enCamino.get(e.codigo)?.cantidad,
+              factor: datosUsuario.factores[e.codigo],
+            })),
             { ...parametros.valor, diasHabiles },
           )
         : null,
-    [parametros, existencias, hayConsumos, riesgos, diasHabiles],
+    [parametros, existencias, hayConsumos, riesgos, diasHabiles, enCamino, datosUsuario, traslados],
+  );
+  // Productos del pedido (o cubiertos) a los que se les descontó algo en camino, y las órdenes que lo traen.
+  const conCamino = useMemo(() => [...(calculado?.lineas ?? []), ...(calculado?.omitidos ?? [])].filter((x) => x.enCamino), [calculado]);
+  const ordenesEnCamino = useMemo(
+    () => [...new Set(conCamino.flatMap((x) => enCamino.get(x.codigo)?.traslados.map((t) => `${t.ordenSAP} (${t.unidad}, ${fecha(t.fecha)})`) ?? []))],
+    [conCamino, enCamino],
   );
   const lineas = useMemo(() => (calculado ? aplicarAjustes(calculado.lineas, ajustes) : []), [calculado, ajustes]);
   const resumen = resumenPedidoAldi(lineas);
@@ -121,6 +148,22 @@ export default function PedidoAldiPantalla() {
     );
   }
   const sesion = estado.sesion;
+  const factores = datosUsuario?.factores ?? {};
+
+  function cambiarFactor(codigo: string, factor: number | null, anterior: number | null) {
+    if (!uid) return;
+    const fallo = () => mostrar('No se pudo guardar el factor.', { tono: 'error' });
+    void guardarFactorAldi(uid, codigo, factor).catch(fallo);
+    // Con otro factor cambia lo calculado: el ajuste a mano de ese producto ya no vale.
+    setAjustes((a) => {
+      const resto = { ...a };
+      delete resto[codigo];
+      return resto;
+    });
+    mostrar(factor === null ? `Factor propio quitado de ${codigo}.` : `Factor propio de ${codigo}: × ${formatearNumero(factor)}.`, {
+      accion: { etiqueta: 'Deshacer', alPulsar: () => void guardarFactorAldi(uid, codigo, anterior).catch(fallo) },
+    });
+  }
   const emisor = () => ({ usuario: sesion.nombre, unidad: sesion.unidad ?? '', generadoEn: new Date() });
 
   function cambiarParametro(fn: () => void) {
@@ -158,8 +201,10 @@ export default function PedidoAldiPantalla() {
       </Link>
 
       <p className="text-sm text-text-muted">
-        Propuesta para reponer las existencias del 771: se repone hasta lo menor entre la cuota (el tope permitido) y el consumo del período × el factor, menos la existencia, hacia arriba a la UD entera. Los productos sin cuota que se consumen se calculan solo con el consumo. Tú la revisas y ajustas; el pedido se tramita en SIFA/SAP.
+        Propuesta para reponer las existencias del 771: se repone hasta lo menor entre la cuota (el tope permitido) y el consumo del período × el factor, menos la existencia y lo que viene en camino, hacia arriba a la UD entera sin pasar la cuota (un producto en 0 pide al menos 1). Los productos sin cuota que se consumen se calculan solo con el consumo. Tú la revisas y ajustas; el pedido se tramita en SIFA/SAP.
       </p>
+
+      <VentanaAldi uid={uid} feriados={feriados} />
 
       <section aria-label="Parámetros del pedido" className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
         <div className="flex flex-col gap-2">
@@ -244,7 +289,7 @@ export default function PedidoAldiPantalla() {
                 {resumen.productos} {resumen.productos === 1 ? 'producto' : 'productos'} a pedir · {etiquetaPeriodo(parametros.valor.dias)} · × {formatearNumero(parametros.valor.factor)}
               </p>
               <p className="text-xs text-text-muted">
-                Existencias del reporte de SIFA{fechaReporte ? ` del ${fecha(fechaReporte)}` : ''}. Omitidos: sin cuota ni consumo {calculado.sinCuota} · sin existencia en el reporte {calculado.sinExistencia} · sin movimiento (consumo 0) {calculado.sinMovimiento} · ya cubiertos {calculado.yaCubiertos}
+                Existencias del reporte de SIFA{fechaReporte ? ` del ${fecha(fechaReporte)}` : ''}. Omitidos: sin cuota ni consumo {calculado.sinCuota} · sin existencia en el reporte {calculado.sinExistencia} · sin movimiento (consumo 0) {calculado.sinMovimiento} · ya cubiertos {calculado.yaCubiertos}{calculado.porTope > 0 ? ` · pedir pasaría la cuota ${calculado.porTope}` : ''}
                 {resumen.ajustadas > 0 ? ` · ajustados a mano: ${resumen.ajustadas}` : ''}.
               </p>
             </Card>
@@ -276,6 +321,43 @@ export default function PedidoAldiPantalla() {
                   </details>
                 )}
               </section>
+            )}
+
+            {conCamino.length > 0 && (
+              <section aria-label="En camino" className="flex flex-col gap-1 rounded-2xl bg-surface p-3 text-xs text-text-muted">
+                <p className="text-sm text-text">
+                  <span className="font-semibold text-info">Se descontó lo que viene en camino</span> en {conCamino.length} {conCamino.length === 1 ? 'producto' : 'productos'}.
+                </p>
+                <p>Órdenes por recibir: {ordenesEnCamino.join(' · ')}.</p>
+                <p>
+                  Si alguna ya llegó o no va a llegar, actualízala en{' '}
+                  <Link href="/registros/traslados/" className="font-semibold text-accent">
+                    Traslados
+                  </Link>
+                  : mientras siga pendiente se pide menos.
+                </p>
+              </section>
+            )}
+
+            {Object.keys(factores).length > 0 && (
+              <details className="rounded-2xl bg-surface p-3 text-sm">
+                <summary className="min-h-11 cursor-pointer content-center font-semibold">Productos con factor propio ({Object.keys(factores).length})</summary>
+                <ul className="flex flex-col gap-1">
+                  {Object.entries(factores)
+                    .toSorted(([a], [b]) => a.localeCompare(b))
+                    .map(([codigo, f]) => (
+                      <li key={codigo} className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2">
+                        <span className="min-w-0">
+                          <span className="font-mono text-xs">{codigo}</span> · × {formatearNumero(f)}
+                          <span className="block truncate text-xs text-text-muted">{existencias.find((e) => e.codigo === codigo)?.descripcion ?? ''}</span>
+                        </span>
+                        <button type="button" onClick={() => cambiarFactor(codigo, null, f)} className="min-h-11 shrink-0 rounded-xl px-3 text-xs font-semibold text-accent">
+                          Quitar
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </details>
             )}
 
             <OmitidosAldi omitidos={calculado.omitidos} />
@@ -336,14 +418,17 @@ export default function PedidoAldiPantalla() {
                         {cantidad !== l.calculada && <span className="rounded-md bg-info/15 px-1.5 py-0.5 text-[10px] font-semibold text-info">Ajustado</span>}
                         {l.criterio === 'limitadaPorCuota' && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">Limitada por la cuota</span>}
                         {l.criterio === 'agotadoSinConsumo' && <span className="rounded-md bg-critical/15 px-1.5 py-0.5 text-[10px] font-semibold text-critical">En 0 sin consumo: revisar</span>}
+                        {l.pasaCuota && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">En 0: pide 1 aunque pase la cuota</span>}
                         {l.criterio === 'sinCuota' && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">Sin cuota</span>}
                         {l.criterio === 'sinConsumo' && <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">Sin consumo</span>}
                       </p>
                       <p className="truncate text-sm">{l.descripcion}</p>
                       {l.antesDelIngreso && <p className="rounded-md bg-critical/15 px-2 py-1 text-xs font-semibold text-critical">{textoFaltaAntes(l.antesDelIngreso)}</p>}
                       <p className="text-xs text-text-muted">
-                        Cuota {l.criterio === 'sinCuota' ? '—' : formatearNumero(deUnidadesBase(l.cuota, l.ud))} · hay {formatearNumero(deUnidadesBase(l.existencia, l.ud))} · consumo del período {l.consumo == null ? '—' : formatearNumero(deUnidadesBase(l.consumo, l.ud))} · objetivo {formatearNumero(deUnidadesBase(l.objetivo, l.ud))} · sugerido {l.calculada} {l.ud}
+                        Cuota {l.criterio === 'sinCuota' ? '—' : formatearNumero(deUnidadesBase(l.cuota, l.ud))} · hay {formatearNumero(deUnidadesBase(l.existencia, l.ud))}
+                        {l.enCamino ? ` · en camino ${formatearNumero(deUnidadesBase(l.enCamino, l.ud))}` : ''} · consumo del período {l.consumo == null ? '—' : formatearNumero(deUnidadesBase(l.consumo, l.ud))} · objetivo {formatearNumero(deUnidadesBase(l.objetivo, l.ud))} · sugerido {l.calculada} {l.ud}
                       </p>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <label className="flex items-center gap-2 text-sm">
                         <span className="text-xs text-text-muted">A pedir ({l.ud})</span>
                         <input
@@ -354,6 +439,16 @@ export default function PedidoAldiPantalla() {
                           className="min-h-11 w-28 rounded-xl bg-surface-2 px-3 text-right tabular-nums text-text"
                         />
                       </label>
+                      {l.criterio !== 'sinConsumo' && l.criterio !== 'agotadoSinConsumo' && (
+                        <FactorProducto
+                          codigo={l.codigo}
+                          propio={factores[l.codigo]}
+                          general={parametros.valor.factor}
+                          alGuardar={(f) => cambiarFactor(l.codigo, f, factores[l.codigo] ?? null)}
+                          alFallar={(mensaje) => mostrar(mensaje, { tono: 'error' })}
+                        />
+                      )}
+                      </div>
                     </li>
                   );
                 })}
