@@ -42,6 +42,18 @@ describe('cargasDeConsumo', () => {
   });
 });
 
+describe('cargas con período propio (consumos de bodega)', () => {
+  it('cuenta los días hábiles entre «desde» y «hasta», no desde el día 1 del mes', () => {
+    // Del 2 al 13 de noviembre de 2026: dos semanas hábiles (10) más el segundo sábado del mes (14) queda fuera.
+    expect(cargasDeConsumo([{ desde: '2026-11-02', periodo: '2026-11-13', cantidad: 900 }])).toEqual([{ cantidad: 900, diasHabiles: 10 }]);
+  });
+  it('seis meses de consumo dan un consumo diario cercano al promedio mensual ÷ 21', () => {
+    const [c] = cargasDeConsumo([{ desde: '2026-05-30', periodo: '2026-11-30', cantidad: 2_095_000 }]);
+    expect(c!.diasHabiles).toBeGreaterThan(125);
+    expect(c!.diasHabiles).toBeLessThan(140);
+  });
+});
+
 describe('analizarRiesgo', () => {
   // Reporte del jueves 12-nov-2026: 900 unidades en 9 días hábiles = 100 por día.
   // Faltan 2 días hábiles (vie 13 y sáb 14, segundo sábado) para el ingreso.

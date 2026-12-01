@@ -407,6 +407,42 @@ La primera versión (PR 26) usaba `cuota × factor × (días ÷ 30) − existenc
 ### Pendiente nuevo: sugerir ajustar las cuotas (idea de la persona usuaria, 2026-11-21)
 Algunas cuotas pueden estar desactualizadas. Con el tiempo (**unos 3 meses** de cargas de consumo) Stocky debería **sugerir ajustar la cuota** de un producto según su consumo. Es solo una sugerencia: la cuota se cambia en SIFA. Por diseñar con la persona usuaria (cuánta diferencia entre cuota y consumo justifica sugerir, subir y bajar, cómo se muestra y si Chango la menciona). Las líneas «limitadas por la cuota» del pedido ya son la primera señal. Requiere leer más de las últimas 4 cargas de consumo (hoy el riesgo solo lee esas).
 
+## 2026-11-30 · Pedido al ALDI: aviso de lo que no llega al próximo ingreso
+
+**Motivo:** evitar el desabasto. El pedido se recibe cerca del segundo sábado, y una parte de los productos se acaba antes: con los datos del 30/11, 105.
+
+- **Regla:** con consumo, si la existencia no cubre *consumo diario × días hábiles hasta el próximo ingreso* (los mismos que usa el riesgo, medidos a la fecha del reporte de existencias). Es la condición de A3, incluyendo los que ya están en 0.
+- **No cambia ninguna cantidad:** esta compra no llega a tiempo; el aviso dice que se gestione un pedido extraordinario o un traslado.
+- **También avisa lo que no va en el pedido:** productos cubiertos por una cuota muy baja y líneas puestas en 0.
+- **Dónde:** tarjeta con filtro «por urgencia» y marca en cada línea; en PDF y Excel, «URGENTE» en la nota y el resumen con los que quedan fuera. Se guarda con el pedido (los que quedan fuera no se guardan en el historial).
+- **Pruebas:** la condición, sus bordes, el texto y el reporte. **La pantalla no se probó en el navegador.**
+
+## 2026-11-30 · Reporte de existencias por lote (`Rpt_SIFA066`)
+
+**Motivo:** en la muestra del 30/11, `Rpt_VenceBodega` recortaba 136 números de lote a 7 caracteres y no traía 2 lotes (uno vencido el 30/07/2026 con existencia). `Rpt_SIFA066` cuadra exacto con las existencias en los 434 productos.
+
+- **Lector** (`lib/pdf/existenciasLote.ts`): produce lo mismo que el de vencimientos, así que usa la misma revisión y guardado (tipo de importación `lotesVencimientos`). La fecha del encabezado viene como mes/día/año; los vencimientos, como día/mes/año.
+- **Control:** los lotes de cada producto deben sumar su «Total por Lotes» y los productos leídos deben ser la «Cantidad de Productos»; si no, **no se guarda**. Que SIFA muestre otra «existencia real» solo se avisa.
+- **Sin valor en colones:** se guarda 0 (hoy ninguna pantalla muestra el valor del lote).
+- **Mismo lote, número recortado o completo** (`alinearLotes`): mismo producto y vencimiento y el recortado de 7 caracteres es el inicio del completo. El lote guardado pasa a su número completo conservando ingreso, gestión y estado (se borra el documento viejo), sin figurar como salido ni nuevo ni registrarse otra vez como vencido. Si SIFA había juntado varios, la cantidad se reparte en proporción.
+- **Los dos reportes siguen valiendo**, pero al cargar el de vencimientos sobre lotes completos se avisa que puede dar por agotados lotes que no trae; los recortados que podrían ser varios no se adivinan.
+- **Pruebas:** el lector y la alineación. Con los PDF reales: 533 lotes, 434 productos cuadrados con las existencias; pasar de los lotes recortados reconoce 136, deja 531 sin cambio, agrega los 2 que faltaban y no saca ninguno. **Las pantallas no se probaron en el navegador.**
+
+## 2026-11-30 · Reporte de consumos de bodega y productos sin cuota en el Pedido al ALDI
+
+**Meta de la persona usuaria:** alimentar a Stocky con PDF para actualizar existencias y vencimientos y analizar el consumo para el pedido mensual (el siguiente se hace el **03/12** y se recibe cerca del **12/12**). Prioridad: que nada quede en 0 y que nada se venza.
+
+- **Lector nuevo:** `Rpt_Bod0001` «Reporte de consumos de bodega» (`lib/pdf/consumos.ts`). Es el reporte de consumo que usa el 771; trae el período («Desde … hasta …», el recibido cubre 6 meses), lo despachado y el promedio. No trae total, así que se revisa que todas las filas usen el mismo divisor entre despachado y promedio.
+- **Sin UD:** la cantidad se convierte con la UD del reporte de existencias (se importa primero). Lo que no esté en las existencias no se guarda y se muestra en la vista previa.
+- **Cálculo:** consumo diario = despachado ÷ días hábiles entre «desde» y «hasta» (no se usa el promedio impreso). «Productos en despacho» sigue valiendo como «mes en curso». La media móvil sigue siendo de las últimas 4 cargas, de cualquiera de los dos tipos.
+- **Guardado:** solo consumos (las existencias no se tocan). El id sale del período, así que cargar el mismo período reemplaza la carga. Se revisan las últimas 60 importaciones (antes 16) para encontrar las cargas de consumo.
+- **Pedido al ALDI, productos sin cuota (decisión de la persona usuaria):** si registran consumo **entran** al pedido (se piden por otras vías, pero lo ideal es incluirlos): objetivo = consumo del período × factor, sin tope, marcados «sin cuota». Sin cuota y sin consumo siguen omitidos. Incluye suministros, no solo medicamentos. Esto amplía la regla de CLAUDE.md §1 y del PRD (la cuota es el tope **cuando existe**); esos documentos no se editaron.
+- **En 0, con cuota y sin consumo (decisión de la persona usuaria):** entran hasta la cuota, **marcados para revisar** (consumo en cero o sin dato): código subrayado, borde y etiqueta en pantalla, filtro «Ver solo estos», y fila en gris con nota «REVISAR» en PDF y Excel.
+- **Sin cambios:** con existencia, el consumo en cero no se pide; sin dato de consumo se repone hasta la cuota.
+- **Limitaciones:** un promedio de 6 meses subestima a los productos que estuvieron agotados y no muestra temporadas. El objetivo no suma lo que se consume entre el pedido y el ingreso; ese margen lo da el factor.
+- **Pendiente:** lector de `Rpt_SIFA066` «Existencias por Lotes de vencimiento»: en la muestra del 30/11 cuadra exacto con las existencias, mientras `Rpt_VenceBodega` recorta el número de lote a 7 caracteres y omite 2 lotes (uno ya vencido).
+- **Pruebas:** el lector (formatos de código, repetidos, negativos, líneas no leídas, período inválido), la conversión con UD, los días hábiles del período y los productos sin cuota. Con el PDF real: 512 productos, sin advertencias y todos en las existencias. **Las pantallas no se probaron en el navegador.**
+
 ## 2026-11-21 · Entrega de los reportes en el celular: compartir, abrir y descargar
 
 **Problema (la persona usuaria, en Safari de iPhone, sin instalar la app):** los reportes se generaban pero no aparecía forma de descargarlos. La descarga era un enlace oculto con `download`, disparado **después** de generar el archivo (ya sin el toque directo) y con solo un aviso «PDF generado»; Safari de iPhone a menudo ignora eso o lo abre sin avisar, y no hay un diálogo de descarga como en computadora.

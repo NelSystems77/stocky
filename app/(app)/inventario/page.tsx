@@ -166,7 +166,7 @@ export default function Inventario() {
           {filtro === 'riesgo' && (
             <p className="rounded-2xl bg-surface p-3 text-xs text-text-muted">
               {hayConsumos === false
-                ? 'Para calcular el riesgo importa el reporte «Productos en despacho» (trae el consumo).'
+                ? 'Para calcular el riesgo importa el reporte de consumos de bodega.'
                 : 'Crítico: la existencia no alcanza hasta el próximo ingreso. En riesgo: alcanza, pero con pocos días de sobra. Se mide al día del último reporte, con el consumo diario promedio de las últimas 4 cargas.'}
             </p>
           )}

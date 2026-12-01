@@ -201,7 +201,7 @@ export default function Reportes() {
           ) : (
             <>
               {hayConsumos === false && (
-                <p className="text-xs text-warning">Sin consumos cargados solo se listan los bajos. Importa «Productos en despacho» para incluir el riesgo.</p>
+                <p className="text-xs text-warning">Sin consumos cargados solo se listan los bajos. Importa el reporte de consumos de bodega para incluir el riesgo.</p>
               )}
               <BotonesExportar armar={armarBajosRiesgo} deshabilitado={hayConsumos === undefined} />
             </>

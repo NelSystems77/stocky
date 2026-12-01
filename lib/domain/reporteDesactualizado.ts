@@ -5,7 +5,7 @@ import type { FechaISO } from './types';
 export const DIAS_A8 = 8;
 
 export type EstadoConsumos =
-  /** Nunca se cargó el reporte «Productos en despacho». */
+  /** Nunca se cargó un reporte de consumos. */
   | { tipo: 'sinCarga' }
   | { tipo: 'alDia'; dias: number }
   /** Más de `DIAS_A8` días desde la última carga: alerta A8. */
@@ -18,7 +18,7 @@ export function diasDesde(ultimaCarga: FechaISO, hoy: FechaISO): number {
 }
 
 /**
- * Estado de los consumos según la fecha del reporte «Productos en despacho» más reciente (`null` = nunca se cargó).
+ * Estado de los consumos según la fecha del reporte de consumos más reciente (`null` = nunca se cargó).
  * Exactamente 8 días todavía está al día: la alerta salta con más de 8.
  */
 export function estadoConsumos(ultimaCarga: FechaISO | null, hoy: FechaISO): EstadoConsumos {

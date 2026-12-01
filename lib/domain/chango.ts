@@ -100,7 +100,8 @@ const PALABRAS_VACIAS = new Set([
   'ingreso', 'riesgo', 'agotado', 'agotados', 'traslado', 'traslados', 'pendientes', 'pendiente', 'resume', 'resumen', 'dime', 'dame', 'puedes', 'favor', 'hoy',
 ]);
 
-const CODIGO = /\b\d{1,3}-?\d{2}-?\d{4}\b/g;
+/** `X-XX-XX-XXXX` va primero: si no, de `1-10-16-0010` solo se tomaría `10-16-0010`. */
+const CODIGO = /\b(?:\d-\d{2}-\d{2}-\d{4}|\d{1,3}-?\d{2}-?\d{4})\b/g;
 
 /** Los productos del reporte que la pregunta nombra (por código o por palabras de la descripción), los más afines primero. */
 export function seleccionarProductos(pregunta: string, productos: readonly ProductoChango[], max = MAX_PRODUCTOS_PREGUNTA): ProductoChango[] {

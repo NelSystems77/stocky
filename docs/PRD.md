@@ -1,6 +1,6 @@
 # Stocky — PRD (NelSystems)
 
-Nov 15, 2026 · @Nelson · **actualizado el 2026-11-21** con lo construido y decidido desde entonces (módulos M11 y M12, requisitos nuevos y el estado de las fases)
+Nov 15, 2026 · @Nelson · **actualizado el 2026-11-30** con lo construido y decidido desde entonces (módulos M11 y M12, lectores de consumos y de lotes, requisitos nuevos y el estado de las fases)
 
 > Copia del PRD que vivía en Claude Docs (https://claude.ai/artifact/4bywc9xohxQk26aLNApu3x); **desde el 2026-11-21 esta copia del repositorio es la vigente** y la del documento original puede ir atrás. Es la fuente de verdad de **qué** construir; `CLAUDE.md` define **cómo**. Se omitió el bloque con la configuración web de Firebase: va en `.env.local` (ver `CLAUDE.md` §3).
 
@@ -136,14 +136,16 @@ Doce módulos alimentados por un mismo consolidado por código; cada requisito l
 ### M1. Importación de reportes y catálogo
 
 - **RF-1.1** Importar PDF de SIFA arrastrando el archivo (PC) o eligiéndolo (celular).
-- **RF-1.2** Detectar el tipo de reporte por su encabezado (por ejemplo `Rpt_ExistenciasDespacho`, despacho 771 o 772) y sus columnas, aunque varíen: CODIGO, UD, DESCRIPCION, CUOTA, Cuota Mínima, EXISTENCIA, lote, vencimiento, consumo.
+- **RF-1.2** Detectar el tipo de reporte por su encabezado, despacho 771 o 772, y sus columnas, aunque varíen. Reportes reconocidos: existencias de despacho (`Rpt_ExistenciasDespacho`), consumos de bodega (`Rpt_Bod0001`), existencias por lote (`Rpt_SIFA066`), vencimientos por lote (`Rpt_VenceBodega`) y productos en despacho (`RptSIFA032`).
 - **RF-1.3** Reconocer códigos con formato X-XX-XX-XXXX o XXX-XX-XXXX (ejemplo: 110-16-0010).
 - **RF-1.4** Convertir unidades según UD: CN = cientos (1.5 = 150 unidades); FC, TR, tubo, ampolla, frasco se guardan como unidad propia. Tabla de UD editable.
 - **RF-1.5** Catálogo base: los códigos de aprendiendoCodigos. Un código nuevo en un reporte se agrega solo y se marca "nuevo".
 - **RF-1.6** Vista previa antes de guardar: filas leídas, códigos nuevos, filas dudosas para revisar.
 - **RF-1.7** Consolidado por código y por usuario: cuota, cuota mínima, existencia, lotes con vencimiento, consumo e historial de importaciones.
 - **RF-1.9** Historial de ingresos por lote: cada vez que entra mercadería (normalmente el segundo sábado) se conserva, por producto, el lote, su vencimiento, la cantidad que ingresó y la fecha de ingreso. Los ingresos de meses anteriores no se borran al cargar un reporte nuevo: un producto puede tener varios lotes vivos de ingresos distintos, y el consumo se asigna primero a lo que vence antes. Cada ingreso nuevo se suma al historial, aunque el lote ya exista con otro ingreso.
-- **RF-1.10** Elegir qué reporte se sube: *Detectar solo* (por defecto), existencias de despacho, productos en despacho (consumos) o lotes y vencimientos. Si la persona elige un tipo y el PDF es de otro, no se guarda nada y se le avisa; un PDF no reconocido nunca pasa.
+- **RF-1.10** Elegir qué reporte se sube: *Detectar solo* (por defecto) o uno de los cinco de RF-1.2. Si la persona elige un tipo y el PDF es de otro, no se guarda nada y se le avisa; un PDF no reconocido nunca pasa.
+- **RF-1.11** **Consumos de bodega:** trae el período («desde» y «hasta») y lo despachado, sin UD; la UD se toma de las existencias (se importan primero) y lo que no esté en ellas se muestra y no se guarda. Solo guarda consumos; cargar el mismo período lo reemplaza.
+- **RF-1.12** **Existencias por lote** (preferido para lotes): número de lote completo. No se guarda si los lotes leídos no suman el total de cada producto o faltan productos. El mismo lote con el número recortado (reporte de vencimientos) o completo se reconoce como uno solo y conserva su historial.
 - **RF-1.8** Ciclo de reportes: el reporte de existencias con lotes y vencimientos se carga **cada tercer jueves del mes** (configurable). **15 días después** (o el siguiente día laborable) Stocky recuerda cargar un reporte de existencias para ajustar lo proyectado (RF-2.6). Los consumos se siguen cargando según su recordatorio propio.
 
 ### M2. Vencimientos
@@ -234,12 +236,13 @@ La persona cuenta físicamente los productos y Stocky compara lo contado con la 
 Propuesta para reponer las existencias del 771 con el ALDI, cada mes o cada tantos días. **Es una propuesta:** la persona la revisa y ajusta, y el pedido se tramita en SIFA/SAP (Stocky no escribe en ellos). Se llega desde Inventario.
 
 - **RF-12.1** Parámetros: **factor** de seguridad (1.25, 1.5, 2 u otro, entre 0 y 10; uno por pedido) y **período** que cubre (mensual = 30 días, 15 días u otro, de 1 a 90).
-- **RF-12.2** **La cuota es el tope** (lo máximo permitido en existencia). Objetivo = lo menor entre la cuota y *(consumo del período × factor)*; a pedir = objetivo − existencia, **redondeado hacia arriba a la UD entera**; nunca negativo. El consumo del período = consumo diario (el mismo del riesgo de agotamiento) × días hábiles del período.
-- **RF-12.3** Sin consumo cargado: se repone **hasta la cuota** y la línea se marca. Consumo cero: no se pide. Si consumo × factor pasa de la cuota, la línea se marca **«limitada por la cuota»** (posible cuota desactualizada).
-- **RF-12.4** Entran los productos con cuota mayor que 0 y existencia en el reporte que tengan algo que reponer; una **lista desplegable** muestra los que no entraron y por qué (sin cuota, ya cubiertos, sin movimiento, sin existencia en el reporte), con su cuota y existencia.
+- **RF-12.2** **La cuota, cuando existe, es el tope** (lo máximo permitido en existencia). Objetivo = lo menor entre la cuota y *(consumo del período × factor)*; a pedir = objetivo − existencia, **redondeado hacia arriba a la UD entera**; nunca negativo. El consumo del período = consumo diario (el mismo del riesgo de agotamiento) × días hábiles del período. Un producto **sin cuota que registra consumo** también entra (2026-11-30): objetivo = consumo del período × factor, marcado «sin cuota».
+- **RF-12.3** Sin consumo cargado: se repone **hasta la cuota** y la línea se marca. Consumo cero con existencia: no se pide. **En 0, con cuota y sin consumo** (cero o sin dato): entra hasta la cuota, **marcado para revisar** (distintivo en pantalla, fila en gris y nota en PDF y Excel). Si consumo × factor pasa de la cuota, la línea se marca **«limitada por la cuota»** (posible cuota desactualizada).
+- **RF-12.4** Entran los productos con existencia en el reporte que tengan algo que reponer según RF-12.2 y RF-12.3; una **lista desplegable** muestra los que no entraron y por qué (sin cuota ni consumo, ya cubiertos, sin movimiento, sin existencia en el reporte), con su cuota y existencia.
 - **RF-12.5** Cada cantidad se puede **ajustar a mano** (entero; 0 saca la línea) conservando lo sugerido; cambiar el factor o el período descarta los ajustes.
 - **RF-12.6** **Historial** de pedidos guardados (fecha, factor, período, fecha del reporte de SIFA y líneas); no se editan, se exportan o se borran con Deshacer. Exporta a PDF y Excel.
-- **RF-12.7** *(pendiente)* **Sugerir ajustar las cuotas** con unos 3 meses de consumos: Stocky solo sugiere, la cuota se cambia en SIFA. Las líneas «limitadas por la cuota» son la primera señal. *(Pendiente)* factor por producto y descontar lo que ya viene en camino.
+- **RF-12.7** *(pendiente)* **Sugerir ajustar las cuotas** a partir de los consumos: Stocky solo sugiere, la cuota se cambia en SIFA. Las líneas «limitadas por la cuota» son la primera señal. *(Pendiente)* factor por producto y descontar lo que ya viene en camino.
+- **RF-12.8** **No llega al próximo ingreso** (2026-11-30): se avisa, por urgencia, cada producto cuya existencia no cubre el consumo hasta el ingreso, también si no va en el pedido. El aviso no cambia cantidades: se gestiona un pedido extraordinario o un traslado.
 
 ## 6. Reglas de alertas y notificaciones
 
@@ -247,7 +250,7 @@ Todas las alertas salen de dos números por producto: el consumo diario promedio
 
 **Cálculos base**
 
-- Consumo diario promedio = consumo del período ÷ días hábiles del período (media móvil de las últimas 4 cargas semanales; luego mensual).
+- Consumo diario promedio = consumo del período ÷ días hábiles del período (media móvil de las últimas 4 cargas). El período es el que declara el reporte de consumos de bodega; en «Productos en despacho», el mes en curso hasta la fecha del reporte.
 - Días de cobertura = existencia en unidades ÷ consumo diario promedio.
 - Días al próximo ingreso = días hasta el segundo sábado del mes siguiente (o del actual si aún no pasó).
 - Sin consumo registrado: no se calcula riesgo por rotación y la alerta lo indica ("sin datos de consumo").
@@ -291,7 +294,7 @@ El reporte estrella es el Resumen mensual de labores en PDF; los demás salen en
 | Bajos y riesgo | Al día | PDF y Excel | Productos en A3, A4 y A5 |
 | Ubicaciones | Al día | PDF | Mapa y contenido por espacio, para imprimir y pegar |
 | Conteo físico | Al día (por conteo) | PDF y Excel | Código, descripción, UD, SIFA, contado, diferencia y observación; filas con diferencia en gris |
-| Pedido al ALDI | Al día (por pedido) | PDF y Excel | Código, descripción, UD, cuota, existencia, consumo del período, objetivo, a pedir y nota |
+| Pedido al ALDI | Al día (por pedido) | PDF y Excel | Código, descripción, UD, cuota, existencia, consumo del período, objetivo, a pedir y nota (urgente, para revisar, sin cuota, limitada por la cuota); filas en gris las que hay que revisar |
 
 El resumen mensual se genera solo el último día hábil del mes y queda listo para descargar; Chango IA puede añadirle una nota de análisis opcional.
 
@@ -328,6 +331,8 @@ Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky; 
 
 **Funcionamiento.** La app arma un contexto compacto (alertas, consolidado resumido, tareas, registros del período) y lo envía a una Cloud Function que llama a Gemini.
 
+**Historial (2026-11-22).** El panel muestra las últimas 100 consultas, agrupadas por día, con su respuesta y «Preguntar de nuevo». Es de solo lectura; cada consulta se borra sola a los 90 días (política TTL de Firestore).
+
 **Cuota gratuita.** La función prueba primero Gemini Flash y, si se agota la cuota, pasa a Flash-Lite. Si ambas se agotan, Chango IA avisa que vuelve mañana y el resto de la app sigue igual. Se usa una sola API key; múltiples cuentas para multiplicar la cuota violan los términos de Google.
 
 **Privacidad.** En el plan gratuito Google puede usar los datos enviados para mejorar sus productos; como solo viajan datos de medicamentos y operación, se considera aceptable.
@@ -347,7 +352,7 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Importaciones | `usuarios/{uid}/importaciones/{id}` | tipoReporte, fechaReporte, archivo, filas, codigosNuevos |
 | Existencias | `usuarios/{uid}/existencias/{codigo}` | cuota, cuotaMinima, existencia, consumoDiario, cobertura, nivelRiesgo, actualizadoEn |
 | Lotes | `usuarios/{uid}/lotes/{id}` | codigo, lote, vence, cantidad (existencia actual del lote), cantidadIngresada, fechaIngreso, coberturaLote, estado (activo, gestionado, vencido) |
-| Consumos | `usuarios/{uid}/consumos/{id}` | codigo, periodo, cantidad |
+| Consumos | `usuarios/{uid}/consumos/{id}` | codigo, desde (opcional), periodo (último día), cantidad (unidades base), importacionId |
 | Agotados | `usuarios/{uid}/agotados/{id}` | codigo, fechaAgotado, fechaIngreso, origen (detectado o manual), notas |
 | Espacios | `usuarios/{uid}/espacios/{id}` | tipo (estante, tarima, sobre tarima), nombre, fila, posicionMapa, qr |
 | Ubicaciones | `usuarios/{uid}/ubicaciones/{id}` | codigo, lugar (texto libre) o espacioId (cuando exista el mapa), desde, hasta (vacío = vigente), confirmadaEn |
@@ -357,9 +362,9 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Preconteo | `usuarios/{uid}/preconteos/{id}` | fecha, codigo, cajas, unidades, presentacion, recibidoCompleto, diferencia |
 | Traslados | `usuarios/{uid}/traslados/{id}` | ordenSAP, tipo, unidad, items [codigo, cantidad, recibida (opcional, solo recepciones)], estado, enSAP, enSIFA |
 | Dañados | `usuarios/{uid}/danados/{id}` | fecha, codigo, lote, cantidad, motivo, fotoUrl |
-| Chango IA | `usuarios/{uid}/chango/{id}` | pregunta, respuesta, modelo, fecha |
+| Chango IA | `usuarios/{uid}/changoIA/{id}` | pregunta, respuesta, modelo, fecha, expiraEn (la escribe solo la Function) |
 | Conteos físicos | `usuarios/{uid}/conteos/{id}` y `.../lineas/{codigo}` | fecha, fechaReporteSifa, alcance, **foto** de SIFA congelada (codigo → descripcion, ud, sifa); cada línea: contado (unidades base), observacion, fueraDeSifa. Solo 771; la foto no se edita |
-| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad]. Solo 771; no se edita |
+| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad, antesDelIngreso (opcional)]. Solo 771; no se edita |
 
 Los campos calculados (cobertura, nivelRiesgo) se recalculan en cada importación, para que la pantalla Hoy cargue sin hacer cálculos.
 
@@ -391,18 +396,18 @@ Modo oscuro inmersivo por defecto, con el color reservado para lo urgente: si al
 
 ## 11. Pendientes por confirmar y fases
 
-Estado al 2026-11-21: las fases 1 a 3 están construidas; las definiciones que siguen abiertas se marcan abajo.
+Estado al 2026-11-30: las fases 1 a 3 están construidas; las definiciones que siguen abiertas se marcan abajo.
 
 **Por confirmar**
 
 - [x] Día de envío a V y confirmación de R, C y Z (decidido el 2026-11-20: R lunes y último jueves, C martes, V y Z miércoles; ver `docs/decisiones.md`).
 - [ ] Cantidad y nombres de estantes, tarimas y filas del 771, para dibujar el mapa.
 - [x] PDF reales de **existencias** y de **lotes y vencimientos** (recibidos el 2026-11-20; los lectores están hechos y probados con ellos).
-- [ ] PDF real de **consumos** («Productos en despacho»), para el riesgo y el pedido al ALDI con datos reales.
+- [x] PDF real de **consumos** (recibido el 2026-11-30: «Reporte de consumos de bodega», 6 meses) y de **existencias por lote**; los lectores están hechos y probados con ellos.
 - [ ] Lista completa de códigos UD (CN, FC, TR, tubo, ampolla, frasco…) y su factor.
 - [ ] Aceptar el plan Blaze de Firebase para notificaciones programadas y Chango IA (las Functions ya lo usan: confirmar).
-- [ ] **Chango IA:** Google devuelve que el plan gratuito no está disponible para el proyecto de la clave (y el prepago está sin créditos). Decidir entre cargar un crédito pequeño o dejarlo apagado.
-- [ ] **Pedido al ALDI:** qué hacer con los productos sin cuota (en la primera prueba, 568 de 1 039): revisar la lista de omitidos y decidir si se incluyen los que tienen consumo o los que están en 0.
+- [x] **Chango IA:** responde desde el 2026-11-22 con una clave nueva.
+- [x] **Pedido al ALDI, productos sin cuota** (decidido el 2026-11-30): entran los que registran consumo; ver RF-12.2 y RF-12.3.
 - [ ] **Sugerir ajustar cuotas** (RF-12.7): diseñar con la persona usuaria cuánta diferencia entre cuota y consumo justifica sugerir y cómo se muestra.
 - [x] Origen de «Vencidos» (RF-2.5): del reporte de lotes y vencimientos **y** a mano (decidido el 2026-11-16).
 
@@ -411,7 +416,7 @@ Estado al 2026-11-21: las fases 1 a 3 están construidas; las definiciones que s
 1. **Fase 1, base** *(hecha)*: splash, login, SuperAdmin, catálogo, importación de PDF, consolidado, pantalla Hoy, tareas y agenda con notificaciones, modo offline.
 2. **Fase 2, alertas** *(hecha, con A8)*: vencimientos (A1, A2), riesgo y bajos (A3–A5), agotados, agenda de pedidos y envíos a puestos.
 3. **Fase 3, registros** *(hecha; falta que el resumen mensual se genere solo el último día hábil)*: preconteo, traslados con orden SAP, dañados y reportes PDF/Excel con resumen mensual.
-4. **Fase 4, almacén e IA** *(a medias: Chango IA está construido pero sin responder por la facturación de Google; el mapa de espacios con QR y la reubicación del mes están pendientes, a la espera de los estantes y tarimas del 771)*: mapa de espacios con QR, reubicación del mes y Chango IA.
+4. **Fase 4, almacén e IA** *(a medias: Chango IA está construido y responde; el mapa de espacios con QR y la reubicación del mes están pendientes, a la espera de los estantes y tarimas del 771)*: mapa de espacios con QR, reubicación del mes y Chango IA.
 5. **Fase 5, mejoras** *(pendiente)*: acciones por voz en Chango IA, paso a carga mensual de consumos, más funciones para el 772.
 
 **Fuera de las fases originales, a pedido de la persona usuaria (2026-11-21):** conteo físico contra SIFA (M11) y pedido al ALDI (M12), ya construidos.

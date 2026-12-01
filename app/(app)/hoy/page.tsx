@@ -39,6 +39,7 @@ function saludo(ahora: Date): string {
 const ETIQUETA_TIPO = {
   existenciasDespacho: 'Existencias de despacho',
   productosEnDespacho: 'Productos en despacho',
+  consumosBodega: 'Consumos de bodega',
   lotesVencimientos: 'Lotes y vencimientos',
 } as const;
 
@@ -49,7 +50,7 @@ export default function Hoy() {
   const [existencias, setExistencias] = useState<Existencia[] | undefined>(undefined);
   const [traslados, setTraslados] = useState<RegistroTraslado[] | undefined>(undefined);
   const [entregas, setEntregas] = useState<RegistroPreconteo[] | undefined>(undefined);
-  // `undefined` = cargando; `null` = nunca se cargó el reporte «Productos en despacho».
+  // `undefined` = cargando; `null` = nunca se cargó un reporte de consumos.
   const [ultimaCargaConsumos, setUltimaCargaConsumos] = useState<string | null | undefined>(undefined);
   const uid = estado.fase === 'listo' ? estado.sesion.uid : null;
   const es771 = estado.fase === 'listo' && (estado.sesion.unidad === '771' || estado.sesion.rol === 'superadmin');

@@ -12,7 +12,7 @@ import type { FechaISO } from '@/lib/domain/types';
 export interface EstadoRiesgo {
   /** Riesgo por código de producto. */
   riesgos: Map<string, AnalisisRiesgo>;
-  /** `undefined` mientras carga; `false` si no hay ninguna carga del reporte «Productos en despacho». */
+  /** `undefined` mientras carga; `false` si no hay ninguna carga de consumos. */
   hayConsumos: boolean | undefined;
 }
 
