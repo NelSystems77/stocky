@@ -3,10 +3,12 @@ import { detectarTipoArchivo, resolverTipoArchivo } from './tipoArchivo';
 
 const EXISTENCIAS = ['Fecha: 12/11/2026', 'Rpt_ExistenciasDespacho.rpt', 'Reporte de existencias de Despacho 771'];
 const CONSUMOS = ['CAJA COSTARRICENSE DE SEGURO SOCIAL Fecha: 01/11/2024', 'Reporte de Productos en Despacho RptSIFA032.rpt'];
+const BODEGA = ['Fecha 30-nov-2026', 'Rpt_Bod0001.rp', 'Reporte de consumos de bodega'];
 const LOTES = ['Fecha: 20/11/2026', 'Rpt_VenceBodega.rpt', 'Reporte por lotes próximos a vencer'];
 
 describe('detectarTipoArchivo', () => {
-  it('reconoce los tres reportes por su encabezado', () => {
+  it('reconoce los cuatro reportes por su encabezado', () => {
+    expect(detectarTipoArchivo(BODEGA)).toBe('consumosBodega');
     expect(detectarTipoArchivo(EXISTENCIAS)).toBe('existenciasDespacho');
     expect(detectarTipoArchivo(CONSUMOS)).toBe('productosEnDespacho');
     expect(detectarTipoArchivo(LOTES)).toBe('lotesVencimientos');

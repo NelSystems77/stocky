@@ -4,6 +4,7 @@ import { FileUp } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type DragEvent } from 'react';
 import { VistaPrevia } from '@/components/importar/VistaPrevia';
+import { VistaPreviaConsumos } from '@/components/importar/VistaPreviaConsumos';
 import { VistaPreviaLotes } from '@/components/importar/VistaPreviaLotes';
 import { Pantalla } from '@/components/layout/Pantalla';
 import { Button } from '@/components/ui/Button';
@@ -12,13 +13,15 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { consolidarFilas, separarNuevos, validarDespacho, type ProductoConsolidado } from '@/lib/domain/consolidado';
 import { hoyCostaRica } from '@/lib/domain/calendario';
+import { consumosEnBase } from '@/lib/domain/consumo';
 import { TABLA_UD_INICIAL } from '@/lib/domain/unidades';
 import { crearCodigosCatalogo, leerCodigosCatalogo } from '@/lib/db/catalogo';
 import { leerExistencias } from '@/lib/db/existencias';
-import { guardarImportacion } from '@/lib/db/importaciones';
+import { guardarCargaConsumos, guardarImportacion } from '@/lib/db/importaciones';
 import { guardarCargaLotes, leerLotes } from '@/lib/db/lotes';
 import { lotesDesdeFilas, revisarCarga, type Lote, type LoteGuardado, type RevisionLotes } from '@/lib/domain/lotes';
 import { useEstadoSync } from '@/lib/db/sync';
+import { parsearConsumos, type ResultadoConsumos } from '@/lib/pdf/consumos';
 import { leerPdfEnNavegador } from '@/lib/pdf/leerPdf';
 import { parsearLotes, type FilaLote, type ResultadoLotes } from '@/lib/pdf/lotes';
 import { parsearReporte } from '@/lib/pdf/parser';
@@ -50,10 +53,21 @@ interface PreviaLotes {
   bloqueo: string | null;
 }
 
+interface PreviaConsumos {
+  archivo: string;
+  resultado: ResultadoConsumos;
+  /** Consumo de cada producto con existencias, en unidades base. */
+  consumos: ReturnType<typeof consumosEnBase>['consumos'];
+  /** Filas de productos que no están en las existencias: no se guardan. */
+  sinProducto: ResultadoConsumos['filas'];
+  bloqueo: string | null;
+}
+
 type Fase =
   | { tipo: 'inicio' }
   | { tipo: 'leyendo'; archivo: string }
   | { tipo: 'previa'; previa: Previa }
+  | { tipo: 'previaConsumos'; previa: PreviaConsumos }
   | { tipo: 'previaLotes'; previa: PreviaLotes }
   | { tipo: 'listo'; filas: number; unidad: 'productos' | 'lotes' };
 
@@ -94,6 +108,10 @@ export default function Importar() {
       }
       if (resolucion.tipo === 'lotesVencimientos') {
         await procesarLotes(archivo.name, lineas);
+        return;
+      }
+      if (resolucion.tipo === 'consumosBodega') {
+        await procesarConsumos(archivo.name, lineas);
         return;
       }
       const resultado = parsearReporte(lineas);
@@ -162,6 +180,33 @@ export default function Importar() {
       (revision.fecha.nivel === 'bloqueo' ? revision.fecha.mensaje : null);
     setRevisado(false);
     setFase({ tipo: 'previaLotes', previa: { archivo: nombre, resultado, lotes, anteriores, revision, dudosas, conNombreDeExistencias: partidas.length - dudosas.length, bloqueo } });
+  }
+
+  async function procesarConsumos(nombre: string, lineas: string[]) {
+    const resultado = parsearConsumos(lineas);
+    const bloqueoDespacho = validarDespacho(resultado.despacho, sesion.unidad, sesion.rol === 'superadmin')?.motivo ?? null;
+
+    // El reporte no trae la UD: sin las existencias no se puede convertir ninguna cantidad.
+    let existencias: Awaited<ReturnType<typeof leerExistencias>> = [];
+    try {
+      existencias = await leerExistencias(sesion.uid);
+    } catch {
+      existencias = [];
+    }
+    const { consumos, sinProducto } = consumosEnBase(resultado.filas, existencias, TABLA_UD_INICIAL);
+    const bloqueo =
+      bloqueoDespacho ??
+      (consumos.length === 0
+        ? 'Primero importa el reporte de existencias: este reporte no trae la UD de los productos y sin ella no puedo convertir las cantidades.'
+        : null);
+    setFase({ tipo: 'previaConsumos', previa: { archivo: nombre, resultado, consumos, sinProducto, bloqueo } });
+  }
+
+  function guardarConsumos(p: PreviaConsumos) {
+    const { confirmada } = guardarCargaConsumos({ uid: sesion.uid, desde: p.resultado.desde, hasta: p.resultado.hasta, archivo: p.archivo, consumos: p.consumos });
+    void confirmada.catch(() => mostrar('No se pudieron sincronizar los consumos con el servidor. Se reintentará.', { tono: 'error' }));
+    mostrar(online ? `Consumos guardados · ${p.consumos.length} productos.` : 'Guardado en este dispositivo. Se sincroniza al volver la conexión.', { tono: 'ok' });
+    setFase({ tipo: 'listo', filas: p.consumos.length, unidad: 'productos' });
   }
 
   function guardarLotes(p: PreviaLotes) {
@@ -268,7 +313,7 @@ export default function Importar() {
               {error}
             </p>
           )}
-          <p className="text-xs text-text-muted">Reportes reconocidos: existencias de despacho, productos en despacho y lotes y vencimientos.</p>
+          <p className="text-xs text-text-muted">Reportes reconocidos: existencias de despacho, consumos de bodega, lotes y vencimientos y productos en despacho. Los consumos usan la UD de las existencias: impórtalas primero.</p>
         </>
       )}
 
@@ -298,6 +343,25 @@ export default function Importar() {
             </Button>
             <Button className="flex-1" disabled={fase.previa.bloqueo !== null} onClick={() => guardar(fase.previa)}>
               Guardar
+            </Button>
+          </div>
+        </>
+      )}
+
+      {fase.tipo === 'previaConsumos' && (
+        <>
+          <VistaPreviaConsumos resultado={fase.previa.resultado} archivo={fase.previa.archivo} consumos={fase.previa.consumos} sinProducto={fase.previa.sinProducto} />
+          {fase.previa.bloqueo && (
+            <p role="alert" className="rounded-2xl bg-critical/10 p-3 text-sm text-critical">
+              {fase.previa.bloqueo}
+            </p>
+          )}
+          <div className="sticky bottom-20 flex gap-3 pr-18 lg:bottom-4">
+            <Button variante="secundario" className="flex-1" onClick={() => setFase({ tipo: 'inicio' })}>
+              Cancelar
+            </Button>
+            <Button className="flex-1" disabled={fase.previa.bloqueo !== null} onClick={() => guardarConsumos(fase.previa)}>
+              Guardar consumos
             </Button>
           </div>
         </>

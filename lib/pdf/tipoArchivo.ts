@@ -1,16 +1,18 @@
+import { esReporteConsumos } from './consumos';
 import { esReporteLotes } from './lotes';
 import { detectarTipoReporte } from './parser';
 import type { TipoReporte } from './tipos';
 
 /** Los reportes de SIFA que Stocky sabe leer. */
-export type TipoArchivo = TipoReporte | 'lotesVencimientos';
+export type TipoArchivo = TipoReporte | 'lotesVencimientos' | 'consumosBodega';
 
-export const TIPOS_ARCHIVO: readonly TipoArchivo[] = ['existenciasDespacho', 'productosEnDespacho', 'lotesVencimientos'];
+export const TIPOS_ARCHIVO: readonly TipoArchivo[] = ['existenciasDespacho', 'consumosBodega', 'lotesVencimientos', 'productosEnDespacho'];
 
 export const ETIQUETA_ARCHIVO: Record<TipoArchivo, string> = {
   existenciasDespacho: 'Existencias de despacho',
-  productosEnDespacho: 'Productos en despacho (consumos)',
+  consumosBodega: 'Consumos de bodega',
   lotesVencimientos: 'Lotes y vencimientos',
+  productosEnDespacho: 'Productos en despacho',
 };
 
 /** Lo que la persona elige en Importar: un tipo concreto o que Stocky lo detecte por el encabezado del PDF. */
@@ -19,6 +21,7 @@ export type EleccionArchivo = TipoArchivo | 'auto';
 /** Tipo de reporte según el encabezado del PDF; `null` si no se reconoce. */
 export function detectarTipoArchivo(lineas: readonly string[]): TipoArchivo | null {
   if (esReporteLotes(lineas)) return 'lotesVencimientos';
+  if (esReporteConsumos(lineas)) return 'consumosBodega';
   return detectarTipoReporte(lineas.join('\n'));
 }
 
@@ -32,7 +35,7 @@ export function resolverTipoArchivo(eleccion: EleccionArchivo, detectado: TipoAr
   if (detectado === null) {
     return {
       ok: false,
-      error: 'No reconozco este reporte. Sube el PDF de existencias de despacho, de productos en despacho o de lotes y vencimientos.',
+      error: 'No reconozco este reporte. Sube el PDF de existencias de despacho, de consumos de bodega, de lotes y vencimientos o de productos en despacho.',
     };
   }
   if (eleccion !== 'auto' && eleccion !== detectado) {

@@ -2,7 +2,7 @@ import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { hoyCostaRica } from './dominio/calendario.js';
 import { ultimaCargaLotes, type LoteGuardado } from './dominio/lotes.js';
-import { analizarRiesgo, type ConsumoImportado } from './dominio/riesgo.js';
+import { analizarRiesgo, IMPORTACIONES_A_REVISAR, TIPOS_CON_CONSUMO, type ConsumoImportado } from './dominio/riesgo.js';
 import {
   evaluarVencimientos,
   ingresosSinSumar,
@@ -30,17 +30,19 @@ const LoteDoc = z.object({
 
 const ExistenciaDoc = z.object({ codigo: z.string(), existencia: z.number().finite().optional(), actualizadoEn: z.instanceof(Timestamp) });
 
-/** Consumos de las últimas 4 cargas de «Productos en despacho», por código (igual que el cliente). */
+/** Consumos de las últimas 4 cargas con consumo, por código (igual que el cliente). */
 export async function consumosRecientes(db: Firestore, uid: string): Promise<Map<string, ConsumoImportado[]>> {
   const base = db.doc(`usuarios/${uid}`);
-  const imp = await base.collection('importaciones').orderBy('fechaReporte', 'desc').limit(16).get();
-  const ids = imp.docs.filter((d) => d.get('tipoReporte') === 'productosEnDespacho').slice(0, 4).map((d) => d.id);
+  const imp = await base.collection('importaciones').orderBy('fechaReporte', 'desc').limit(IMPORTACIONES_A_REVISAR).get();
+  const ids = imp.docs.filter((d) => TIPOS_CON_CONSUMO.includes(d.get('tipoReporte') as string)).slice(0, 4).map((d) => d.id);
   const mapa = new Map<string, ConsumoImportado[]>();
   if (ids.length === 0) return mapa;
   const snap = await base.collection('consumos').where('importacionId', 'in', ids).get();
   for (const d of snap.docs) {
-    const r = z.object({ codigo: z.string(), periodo: Fecha, cantidad: z.number().finite() }).safeParse(d.data());
-    if (r.success) mapa.set(r.data.codigo, [...(mapa.get(r.data.codigo) ?? []), { periodo: r.data.periodo, cantidad: r.data.cantidad }]);
+    const r = z.object({ codigo: z.string(), periodo: Fecha, desde: Fecha.optional(), cantidad: z.number().finite() }).safeParse(d.data());
+    if (!r.success) continue;
+    const { codigo, ...consumo } = r.data;
+    mapa.set(codigo, [...(mapa.get(codigo) ?? []), consumo]);
   }
   return mapa;
 }

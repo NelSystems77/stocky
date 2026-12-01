@@ -20,7 +20,7 @@ import { registrarEscritura } from './sync';
 const LOTE = 400;
 
 export const ImportacionSchema = z.object({
-  tipoReporte: z.enum(['existenciasDespacho', 'productosEnDespacho', 'lotesVencimientos']),
+  tipoReporte: z.enum(['existenciasDespacho', 'productosEnDespacho', 'lotesVencimientos', 'consumosBodega']),
   fechaReporte: z.instanceof(Timestamp),
   archivo: z.string(),
   filas: z.number().int(),
@@ -81,6 +81,47 @@ export function guardarImportacion(d: DatosImportacion): { id: string; confirmad
           cantidad: consumo,
         });
       }
+    }
+    pendientes.push(registrarEscritura(batch.commit()));
+  }
+  return { id, confirmada: Promise.all(pendientes).then(() => undefined) };
+}
+
+export interface DatosCargaConsumos {
+  uid: string;
+  desde: FechaISO;
+  hasta: FechaISO;
+  archivo: string;
+  /** Cantidad en unidades base consumida en todo el período. */
+  consumos: readonly { codigo: string; cantidad: number }[];
+}
+
+/**
+ * Guarda una carga del reporte de consumos de bodega. Solo escribe consumos: las existencias no se tocan.
+ * El id sale del período, así que cargar otra vez el mismo período reemplaza la carga y no cuenta doble en el promedio.
+ * No esperar la promesa en la UI (sin conexión queda pendiente hasta reconectar).
+ */
+export function guardarCargaConsumos(d: DatosCargaConsumos): { id: string; confirmada: Promise<void> } {
+  const db = firestore();
+  const id = `consumos_${d.desde}_${d.hasta}`;
+  const base = `usuarios/${d.uid}`;
+  const pendientes: Promise<void>[] = [];
+
+  for (let i = 0; i < d.consumos.length; i += LOTE) {
+    const batch = writeBatch(db);
+    if (i === 0) {
+      batch.set(doc(db, `${base}/importaciones/${id}`), {
+        tipoReporte: 'consumosBodega',
+        fechaReporte: fechaATimestamp(d.hasta),
+        archivo: d.archivo,
+        filas: d.consumos.length,
+        codigosNuevos: 0,
+        desde: d.desde,
+        creadoEn: serverTimestamp(),
+      });
+    }
+    for (const c of d.consumos.slice(i, i + LOTE)) {
+      batch.set(doc(db, `${base}/consumos/${id}_${c.codigo}`), { codigo: c.codigo, importacionId: id, desde: d.desde, periodo: d.hasta, cantidad: c.cantidad });
     }
     pendientes.push(registrarEscritura(batch.commit()));
   }

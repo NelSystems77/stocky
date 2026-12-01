@@ -14,21 +14,29 @@ export function normalizarMargen(valor: unknown): number {
 
 export type NivelRiesgo = 'agotado' | 'critico' | 'riesgo' | 'ok' | 'sinConsumo';
 
+/** Tipos de importación que traen consumo: «Productos en despacho» y «Reporte de consumos de bodega». */
+export const TIPOS_CON_CONSUMO: readonly string[] = ['productosEnDespacho', 'consumosBodega'];
+
+/** Importaciones recientes que se revisan para encontrar las cargas de consumo (entre ellas hay existencias y lotes). */
+export const IMPORTACIONES_A_REVISAR = 60;
+
 export interface ConsumoImportado {
-  /** Fecha del reporte que trajo el consumo. */
+  /** Último día que cubre el consumo. */
   periodo: FechaISO;
-  /** Consumo del mes en curso hasta `periodo`, en unidades base. */
+  /** Primer día que cubre. Sin dato (reporte «Productos en despacho»): el día 1 del mes de `periodo`. */
+  desde?: FechaISO | undefined;
+  /** Consumo entre `desde` y `periodo`, en unidades base. */
   cantidad: number;
 }
 
 /**
- * Cada carga trae el consumo acumulado del **mes en curso** hasta la fecha del reporte (decisión del 15-nov-2026),
- * así que sus días hábiles van del día 1 del mes hasta esa fecha. Salen de la más antigua a la más reciente.
+ * Días hábiles que cubre cada carga: de `desde` a `periodo`. «Productos en despacho» no trae `desde` porque es el
+ * acumulado del **mes en curso** (decisión del 15-nov-2026). Salen de la más antigua a la más reciente.
  */
 export function cargasDeConsumo(consumos: readonly ConsumoImportado[], feriados: readonly FechaISO[] = []): CargaConsumo[] {
   return [...consumos]
     .sort((a, b) => a.periodo.localeCompare(b.periodo))
-    .map((c) => ({ cantidad: c.cantidad, diasHabiles: diasHabilesEntre(`${c.periodo.slice(0, 7)}-01`, c.periodo, feriados) }));
+    .map((c) => ({ cantidad: c.cantidad, diasHabiles: diasHabilesEntre(c.desde ?? `${c.periodo.slice(0, 7)}-01`, c.periodo, feriados) }));
 }
 
 /**

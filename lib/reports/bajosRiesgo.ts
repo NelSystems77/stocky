@@ -12,7 +12,7 @@ const fechaCorta = (f: FechaISO) => format(parseISO(f), 'd MMM yyyy', { locale: 
 
 /**
  * Reporte «Bajos y riesgo» al día (PRD §7): productos en A3 (crítico), A4 (en riesgo) y A5 (bajo cuota mínima).
- * `hayConsumos` en `false` avisa que, sin el reporte «Productos en despacho», solo se pudieron listar los bajos.
+ * `hayConsumos` en `false` avisa que, sin un reporte de consumos, solo se pudieron listar los bajos.
  */
 export function reporteBajosYRiesgo(
   filas: readonly FilaBajosRiesgo[],
@@ -47,7 +47,7 @@ export function reporteBajosYRiesgo(
       `Críticos: ${r.criticos} · En riesgo: ${r.enRiesgo} · Bajos: ${r.bajos}`,
       ...(r.tambienBajos > 0 ? [`${r.tambienBajos} de los críticos o en riesgo también están bajo la cuota mínima.`] : []),
       'Los agotados (existencia 0) van en el reporte de agotados.',
-      ...(p.hayConsumos ? [] : ['No hay consumos cargados: el riesgo no se pudo calcular y solo se listan los productos bajos. Importa el reporte «Productos en despacho».']),
+      ...(p.hayConsumos ? [] : ['No hay consumos cargados: el riesgo no se pudo calcular y solo se listan los productos bajos. Importa el reporte de consumos de bodega.']),
     ],
     nombreArchivo: `bajos_y_riesgo_${(p.fechaReporte ?? hoy).replaceAll('-', '')}`,
   };
