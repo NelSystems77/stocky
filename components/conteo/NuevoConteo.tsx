@@ -1,22 +1,33 @@
 'use client';
 
+import { format, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { X } from 'lucide-react';
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import type { Existencia } from '@/lib/db/existencias';
 import { coincide } from '@/lib/domain/busqueda';
+import type { ModoConteo } from '@/lib/domain/conteo';
 
 interface Props {
   existencias: readonly Existencia[];
+  fechaExistencias: string | null;
+  /** Fecha de la última carga de lotes; `null` si no hay lotes y no se puede contar por lote. */
+  fechaLotes: string | null;
   /** `codigos` solo cuando el alcance es una lista. */
-  alIniciar: (alcance: 'todos' | 'lista', codigos?: ReadonlySet<string>) => void;
+  alIniciar: (modo: ModoConteo, alcance: 'todos' | 'lista', codigos?: ReadonlySet<string>) => void;
 }
 
 const MAX_RESULTADOS = 8;
 
+const fecha = (f: string) => format(parseISO(f), "d 'de' MMMM", { locale: es });
+const opcion = (activa: boolean) =>
+  `min-h-11 rounded-2xl px-3 text-sm transition duration-200 disabled:opacity-50 ${activa ? 'bg-accent font-semibold text-bg' : 'bg-surface-2 text-text-muted'}`;
+
 /** Contenido de la hoja «Nuevo conteo»: contar todos los productos o una lista que se arma buscando. */
-export function NuevoConteo({ existencias, alIniciar }: Props) {
+export function NuevoConteo({ existencias, fechaExistencias, fechaLotes, alIniciar }: Props) {
   const idBuscar = useId();
+  const [modo, setModo] = useState<ModoConteo>('producto');
   const [alcance, setAlcance] = useState<'todos' | 'lista'>('todos');
   const [consulta, setConsulta] = useState('');
   const [elegidos, setElegidos] = useState<Existencia[]>([]);
@@ -36,6 +47,40 @@ export function NuevoConteo({ existencias, alIniciar }: Props) {
         Al iniciar, Stocky congela la existencia que dice SIFA (del último reporte importado). Si importas otro reporte después, este conteo no cambia.
       </p>
 
+      <div role="group" aria-label="Cómo contar" className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ['producto', 'Por producto'],
+            ['lote', 'Por lote'],
+          ] as const
+        ).map(([id, etiqueta]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={modo === id}
+            disabled={id === 'lote' && fechaLotes === null}
+            onClick={() => setModo(id)}
+            className={opcion(modo === id)}
+          >
+            {etiqueta}
+          </button>
+        ))}
+      </div>
+      {fechaLotes === null ? (
+        <p className="text-xs text-text-muted">Para contar por lote importa antes el reporte de existencias por lote.</p>
+      ) : (
+        modo === 'lote' && (
+          <p className="text-xs text-text-muted">
+            Un renglón por cada lote de la carga del {fecha(fechaLotes)}. Los productos sin lotes se cuentan por su total.
+            {fechaExistencias !== null && fechaExistencias !== fechaLotes && (
+              <strong className="mt-1 block font-semibold text-warning">
+                Las existencias son del {fecha(fechaExistencias)}: conviene importar ambos reportes del mismo día.
+              </strong>
+            )}
+          </p>
+        )
+      )}
+
       <div role="group" aria-label="Qué contar" className="grid grid-cols-2 gap-2">
         {(
           [
@@ -48,7 +93,7 @@ export function NuevoConteo({ existencias, alIniciar }: Props) {
             type="button"
             aria-pressed={alcance === id}
             onClick={() => setAlcance(id)}
-            className={`min-h-11 rounded-2xl px-3 text-sm transition duration-200 ${alcance === id ? 'bg-accent font-semibold text-bg' : 'bg-surface-2 text-text-muted'}`}
+            className={opcion(alcance === id)}
           >
             {etiqueta}
           </button>
@@ -110,7 +155,7 @@ export function NuevoConteo({ existencias, alIniciar }: Props) {
 
       <Button
         disabled={!puedeIniciar}
-        onClick={() => alIniciar(alcance, alcance === 'lista' ? new Set(elegidos.map((e) => e.codigo)) : undefined)}
+        onClick={() => alIniciar(modo, alcance, alcance === 'lista' ? new Set(elegidos.map((e) => e.codigo)) : undefined)}
       >
         {alcance === 'todos' ? 'Iniciar conteo' : `Iniciar con ${elegidos.length} producto${elegidos.length === 1 ? '' : 's'}`}
       </Button>

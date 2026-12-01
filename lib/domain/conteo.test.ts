@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  claveDeLinea,
   crearFoto,
+  crearFotoLotes,
   diferenciaConteo,
   filasConteo,
   formatearCantidad,
   formatearDiferencia,
+  gruposPorProducto,
   leerCantidad,
   resumenConteo,
   validarContado,
+  validarLoteNuevo,
   type LineaConteo,
+  type LoteFoto,
 } from './conteo';
 
 const PARACETAMOL = { codigo: '110-16-0010', descripcion: 'PARACETAMOL 500 MG', ud: 'CN', existencia: 20000 };
@@ -133,5 +138,101 @@ describe('leerCantidad (lo que la persona escribe)', () => {
     expect(leerCantidad('abc')).toBeNull();
     expect(leerCantidad('-5')).toBeNull();
     expect(leerCantidad('1,2,3')).toBeNull();
+  });
+});
+
+describe('conteo por lote', () => {
+  const lote = (codigo: string, numero: string, vence: string, cantidad: number, estado = 'activo'): LoteFoto => ({
+    codigo,
+    descripcion: 'NOMBRE CORTADO',
+    ud: 'CN',
+    lote: numero,
+    vence,
+    cantidad,
+    estado,
+  });
+  const lotes = [
+    lote(PARACETAMOL.codigo, 'B200', '2027-06-30', 12000),
+    lote(PARACETAMOL.codigo, 'A100', '2027-01-31', 8000, 'gestionado'),
+    lote(PARACETAMOL.codigo, 'Z000', '2026-10-31', 0, 'agotado'),
+    lote(AMOXI.codigo, 'V1', '2026-07-30', 5000, 'vencido'),
+  ];
+  const foto = crearFotoLotes([PARACETAMOL, JERINGA, AMOXI], lotes);
+  const claveA = claveDeLinea({ codigo: PARACETAMOL.codigo, lote: 'A100', vence: '2027-01-31' });
+  const claveB = claveDeLinea({ codigo: PARACETAMOL.codigo, lote: 'B200', vence: '2027-06-30' });
+  const contadoA: LineaConteo = { codigo: PARACETAMOL.codigo, lote: 'A100', vence: '2027-01-31', contado: 7000, observacion: '' };
+
+  it('un renglón por lote con existencia (también vencidos y gestionados); los agotados no entran', () => {
+    expect(filasConteo(foto, []).map((f) => [f.codigo, f.lote, f.sifa])).toEqual([
+      [AMOXI.codigo, 'V1', 5000],
+      [PARACETAMOL.codigo, 'A100', 8000],
+      [PARACETAMOL.codigo, 'B200', 12000],
+      [JERINGA.codigo, null, 40],
+    ]);
+  });
+  it('el nombre y la UD salen de las existencias', () => {
+    expect(foto[claveA]).toMatchObject({ descripcion: PARACETAMOL.descripcion, ud: 'CN' });
+  });
+  it('un producto sin lotes va en un renglón propio con su existencia total, con el código como clave', () => {
+    expect(foto[JERINGA.codigo]).toEqual({ descripcion: JERINGA.descripcion, ud: 'FC', sifa: 40 });
+    expect(foto[PARACETAMOL.codigo]).toBeUndefined();
+  });
+  it('un lote de un producto que no está en las existencias entra con los datos del lote', () => {
+    const f = crearFotoLotes([], [lote('110-77-0001', 'X', '2027-01-01', 10)]);
+    expect(Object.values(f)).toEqual([{ codigo: '110-77-0001', descripcion: 'NOMBRE CORTADO', ud: 'CN', lote: 'X', vence: '2027-01-01', sifa: 10 }]);
+  });
+  it('con una lista solo entran esos códigos', () => {
+    const f = crearFotoLotes([PARACETAMOL, JERINGA, AMOXI], lotes, new Set([AMOXI.codigo]));
+    expect(filasConteo(f, []).map((x) => x.codigo)).toEqual([AMOXI.codigo]);
+  });
+  it('el mismo número con distinto vencimiento son renglones distintos', () => {
+    const f = crearFotoLotes([], [lote(AMOXI.codigo, 'V1', '2027-01-01', 1), lote(AMOXI.codigo, 'V1', '2027-02-01', 2)]);
+    expect(Object.keys(f)).toHaveLength(2);
+  });
+
+  it('la diferencia es por lote; sin contar no cuenta como 0', () => {
+    const filas = filasConteo(foto, [contadoA]);
+    expect(filas.find((f) => f.clave === claveA)).toMatchObject({ diferencia: -1000, estado: 'falta' });
+    expect(filas.find((f) => f.clave === claveB)).toMatchObject({ contado: null, diferencia: null, estado: 'sinContar' });
+  });
+  it('un lote hallado que SIFA no tiene queda con SIFA = 0, marcado y junto a su producto', () => {
+    const hallado: LineaConteo = {
+      codigo: PARACETAMOL.codigo,
+      lote: 'C300',
+      vence: '2027-03-31',
+      contado: 500,
+      observacion: '',
+      fueraDeSifa: { descripcion: PARACETAMOL.descripcion, ud: 'CN' },
+    };
+    const filas = filasConteo(foto, [hallado]).filter((f) => f.codigo === PARACETAMOL.codigo);
+    expect(filas.map((f) => f.lote)).toEqual(['A100', 'C300', 'B200']);
+    expect(filas[1]).toMatchObject({ sifa: 0, diferencia: 500, fueraDeSifa: true });
+  });
+
+  it('el total del producto solo tiene diferencia cuando todos sus lotes están contados', () => {
+    const delParacetamol = (lineas: LineaConteo[]) => gruposPorProducto(filasConteo(foto, lineas)).find((g) => g.codigo === PARACETAMOL.codigo);
+    expect(delParacetamol([contadoA])).toMatchObject({ sifa: 20000, contado: 7000, pendientes: 1, diferencia: null });
+
+    const todo = delParacetamol([contadoA, { ...contadoA, lote: 'B200', vence: '2027-06-30', contado: 13000 }]);
+    // Un lote falta y otro sobra: el total cuadra, pero cada renglón conserva su diferencia.
+    expect(todo).toMatchObject({ contado: 20000, pendientes: 0, diferencia: 0 });
+    expect(todo?.filas.map((f) => f.diferencia)).toEqual([-1000, 1000]);
+  });
+  it('sin nada contado el total no es 0', () => {
+    expect(gruposPorProducto(filasConteo(foto, []))[0]).toMatchObject({ contado: null, diferencia: null });
+  });
+
+  it('la clave de un renglón sin lote es el código; la de un lote no lleva espacios ni barras', () => {
+    expect(claveDeLinea({ codigo: JERINGA.codigo })).toBe(JERINGA.codigo);
+    expect(claveDeLinea({ codigo: JERINGA.codigo, lote: 'L 1/2', vence: '2027-01-01' })).not.toMatch(/[\s/]/);
+  });
+  it('valida el lote nuevo: número, fecha real y que no esté ya', () => {
+    const delProducto = filasConteo(foto, []).filter((f) => f.codigo === PARACETAMOL.codigo);
+    expect(validarLoteNuevo(' c300 ', '2027-03-31', delProducto)).toEqual({ ok: true, valor: { lote: 'C300', vence: '2027-03-31' } });
+    expect(validarLoteNuevo('', '2027-03-31', delProducto).ok).toBe(false);
+    expect(validarLoteNuevo('C300', '', delProducto).ok).toBe(false);
+    expect(validarLoteNuevo('C300', '2027-02-30', delProducto).ok).toBe(false);
+    expect(validarLoteNuevo('a100', '2027-01-31', delProducto).ok).toBe(false);
+    expect(validarLoteNuevo('a100', '2027-02-28', delProducto).ok).toBe(true);
   });
 });

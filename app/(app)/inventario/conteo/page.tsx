@@ -15,8 +15,10 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { crearConteo, suscribirConteos, type Conteo } from '@/lib/db/conteos';
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
+import { suscribirLotes } from '@/lib/db/lotes';
 import { hoyCostaRica } from '@/lib/domain/calendario';
-import { crearFoto } from '@/lib/domain/conteo';
+import { crearFoto, crearFotoLotes, type ModoConteo } from '@/lib/domain/conteo';
+import { ultimaCargaLotes, type LoteGuardado } from '@/lib/domain/lotes';
 
 const fecha = (f: string) => format(parseISO(f), "EEE d 'de' MMM yyyy", { locale: es });
 
@@ -27,12 +29,13 @@ export default function ConteoFisico() {
   // `undefined` = cargando.
   const [conteos, setConteos] = useState<Conteo[] | undefined>(undefined);
   const [existencias, setExistencias] = useState<Existencia[] | undefined>(undefined);
+  const [lotes, setLotes] = useState<LoteGuardado[]>([]);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [nuevo, setNuevo] = useState(false);
 
   useEffect(() => {
     if (!uid) return;
-    const bajas = [suscribirConteos(uid, setConteos), suscribirExistencias(uid, setExistencias)];
+    const bajas = [suscribirConteos(uid, setConteos), suscribirExistencias(uid, setExistencias), suscribirLotes(uid, setLotes)];
     return () => bajas.forEach((b) => b());
   }, [uid]);
 
@@ -41,12 +44,22 @@ export default function ConteoFisico() {
     [existencias],
   );
 
+  // Solo se puede contar por lote si hay lotes con existencia cargados.
+  const fechaLotes = useMemo(() => (lotes.some((l) => l.estado !== 'agotado' && l.cantidad > 0) ? ultimaCargaLotes(lotes) : null), [lotes]);
+
   if (estado.fase !== 'listo' || !uid) return null;
   const actual = conteos?.find((c) => c.id === abierto);
 
-  function iniciar(alcance: 'todos' | 'lista', codigos?: ReadonlySet<string>) {
+  function iniciar(modo: ModoConteo, alcance: 'todos' | 'lista', codigos?: ReadonlySet<string>) {
     if (!uid || !existencias) return;
-    const { id, guardado } = crearConteo(uid, { fecha: hoyCostaRica(), fechaReporteSifa: fechaReporte, alcance, foto: crearFoto(existencias, codigos) });
+    const { id, guardado } = crearConteo(uid, {
+      fecha: hoyCostaRica(),
+      fechaReporteSifa: fechaReporte,
+      alcance,
+      modo,
+      fechaReporteLotes: modo === 'lote' ? fechaLotes : null,
+      foto: modo === 'lote' ? crearFotoLotes(existencias, lotes, codigos) : crearFoto(existencias, codigos),
+    });
     void guardado.catch(() => mostrar('No se pudo iniciar el conteo.', { tono: 'error' }));
     setNuevo(false);
     setAbierto(id);
@@ -98,7 +111,9 @@ export default function ConteoFisico() {
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{fecha(c.fecha)}</span>
                   <span className="block text-xs text-text-muted">
-                    {c.alcance === 'todos' ? 'Todos los productos' : 'Lista elegida'} · {Object.keys(c.foto).length} productos
+                    {c.modo === 'lote' ? 'Por lote · ' : ''}
+                    {c.alcance === 'todos' ? 'Todos los productos' : 'Lista elegida'} · {Object.keys(c.foto).length}{' '}
+                    {c.modo === 'lote' ? 'renglones' : 'productos'}
                     {c.fechaReporteSifa ? ` · SIFA del ${fecha(c.fechaReporteSifa)}` : ''}
                   </span>
                 </span>
@@ -109,7 +124,7 @@ export default function ConteoFisico() {
       )}
 
       <Hoja abierta={nuevo} alCerrar={() => setNuevo(false)} titulo="Nuevo conteo">
-        <NuevoConteo existencias={existencias ?? []} alIniciar={iniciar} />
+        <NuevoConteo existencias={existencias ?? []} fechaExistencias={fechaReporte} fechaLotes={fechaLotes} alIniciar={iniciar} />
       </Hoja>
     </Pantalla>
   );

@@ -137,7 +137,7 @@ service cloud.firestore {
         allow update: if false;
       }
       // Conteo físico contra SIFA: la foto de la existencia de SIFA queda congelada en el documento del conteo;
-      // lo contado vive en `lineas` (cantidad en unidades base, una por producto contado).
+      // lo contado vive en `lineas` (cantidad en unidades base, una por producto o lote contado).
       // Solo el 771 (y el superadmin): la 772 tiene `inventario` de base pero no cuenta el almacén.
       match /conteos/{id} {
         allow read, delete: if esSuperadmin() || (esDueno(uid) && esUnidad771());
@@ -147,6 +147,10 @@ service cloud.firestore {
               || (request.resource.data.fechaReporteSifa is string
                   && request.resource.data.fechaReporteSifa.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && request.resource.data.alcance in ['todos', 'lista']
+          && request.resource.data.get('modo', 'producto') in ['producto', 'lote']
+          && (request.resource.data.get('fechaReporteLotes', null) == null
+              || (request.resource.data.fechaReporteLotes is string
+                  && request.resource.data.fechaReporteLotes.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && request.resource.data.foto is map;
         // La foto no se edita: es lo que decía SIFA al iniciar.
         allow update: if false;
@@ -159,7 +163,12 @@ service cloud.firestore {
           && request.resource.data.contado is number
           && request.resource.data.contado >= 0
           && request.resource.data.observacion is string
-          && request.resource.data.observacion.size() <= 500;
+          && request.resource.data.observacion.size() <= 500
+          && (!('lote' in request.resource.data)
+              || (request.resource.data.lote is string
+                  && request.resource.data.lote.size() <= 60
+                  && request.resource.data.vence is string
+                  && request.resource.data.vence.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
       }
       // Registro de agotados: fechas civiles `YYYY-MM-DD`; `fechaIngreso` es null mientras siga agotado.
       match /agotados/{id} {

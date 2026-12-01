@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crearFoto, filasConteo, type LineaConteo } from '@/lib/domain/conteo';
+import { crearFoto, crearFotoLotes, filasConteo, type LineaConteo } from '@/lib/domain/conteo';
 import { reporteConteo } from './conteo';
 import { generarExcel } from './excel';
 import { generarPdf } from './pdf';
@@ -61,6 +61,34 @@ describe('reporteConteo', () => {
     expect(s.filas.map((f) => f[0])).toEqual(['110-16-0010', '110-99-0001']);
     expect(s.filasResaltadas).toEqual([0, 1]);
     expect(s.resumen[0]).toContain('3 de 4');
+  });
+});
+
+describe('reporteConteo por lote', () => {
+  const fotoLotes = crearFotoLotes(
+    [
+      { codigo: '110-16-0010', descripcion: 'PARACETAMOL 500 MG', ud: 'CN', existencia: 20000 },
+      { codigo: '110-20-0001', descripcion: 'JERINGA 5 ML', ud: 'FC', existencia: 40 },
+    ],
+    [{ codigo: '110-16-0010', descripcion: 'PARACETAMOL', ud: 'CN', lote: 'A100', vence: '2027-01-31', cantidad: 20000, estado: 'activo' }],
+  );
+  const contadas: LineaConteo[] = [{ codigo: '110-16-0010', lote: 'A100', vence: '2027-01-31', contado: 15000, observacion: '' }];
+  const r = reporteConteo(filasConteo(fotoLotes, contadas), { ...meta, modo: 'lote', fechaReporteLotes: '2026-11-19' }, emisor);
+
+  it('agrega Lote y Vence, y las fechas de ambos reportes', () => {
+    expect(r.columnas).toEqual(['Código', 'Descripción', 'UD', 'Lote', 'Vence', 'SIFA', 'Contado', 'Diferencia', 'Observación']);
+    expect(r.detalle.join(' ')).toContain('19 de noviembre 2026');
+    expect(r.nombreArchivo).toBe('conteo_lotes_20261121');
+  });
+  it('cada fila es un lote; un producto sin lotes va como «Sin lote»', () => {
+    expect(r.filas[0]?.slice(3, 7)).toEqual(['A100', '31/01/2027', '200 CN', '150 CN']);
+    expect(r.filas[1]?.slice(3, 6)).toEqual(['Sin lote', '—', '40 FC']);
+  });
+  it('resalta y pone en negrita según las columnas corridas', () => {
+    expect(r.filasResaltadas).toEqual([0]);
+    expect(r.columnasNumericas).toEqual([5, 6, 7]);
+    expect(r.columnasNegrita).toEqual([7]);
+    expect(r.resumen[0]).toBe('Renglones contados: 1 de 2 (1 sin contar)');
   });
 });
 
