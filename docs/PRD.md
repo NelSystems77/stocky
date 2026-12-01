@@ -236,13 +236,16 @@ La persona cuenta físicamente los productos y Stocky compara lo contado con la 
 Propuesta para reponer las existencias del 771 con el ALDI, cada mes o cada tantos días. **Es una propuesta:** la persona la revisa y ajusta, y el pedido se tramita en SIFA/SAP (Stocky no escribe en ellos). Se llega desde Inventario.
 
 - **RF-12.1** Parámetros: **factor** de seguridad (1.25, 1.5, 2 u otro, entre 0 y 10; uno por pedido) y **período** que cubre (mensual = 30 días, 15 días u otro, de 1 a 90).
-- **RF-12.2** **La cuota, cuando existe, es el tope** (lo máximo permitido en existencia). Objetivo = lo menor entre la cuota y *(consumo del período × factor)*; a pedir = objetivo − existencia, **redondeado hacia arriba a la UD entera**; nunca negativo. El consumo del período = consumo diario (el mismo del riesgo de agotamiento) × días hábiles del período. Un producto **sin cuota que registra consumo** también entra (2026-11-30): objetivo = consumo del período × factor, marcado «sin cuota».
+- **RF-12.2** **La cuota, cuando existe, es el tope** (lo máximo permitido en existencia). Objetivo = lo menor entre la cuota y *(consumo del período × factor)*; a pedir = objetivo − existencia, **redondeado hacia arriba a la UD entera sin pasar la cuota** (si la pasaría, hacia abajo; un producto en 0 al que no le quepa ni 1 pide 1 y se marca); nunca negativo. El consumo del período = consumo diario (el mismo del riesgo de agotamiento) × días hábiles del período. Un producto **sin cuota que registra consumo** también entra (2026-11-30): objetivo = consumo del período × factor, marcado «sin cuota».
 - **RF-12.3** Sin consumo cargado: se repone **hasta la cuota** y la línea se marca. Consumo cero con existencia: no se pide. **En 0, con cuota y sin consumo** (cero o sin dato): entra hasta la cuota, **marcado para revisar** (distintivo en pantalla, fila en gris y nota en PDF y Excel). Si consumo × factor pasa de la cuota, la línea se marca **«limitada por la cuota»** (posible cuota desactualizada).
 - **RF-12.4** Entran los productos con existencia en el reporte que tengan algo que reponer según RF-12.2 y RF-12.3; una **lista desplegable** muestra los que no entraron y por qué (sin cuota ni consumo, ya cubiertos, sin movimiento, sin existencia en el reporte), con su cuota y existencia.
 - **RF-12.5** Cada cantidad se puede **ajustar a mano** (entero; 0 saca la línea) conservando lo sugerido; cambiar el factor o el período descarta los ajustes.
 - **RF-12.6** **Historial** de pedidos guardados (fecha, factor, período, fecha del reporte de SIFA y líneas); no se editan, se exportan o se borran con Deshacer. Exporta a PDF y Excel.
-- **RF-12.7** *(pendiente)* **Sugerir ajustar las cuotas** a partir de los consumos: Stocky solo sugiere, la cuota se cambia en SIFA. Las líneas «limitadas por la cuota» son la primera señal. *(Pendiente)* factor por producto y descontar lo que ya viene en camino.
+- **RF-12.7** *(pendiente)* **Sugerir ajustar las cuotas** a partir de los consumos: Stocky solo sugiere, la cuota se cambia en SIFA. Las líneas «limitadas por la cuota» son la primera señal.
 - **RF-12.8** **No llega al próximo ingreso** (2026-11-30): se avisa, por urgencia, cada producto cuya existencia no cubre el consumo hasta el ingreso, también si no va en el pedido. El aviso no cambia cantidades: se gestiona un pedido extraordinario o un traslado.
+- **RF-12.9** **En camino:** de lo que falta se restan los traslados de recepción pendientes; la pantalla muestra qué órdenes se descontaron.
+- **RF-12.10** **Factor por producto:** opcional, reemplaza al del pedido y se recuerda; la cuota sigue siendo el tope.
+- **RF-12.11** **Cuándo se hace:** de 15 a 9 días naturales antes del segundo sábado del ingreso. La pantalla muestra la ventana y permite activar el recordatorio en la agenda de pedidos (fecha = último día; avisa al abrirse la ventana). El pedido se rige por los consumos y existencias del 771.
 
 ## 6. Reglas de alertas y notificaciones
 
@@ -319,6 +322,7 @@ Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky; 
 - "¿Dónde está la amoxicilina 500?" → ubicación actual y existencia.
 - "¿Qué se me vence en los próximos 3 meses?" → lista con lotes y cobertura.
 - "¿Qué productos están en riesgo de agotarse antes del ingreso?" → críticos y en riesgo.
+- "¿Cuándo toca el pedido al ALDI y qué pedí la última vez?" → ventana y último pedido guardado (solo 771).
 - "Resume mi mes" → análisis del resumen de labores.
 - "¿Qué podría mejorar?" → patrones (tareas que siempre se posponen, productos que se agotan cada mes, lotes que suelen vencerse).
 
@@ -348,7 +352,7 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Colección | Ruta | Campos principales |
 | --- | --- | --- |
 | Catálogo | `catalogo/{codigo}` | descripcion, ud, factorUnidad, nuevo, creadoEn |
-| Usuarios | `usuarios/{uid}` | nombre, unidad (771/772), modulosHabilitados, ajustes (umbrales, horarios, feriados) |
+| Usuarios | `usuarios/{uid}` | nombre, unidad (771/772), modulosHabilitados, ajustes (umbrales, horarios, feriados, factoresAldi) |
 | Importaciones | `usuarios/{uid}/importaciones/{id}` | tipoReporte, fechaReporte, archivo, filas, codigosNuevos |
 | Existencias | `usuarios/{uid}/existencias/{codigo}` | cuota, cuotaMinima, existencia, consumoDiario, cobertura, nivelRiesgo, actualizadoEn |
 | Lotes | `usuarios/{uid}/lotes/{id}` | codigo, lote, vence, cantidad (existencia actual del lote), cantidadIngresada, fechaIngreso, coberturaLote, estado (activo, gestionado, vencido) |
@@ -364,7 +368,7 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Dañados | `usuarios/{uid}/danados/{id}` | fecha, codigo, lote, cantidad, motivo, fotoUrl |
 | Chango IA | `usuarios/{uid}/changoIA/{id}` | pregunta, respuesta, modelo, fecha, expiraEn (la escribe solo la Function) |
 | Conteos físicos | `usuarios/{uid}/conteos/{id}` y `.../lineas/{codigo}` | fecha, fechaReporteSifa, alcance, **foto** de SIFA congelada (codigo → descripcion, ud, sifa); cada línea: contado (unidades base), observacion, fueraDeSifa. Solo 771; la foto no se edita |
-| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad, antesDelIngreso (opcional)]. Solo 771; no se edita |
+| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad; opcionales: antesDelIngreso, enCamino, factorPropio]. Solo 771; no se edita |
 
 Los campos calculados (cobertura, nivelRiesgo) se recalculan en cada importación, para que la pantalla Hoy cargue sin hacer cálculos.
 
