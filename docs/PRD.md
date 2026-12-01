@@ -331,6 +331,8 @@ Chango IA consulta, analiza y sugiere usando solo los datos cargados en Stocky; 
 
 **Funcionamiento.** La app arma un contexto compacto (alertas, consolidado resumido, tareas, registros del período) y lo envía a una Cloud Function que llama a Gemini.
 
+**Historial (2026-11-22).** El panel muestra las últimas 100 consultas, agrupadas por día, con su respuesta y «Preguntar de nuevo». Es de solo lectura; cada consulta se borra sola a los 90 días (política TTL de Firestore).
+
 **Cuota gratuita.** La función prueba primero Gemini Flash y, si se agota la cuota, pasa a Flash-Lite. Si ambas se agotan, Chango IA avisa que vuelve mañana y el resto de la app sigue igual. Se usa una sola API key; múltiples cuentas para multiplicar la cuota violan los términos de Google.
 
 **Privacidad.** En el plan gratuito Google puede usar los datos enviados para mejorar sus productos; como solo viajan datos de medicamentos y operación, se considera aceptable.
@@ -360,7 +362,7 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Preconteo | `usuarios/{uid}/preconteos/{id}` | fecha, codigo, cajas, unidades, presentacion, recibidoCompleto, diferencia |
 | Traslados | `usuarios/{uid}/traslados/{id}` | ordenSAP, tipo, unidad, items [codigo, cantidad, recibida (opcional, solo recepciones)], estado, enSAP, enSIFA |
 | Dañados | `usuarios/{uid}/danados/{id}` | fecha, codigo, lote, cantidad, motivo, fotoUrl |
-| Chango IA | `usuarios/{uid}/chango/{id}` | pregunta, respuesta, modelo, fecha |
+| Chango IA | `usuarios/{uid}/changoIA/{id}` | pregunta, respuesta, modelo, fecha, expiraEn (la escribe solo la Function) |
 | Conteos físicos | `usuarios/{uid}/conteos/{id}` y `.../lineas/{codigo}` | fecha, fechaReporteSifa, alcance, **foto** de SIFA congelada (codigo → descripcion, ud, sifa); cada línea: contado (unidades base), observacion, fueraDeSifa. Solo 771; la foto no se edita |
 | Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad, antesDelIngreso (opcional)]. Solo 771; no se edita |
 
