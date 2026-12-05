@@ -1,0 +1,37 @@
+import { cajasAprox, type Empaques } from '@/lib/domain/empaques';
+import { formatearNumero } from '@/lib/domain/formato';
+import { ETIQUETA_ESTADO, type Comparacion } from '@/lib/domain/pedidoReal';
+import type { FechaISO } from '@/lib/domain/types';
+import { aUnidadesBase } from '@/lib/domain/unidades';
+import type { Emisor } from './construir';
+import type { DatosReporte } from './tipos';
+
+/** Comparación del pedido enviado (o solo la lista para valorar un extra pedido), para PDF y Excel. */
+export function reportePedidoReal(
+  filas: readonly Comparacion[],
+  m: { titulo: string; periodo: string; fechaReporteSifa: FechaISO | null; hoy: FechaISO; empaques: Empaques },
+  e: Emisor,
+): DatosReporte {
+  return {
+    titulo: m.titulo,
+    usuario: e.usuario,
+    unidad: e.unidad,
+    generadoEn: e.generadoEn,
+    detalle: [`Pedido al ALDI de ${m.periodo}`, `Propuesta de Stocky con las existencias de SIFA${m.fechaReporteSifa ? ` del ${m.fechaReporteSifa}` : ''}`, 'Es lo pedido, no lo que el ALDI despachará'],
+    columnas: ['Código', 'Descripción', 'UD', 'Estado', 'Meses que alcanza', 'Proponía', 'Se pidió', 'Falta', 'Cajas aprox.'],
+    filas: filas.map((f) => [
+      f.codigo,
+      f.descripcion,
+      f.ud,
+      ETIQUETA_ESTADO[f.estado],
+      f.abasto === null ? '—' : formatearNumero(f.abasto),
+      f.propuesto,
+      f.pedido,
+      f.falta,
+      cajasAprox(aUnidadesBase(f.falta, f.ud), m.empaques.get(f.codigo)),
+    ]),
+    columnasNumericas: [4, 5, 6, 7, 8],
+    resumen: [`Productos en la lista: ${filas.length}`, 'Stocky solo avisa: tú decides si va en un extra pedido.'],
+    nombreArchivo: `pedido_enviado_${m.periodo}_${m.hoy.replaceAll('-', '')}`,
+  };
+}
