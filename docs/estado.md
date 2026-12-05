@@ -5,6 +5,7 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 
 ## Dónde estamos
 
+- **Existencias antiguas bloqueadas y «Sin lote» (2026-12-05):** publicado desde `fix/existencias-antiguas`.
 - **Chango IA de la 772 con clave propia (2026-12-05):** publicado desde `feat/tareas-772`. Falta que la persona de la 772 pruebe con una clave real. Al publicar se despliega la Function `claveChango`.
 - **Tareas de la 772 y eliminar tareas (2026-12-05):** publicado desde `feat/tareas-772`. En Hoy las tareas se quedan debajo de las alertas (771 y 772). Hoy usa Stocky una sola persona por unidad; a futuro podrían coexistir más usuarios.
 - **Pedido semanal de la 772 y corrección de lotes (2026-12-05):** probado en local con un reporte de EBAIS. Incluye corregir lotes y fechas (se conserva al reimportar; la reimportación probada solo con pruebas unitarias). Faltan reportes del despacho 772 y la prueba en el celular. Al publicar se despliega la regla `pedidos772`.

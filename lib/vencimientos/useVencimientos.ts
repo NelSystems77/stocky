@@ -31,7 +31,7 @@ export interface EstadoVencimientos {
   resumen: ResumenVencimientos;
   /** Fecha del último reporte de lotes cargado. */
   ultimaCarga: string | null;
-  excesoReal: Set<string>;
+  sinLote: Map<string, number>;
   ajustados: Map<string, number>;
   /** Segundos sábados (ingresos) desde la última carga que la proyección no suma. */
   ingresosSinSumar: string[];
@@ -75,7 +75,7 @@ export function useVencimientos(): EstadoVencimientos {
       if (e.existencia !== undefined) reales.set(e.codigo, { existencia: e.existencia, fecha: hoyCostaRica(e.actualizadoEn.toDate()) });
     }
     const guardados = lotes ?? [];
-    const { lotes: vista, excesoReal, ajustados, alertas, resumen } = evaluarVencimientos({
+    const { lotes: vista, sinLote, ajustados, alertas, resumen } = evaluarVencimientos({
       lotes: guardados,
       consumos,
       existencias: reales,
@@ -92,7 +92,7 @@ export function useVencimientos(): EstadoVencimientos {
       alertas,
       resumen,
       ultimaCarga,
-      excesoReal,
+      sinLote,
       ajustados,
       ingresosSinSumar: ingresosSinSumar(ultimaCarga, hoy),
       sifa: diferenciasConSifa(

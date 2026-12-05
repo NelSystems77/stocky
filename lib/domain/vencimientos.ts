@@ -191,8 +191,11 @@ export interface ExistenciaReal {
 export interface Proyeccion {
   /** Todos los lotes recibidos, con la cantidad vigente. */
   lotes: LoteVista[];
-  /** Productos donde la existencia real superó a la proyectada (¿ingreso sin registrar?): no se ajusta, se avisa. */
-  excesoReal: Set<string>;
+  /**
+   * Existencia real que no está en ningún lote, por producto (unidades base): lo que el reporte de existencias tiene de
+   * más sobre los lotes (¿un ingreso?). No se le inventa lote; desaparece con el siguiente reporte de lotes.
+   */
+  sinLote: Map<string, number>;
   /** Productos cuya proyección se ajustó a la existencia real, con la diferencia descontada (unidades base). */
   ajustados: Map<string, number>;
 }
@@ -203,7 +206,8 @@ export interface Proyeccion {
  * ajusta a lo real en esa fecha (la diferencia se descuenta de los lotes que vencen antes) y sigue desde ahí hasta hoy.
  * Un nuevo reporte de lotes reemplaza todo por lo real (porque `ultimaVez` y `cantidad` se renuevan).
  * Sin consumo no se proyecta (la cantidad queda como la del reporte). Si la existencia real es mayor que la
- * proyectada no se inventa en qué lote está: se avisa en `excesoReal`.
+ * proyectada no se inventa en qué lote está: se informa en `sinLote`. Lo mismo si las existencias son del mismo día que
+ * los lotes y suman más que ellos.
  */
 export function proyectarLotes(p: {
   lotes: readonly LoteGuardado[];
@@ -214,7 +218,8 @@ export function proyectarLotes(p: {
 }): Proyeccion {
   const feriados = p.feriados ?? [];
   const vista = new Map<string, LoteVista>(p.lotes.map((l) => [l.id, { ...l, cantidadReal: l.cantidad, proyectado: false }]));
-  const excesoReal = new Set<string>();
+  const sinLote = new Map<string, number>();
+  const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
   const ajustados = new Map<string, number>();
 
   const porProducto = new Map<string, LoteGuardado[]>();
@@ -222,9 +227,13 @@ export function proyectarLotes(p: {
 
   for (const [codigo, lotes] of porProducto) {
     const desde = lotes.reduce((m, l) => (l.ultimaVez > m ? l.ultimaVez : m), '0000-00-00');
+    const real = p.existencias.get(codigo);
+    if (real && real.fecha === desde) {
+      const sobra = real.existencia - lotes.reduce((s, l) => s + l.cantidad, 0);
+      if (sobra > EXCEDENTE_MINIMO) sinLote.set(codigo, redondear(sobra));
+    }
     if (desde >= p.hoy) continue;
     const consumo = p.consumos.get(codigo) ?? null;
-    const real = p.existencias.get(codigo);
     const corte = real && real.fecha > desde && real.fecha <= p.hoy ? real.fecha : null;
     if ((consumo === null || !(consumo > 0)) && corte === null) continue;
 
@@ -249,7 +258,7 @@ export function proyectarLotes(p: {
         });
         ajustados.set(codigo, diferencia);
       } else if (diferencia < -EXCEDENTE_MINIMO) {
-        excesoReal.add(codigo);
+        sinLote.set(codigo, redondear(-diferencia));
       }
       consumir(corte, p.hoy);
     }
@@ -259,7 +268,7 @@ export function proyectarLotes(p: {
     }
   }
 
-  return { lotes: [...vista.values()], excesoReal, ajustados };
+  return { lotes: [...vista.values()], sinLote, ajustados };
 }
 
 export interface EvaluacionVencimientos extends Proyeccion {

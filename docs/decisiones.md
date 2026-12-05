@@ -692,3 +692,10 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - La persona usuaria no quiere que el consumo de la 772 se cargue a su cuenta. La 772 usa Chango solo si el 771 (o el superadmin) le habilita el módulo **y** pone su propia clave en Ajustes. La clave del proyecto nunca la atiende.
 - La clave se guarda en `clavesGemini/{uid}`, sin acceso desde ningún cliente; al navegador solo vuelven los 4 últimos caracteres. Se comprueba contra Google antes de guardarla. No se cifra aparte: quien administra el proyecto de Firebase podría verla en la consola.
 - Reemplaza «una sola API key» (`CLAUDE.md` §9, actualizado). Solo se traslada el costo de Gemini: Functions y Firestore siguen en la cuenta del proyecto.
+
+## 2026-12-05 · Existencias: no cargar reportes más antiguos (771 y 772)
+
+- Un reporte de existencias anterior a lo guardado no se guarda, como ya pasaba con los lotes. La misma fecha sí reemplaza.
+- «Productos en despacho» antiguo con consumo se guarda solo como consumo (las existencias no cambian), para no perder historial.
+- Los reportes de SIFA incluyen los productos en 0 (confirmado por la persona usuaria): un producto ausente no necesita tratamiento especial.
+- Total y lotes nunca se suman. Lo que las existencias tienen de más sobre los lotes (mismo día, o un reporte posterior) se muestra en Vencimientos como «Sin lote: N», sin asignarle lote ni vencimiento, hasta cargar el reporte de lotes.

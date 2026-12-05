@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leerInforme, prepararCarga, type ArchivoLeido, type ContextoCarga, type ElementoCarga } from './carga';
+import { leerInforme, prepararCarga, type ArchivoLeido, type ContextoCarga, type ElementoCarga, prepararExistencias } from './carga';
 import type { ResultadoConsumos } from './consumos';
 import type { ResultadoLotes } from './lotes';
 import type { ResultadoReporte } from './tipos';
@@ -174,5 +174,26 @@ describe('leerInforme', () => {
   it('rechaza un PDF no reconocido o de otro tipo', () => {
     expect(() => leerInforme(['Factura 123'], 'auto')).toThrow('No reconozco');
     expect(() => leerInforme(['Rpt_Bod0001.rpt', 'Reporte de consumos de bodega'], 'existenciasDespacho')).toThrow('Elegiste');
+  });
+});
+
+describe('reportes más antiguos que las existencias guardadas', () => {
+  const guardadas = [{ codigo: PARA, ud: 'CN', descripcion: 'X', existencia: 100, fecha: '2026-11-20' }];
+  const informe = (fechaReporte: string, extra: object = {}) => {
+    const a = existencias('e.pdf', fechaReporte, [[PARA, 5]], extra);
+    if (!('informe' in a) || a.informe.clase !== 'existencias') throw new Error('fixture');
+    return a.informe.resultado;
+  };
+  const preparar = (r: ReturnType<typeof informe>) => prepararExistencias('e.pdf', r, ctx({ existencias: guardadas }));
+  it('el de existencias se rechaza; el de la misma fecha o posterior se guarda', () => {
+    expect(preparar(informe('2026-11-19')).bloqueo).toContain('más antiguo');
+    expect([preparar(informe('2026-11-20')).bloqueo, preparar(informe('2026-11-21')).bloqueo]).toEqual([null, null]);
+  });
+  it('«Productos en despacho» antiguo guarda solo el consumo, y sin consumo se rechaza', () => {
+    const conConsumo = informe('2026-11-19', { tipo: 'productosEnDespacho' });
+    conConsumo.filas = conConsumo.filas.map((f) => ({ ...f, consumo: 2 }));
+    const previa = preparar(conConsumo);
+    expect([previa.bloqueo, previa.soloConsumo]).toEqual([null, true]);
+    expect(preparar(informe('2026-11-19', { tipo: 'productosEnDespacho' })).bloqueo).toContain('más antiguo');
   });
 });
