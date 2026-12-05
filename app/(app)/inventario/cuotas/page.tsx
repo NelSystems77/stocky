@@ -227,9 +227,9 @@ export default function CuotasPantalla() {
         </Card>
       ) : (
         <>
-          {calculado.mesesDeConsumo < 12 && (
+          {calculado.mesesReales < 12 && (
             <p role="alert" className="rounded-2xl bg-warning/10 p-3 text-sm text-warning">
-              Hay {calculado.mesesDeConsumo} mes(es) de historia. Sube en{' '}
+              Hay {calculado.mesesDeConsumo} mes(es) cargados, {calculado.mesesReales} con su propio reporte mensual (un reporte largo se reparte parejo y no muestra tendencia). Sube en{' '}
               <Link href="/importar/" className="font-semibold underline">
                 Importar
               </Link>{' '}

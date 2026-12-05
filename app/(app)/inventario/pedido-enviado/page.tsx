@@ -2,7 +2,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { ArrowLeft, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Trash2, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Pantalla } from '@/components/layout/Pantalla';
@@ -22,12 +22,13 @@ import { formatearNumero } from '@/lib/domain/formato';
 import { sinMarcados } from '@/lib/domain/marcados';
 import { soloAlmacenables } from '@/lib/domain/medicamentos';
 import { calcularPedidoAldi, DIAS_MES, DIAS_VENTANA_PEDIDO, enCaminoPorCodigo, MESES_VENTANA_PEDIDO } from '@/lib/domain/pedidoAldi';
-import { compararPedido, ETIQUETA_ESTADO, ORDEN_ESTADOS, paraExtraPedido, unirEnviadas, type EstadoLinea, type LineaEnviada } from '@/lib/domain/pedidoReal';
-import { promediosDeConsumo } from '@/lib/domain/promedioConsumo';
+import { compararPedido, horizonteDe, ETIQUETA_ESTADO, ORDEN_ESTADOS, paraExtraPedido, unirEnviadas, type EstadoLinea, type LineaEnviada } from '@/lib/domain/pedidoReal';
+import { diasDeReporteLargo, promediosDeConsumo } from '@/lib/domain/promedioConsumo';
 import type { RegistroTraslado } from '@/lib/domain/traslados';
 import { aUnidadesBase } from '@/lib/domain/unidades';
 import { leerPdfEnNavegador } from '@/lib/pdf/leerPdf';
 import { parsearPedidoEnviado } from '@/lib/pdf/pedidoEnviado';
+import { ErrorReporte } from '@/lib/pdf/tipos';
 import { reportePedidoReal } from '@/lib/reports/pedidoReal';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 
@@ -62,15 +63,25 @@ export default function PedidoEnviadoPantalla() {
   }, [uid, es771]);
 
   const actual = guardados?.find((p) => p.periodo === periodo) ?? guardados?.[0];
+  const horizonte = useMemo(() => (actual ? horizonteDe(actual.periodo, actual.fechaReporteSifa ?? actual.fecha) : undefined), [actual]);
   const comparacion = useMemo(
-    () => (actual ? compararPedido(actual.propuestas, actual.lineas, new Map((existencias ?? []).map((e) => [e.codigo, e.descripcion]))) : []),
-    [actual, existencias],
+    () =>
+      actual
+        ? compararPedido(actual.propuestas, actual.lineas, new Map((existencias ?? []).map((e) => [e.codigo, e.descripcion])), horizonte)
+        : [],
+    [actual, existencias, horizonte],
   );
   const extra = useMemo(() => paraExtraPedido(comparacion), [comparacion]);
   const lista = vista === 'extra' ? extra : vista === 'todo' ? comparacion : comparacion.filter((f) => f.estado === vista);
 
   // La propuesta necesita los mismos datos que el Pedido al ALDI.
   const listo = existencias !== undefined && existencias.length > 0 && traslados !== undefined && datos !== undefined && desabastos !== undefined && hayConsumos === true && guardados !== undefined;
+
+  const fechaExistencias = existencias && existencias.length > 0 ? hoyCostaRica(new Date(Math.max(...existencias.map((p) => p.actualizadoEn.toMillis())))) : null;
+  const diasLargos = consumos ? diasDeReporteLargo(consumos, DIAS_VENTANA_PEDIDO) : null;
+  const dia = (f: string) => format(parseISO(f), "d 'de' MMM", { locale: es });
+  // Existencias más de un día anteriores al pedido: la comparación sale deformada.
+  const viejas = actual?.fechaPedido && actual.fechaReporteSifa && Date.parse(actual.fechaPedido) - Date.parse(actual.fechaReporteSifa) > 86_400_000;
 
   if (estado.fase !== 'listo' || !uid) return null;
   if (!es771) {
@@ -103,6 +114,7 @@ export default function PedidoEnviadoPantalla() {
       ud: l.ud,
       cantidad: l.calculada,
       existencia: l.existencia,
+      ...(l.enCamino ? { enCamino: l.enCamino } : {}),
       consumo: promedios.get(l.codigo)?.mensual ?? null,
       revisar: l.criterio === 'agotadoSinConsumo',
     }));
@@ -112,14 +124,14 @@ export default function PedidoEnviadoPantalla() {
     if (!uid || !listo) return;
     setLeyendo(true);
     const fallos: string[] = [];
-    const porPeriodo = new Map<string, { numeros: string[]; lineas: LineaEnviada[] }>();
+    const porPeriodo = new Map<string, { numeros: string[]; lineas: LineaEnviada[]; fecha: string | null }>();
     for (const a of archivos) {
       try {
         const r = parsearPedidoEnviado(await leerPdfEnNavegador(a));
-        const previo = porPeriodo.get(r.periodo) ?? { numeros: [], lineas: [] };
-        porPeriodo.set(r.periodo, { numeros: [...previo.numeros, ...r.numeros], lineas: unirEnviadas(previo.lineas, r.lineas) });
+        const previo = porPeriodo.get(r.periodo) ?? { numeros: [], lineas: [], fecha: null };
+        porPeriodo.set(r.periodo, { numeros: [...previo.numeros, ...r.numeros], lineas: unirEnviadas(previo.lineas, r.lineas), fecha: [previo.fecha, r.fecha].filter((f) => f !== null).sort().at(-1) ?? null });
       } catch (e) {
-        fallos.push(`${a.name}: ${e instanceof Error ? e.message : 'no se pudo leer'}`);
+        fallos.push(`${a.name}: ${e instanceof ErrorReporte ? e.message : 'No pude leer el PDF. Verifica que no esté dañado ni protegido.'}`);
       }
     }
     setErrores(fallos);
@@ -131,6 +143,7 @@ export default function PedidoEnviadoPantalla() {
         // Al sumar archivos del mismo mes se conserva la propuesta del primer día.
         fecha: previo?.fecha ?? hoyCostaRica(),
         fechaReporteSifa: previo ? previo.fechaReporteSifa : hoyCostaRica(new Date(Math.max(...existencias!.map((p) => p.actualizadoEn.toMillis())))),
+        fechaPedido: [previo?.fechaPedido ?? null, nuevo.fecha].filter((f) => f !== null).sort().at(-1) ?? null,
         numeros: [...new Set([...(previo?.numeros ?? []), ...nuevo.numeros])],
         lineas: unirEnviadas(previo?.lineas ?? [], nuevo.lineas),
         propuestas: previo?.propuestas ?? proponer(),
@@ -143,6 +156,14 @@ export default function PedidoEnviadoPantalla() {
         accion: { etiqueta: 'Deshacer', alPulsar: () => void (previo ? guardarPedidoEnviado(uid, previo) : borrarPedidoEnviado(uid, mes)).catch(fallo) },
       });
     }
+  }
+
+  /** Vuelve a calcular la propuesta con lo que hay cargado ahora (sin reimportar los PDF). */
+  function recalcular(p: PedidoEnviado) {
+    if (!uid || !listo || !fechaExistencias) return;
+    const fallo = () => mostrar('No se pudo recalcular.', { tono: 'error' });
+    void guardarPedidoEnviado(uid, { ...p, fechaReporteSifa: fechaExistencias, propuestas: proponer() }).catch(fallo);
+    mostrar('Comparación recalculada.', { tono: 'ok', accion: { etiqueta: 'Deshacer', alPulsar: () => void guardarPedidoEnviado(uid, p).catch(fallo) } });
   }
 
   function borrar(p: PedidoEnviado) {
@@ -216,13 +237,30 @@ export default function PedidoEnviadoPantalla() {
                 {mesDe(actual.periodo)} · {actual.lineas.length} productos en {actual.numeros.length} pedidos
               </p>
               <p className="text-xs text-text-muted">
-                Es lo pedido, no lo que el ALDI despachará. Comparado con la propuesta (factor {formatearNumero(FACTOR)}) y las existencias del {actual.fechaReporteSifa ?? '—'}.
+                Es lo pedido, no lo que el ALDI despachará. Comparado con la propuesta (factor {formatearNumero(FACTOR)}) y las existencias del {actual.fechaReporteSifa ? dia(actual.fechaReporteSifa) : '—'}.
               </p>
+              {horizonte && (
+                <p className="text-xs text-text-muted">
+                  Al extra pedido solo va lo que faltará antes del pedido siguiente, que llega el {dia(horizonte.siguiente)}. Este llega el {dia(horizonte.ingreso)}.
+                </p>
+              )}
+              <button type="button" disabled={!listo} onClick={() => recalcular(actual)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent disabled:opacity-50">
+                <RefreshCw aria-hidden className="size-4" />
+                Recalcular con lo cargado ahora
+              </button>
             </div>
             <button type="button" aria-label="Borrar este pedido" onClick={() => borrar(actual)} className="grid size-11 shrink-0 place-items-center rounded-xl text-text-muted">
               <Trash2 aria-hidden className="size-4" />
             </button>
           </Card>
+
+          {(viejas || (fechaExistencias && actual.fechaReporteSifa && fechaExistencias !== actual.fechaReporteSifa) || diasLargos) && (
+            <div role="alert" className="flex flex-col gap-1 rounded-2xl bg-warning/10 p-3 text-sm text-warning">
+              {viejas && <p>Las existencias usadas ({dia(actual.fechaReporteSifa!)}) son anteriores al pedido ({dia(actual.fechaPedido!)}). Importa las de ese día y toca «Recalcular».</p>}
+              {fechaExistencias && actual.fechaReporteSifa && fechaExistencias !== actual.fechaReporteSifa && <p>Las existencias cargadas ahora son del {dia(fechaExistencias)}, distintas de las usadas aquí.</p>}
+              {diasLargos && <p>El consumo sale de un reporte de {diasLargos} días, no de los últimos 3 meses. Importa ese reporte y toca «Recalcular».</p>}
+            </div>
+          )}
 
           <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Qué ver">
             {chips.map((c) => (
@@ -248,7 +286,7 @@ export default function PedidoEnviadoPantalla() {
               armar={() =>
                 reportePedidoReal(
                   lista,
-                  { titulo: vista === 'extra' ? 'Valorar extra pedido' : 'Pedido enviado contra propuesta', periodo: actual.periodo, fechaReporteSifa: actual.fechaReporteSifa, hoy: hoyCostaRica(), empaques: datos?.empaques ?? new Map() },
+                  { titulo: vista === 'extra' ? 'Valorar extra pedido' : 'Pedido enviado contra propuesta', periodo: actual.periodo, fechaReporteSifa: actual.fechaReporteSifa, hoy: hoyCostaRica(), empaques: datos?.empaques ?? new Map(), siguiente: horizonte?.siguiente },
                   { usuario: sesion.nombre, unidad: sesion.unidad ?? '', generadoEn: new Date() },
                 )
               }
@@ -262,7 +300,7 @@ export default function PedidoEnviadoPantalla() {
               {lista.slice(0, visibles).map((f) => {
                 const empaque = datos?.empaques.get(f.codigo);
                 return (
-                  <li key={f.codigo} className={`flex flex-col gap-1 rounded-2xl bg-surface p-3 ${f.abasto !== null && f.abasto < 0.5 && f.falta > 0 ? 'border-l-4 border-critical' : ''}`}>
+                  <li key={f.codigo} className={`flex flex-col gap-1 rounded-2xl bg-surface p-3 ${f.antesDelIngreso && f.faltaReal > 0 ? 'border-l-4 border-critical' : ''}`}>
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm">{f.codigo}</span>
                       <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">{f.ud}</span>
@@ -271,17 +309,18 @@ export default function PedidoEnviadoPantalla() {
                     <p className="truncate text-sm">{f.descripcion || 'Fuera del último reporte'}</p>
                     <p className="text-sm tabular-nums">
                       Proponía {formatearNumero(f.propuesto)} · se pidió {formatearNumero(f.pedido)}
-                      {f.falta > 0 && (
+                      {f.faltaReal > 0 && (
                         <>
                           {' · '}
-                          <strong>falta {formatearNumero(f.falta)}</strong>
-                          {empaque && <span className="text-xs text-text-muted"> ({cajasAprox(aUnidadesBase(f.falta, f.ud), empaque)})</span>}
+                          <strong>faltará {formatearNumero(f.faltaReal)}</strong>
+                          {empaque && <span className="text-xs text-text-muted"> ({cajasAprox(aUnidadesBase(f.faltaReal, f.ud), empaque)})</span>}
                         </>
                       )}
                     </p>
                     <p className="text-xs text-text-muted">
                       {f.existencia === null ? '' : `Había ${formatearNumero(f.existencia)}`}
                       {f.abasto !== null && ` · alcanzaba ${formatearNumero(f.abasto)} meses`}
+                      {f.antesDelIngreso && ' · se acaba antes de que llegue este pedido'}
                     </p>
                   </li>
                 );

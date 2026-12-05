@@ -32,6 +32,7 @@ import {
   type PreviaExistencias,
   type PreviaLotes,
 } from '@/lib/pdf/carga';
+import { esExcel, leerCeldasEnNavegador, leerInformeExcel } from '@/lib/pdf/excel';
 import { leerPdfEnNavegador } from '@/lib/pdf/leerPdf';
 import { etiquetaArchivo, nombreExistencias, TIPOS_ARCHIVO, type EleccionArchivo } from '@/lib/pdf/tipoArchivo';
 import { ErrorReporte } from '@/lib/pdf/tipos';
@@ -49,12 +50,12 @@ type Fase =
   | { tipo: 'carga'; archivos: ArchivoLeido[]; ctx: ContextoCarga; excluidos: ReadonlySet<number> }
   | { tipo: 'listo'; resumen: string; omitidos: { archivo: string; motivo: string }[] };
 
-const mensajeDe = (e: unknown) => (e instanceof ErrorReporte ? e.message : 'No pude leer el PDF. Verifica que no esté dañado ni protegido.');
+const mensajeDe = (e: unknown) => (e instanceof ErrorReporte ? e.message : 'No pude leer el archivo. Verifica que no esté dañado ni protegido.');
 
 /** Lo que se puede rechazar sin abrir el archivo; `null` si pasa. */
 function revisarArchivo(archivo: File): string | null {
-  if (archivo.type !== 'application/pdf' && !archivo.name.toLowerCase().endsWith('.pdf')) return 'El archivo debe ser un PDF.';
-  if (archivo.size > MAX_BYTES) return 'El PDF pesa más de 25 MB. Revisa que sea el reporte correcto.';
+  if (archivo.type !== 'application/pdf' && !archivo.name.toLowerCase().endsWith('.pdf') && !esExcel(archivo.name)) return 'El archivo debe ser un PDF o un Excel.';
+  if (archivo.size > MAX_BYTES) return 'El archivo pesa más de 25 MB. Revisa que sea el reporte correcto.';
   return null;
 }
 
@@ -80,7 +81,10 @@ export default function Importar() {
     const rechazo = revisarArchivo(archivo);
     if (rechazo) return { archivo: archivo.name, error: rechazo };
     try {
-      return { archivo: archivo.name, informe: leerInforme(await leerPdfEnNavegador(archivo), eleccion, sesion.unidad) };
+      const informe = esExcel(archivo.name)
+        ? leerInformeExcel(await leerCeldasEnNavegador(archivo), eleccion, sesion.unidad)
+        : leerInforme(await leerPdfEnNavegador(archivo), eleccion, sesion.unidad);
+      return { archivo: archivo.name, informe };
     } catch (e) {
       return { archivo: archivo.name, error: mensajeDe(e) };
     }
@@ -264,18 +268,18 @@ export default function Importar() {
             className={`flex flex-col items-center gap-3 border-2 border-dashed p-8 text-center transition duration-200 ${arrastrando ? 'border-accent bg-surface-2' : 'border-white/10'}`}
           >
             <FileUp aria-hidden className="size-8 text-accent" />
-            <p className="font-semibold">Arrastra aquí uno o varios PDF de SIFA</p>
+            <p className="font-semibold">Arrastra aquí uno o varios reportes de SIFA (PDF o Excel)</p>
             <p className="text-sm text-text-muted">
               o elígelos desde tu dispositivo: puedes subir todos los del mes juntos. Se leen en tu equipo y no se suben a ningún servidor.
             </p>
-            <Button onClick={() => entrada.current?.click()}>Elegir PDF</Button>
+            <Button onClick={() => entrada.current?.click()}>Elegir archivos</Button>
             <input
               ref={entrada}
               type="file"
-              accept="application/pdf,.pdf"
+              accept="application/pdf,.pdf,.xls,.xlsx"
               multiple
               className="hidden"
-              aria-label="Elegir los PDF de los reportes"
+              aria-label="Elegir los archivos de los reportes"
               onChange={(e) => {
                 // La lista se copia antes de vaciar el campo.
                 void procesar([...(e.target.files ?? [])]);
@@ -288,7 +292,7 @@ export default function Importar() {
               {error}
             </p>
           )}
-          <p className="text-xs text-text-muted">Reportes reconocidos: {nombreExistencias(sesion.unidad).toLowerCase()}, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Los consumos usan la UD de las {nombreExistencias(sesion.unidad).toLowerCase()}: súbelos juntos o importa primero ese.</p>
+          <p className="text-xs text-text-muted">Reportes reconocidos: {nombreExistencias(sesion.unidad).toLowerCase()}, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Los consumos usan la UD de las {nombreExistencias(sesion.unidad).toLowerCase()}: súbelos juntos o importa primero ese. En Excel se admiten las {nombreExistencias(sesion.unidad).toLowerCase()} y los consumos de bodega.</p>
         </>
       )}
 

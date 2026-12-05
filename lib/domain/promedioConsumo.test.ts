@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diasHabilesEntre } from './calendario';
-import { DIAS_VENTANA_CONSUMO, promediosDeConsumo } from './promedioConsumo';
+import { diasDeReporteLargo, DIAS_VENTANA_CONSUMO, promediosDeConsumo } from './promedioConsumo';
 import type { ConsumoImportado } from './riesgo';
 
 const c = (desde: string, periodo: string, cantidad: number): ConsumoImportado => ({ desde, periodo, cantidad });
@@ -88,5 +88,13 @@ describe('promedio de consumo', () => {
     expect(de([])).toBeUndefined();
     expect(de([c('2026-11-30', '2026-11-01', 5)])).toBeUndefined();
     expect(de([c('2026-11-01', '2026-11-01', 5)])?.diario).toBeNull(); // domingo
+  });
+});
+
+describe('aviso de reporte largo', () => {
+  const m = (desde: string, periodo: string) => new Map([['110-16-0010', [{ desde, periodo, cantidad: 100 }]]]);
+  it('avisa si los 3 meses salen de un reporte de 6', () => {
+    expect(diasDeReporteLargo(m('2026-05-30', '2026-11-30'), 92)).toBe(185);
+    expect(diasDeReporteLargo(m('2026-09-03', '2026-12-03'), 92)).toBeNull();
   });
 });

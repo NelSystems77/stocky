@@ -647,3 +647,18 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - La cuota mensual de esos PDF **no se guarda**; solo si la cantidad quedó topada.
 - `usuarios/{uid}/pedidosEnviados/{YYYY-MM}` (regla nueva, solo 771).
 - **Falta:** la factura de lo que el ALDI sí enviará (llega un par de días antes; se espera una muestra en PDF).
+
+## 2026-12-05 · Importar existencias y consumos también en Excel
+
+- Importar acepta `.xls` / `.xlsx` para **existencias** y **consumos de bodega** (los demás reportes siguen en PDF). Misma revisión y guardado que el PDF. El archivo no sale del equipo.
+- Columnas por encabezado; en existencias las cantidades se toman en orden (en el real, «Cuota Mínima» queda corrida). Con una fila ilegible no se usa el archivo.
+- Se lee con SheetJS (`xlsx` 0.18.5, ya en el proyecto). Esa versión de npm tiene avisos de seguridad al **leer** archivos manipulados; aquí solo se abren reportes propios. Pendiente valorar actualizarla.
+- Probado con los reportes reales del 03/12: 1 041 existencias y 483 consumos, sin avisos.
+
+## 2026-12-05 · Extra pedido por faltante real, y fallos de las pruebas
+
+- **Valorar extra pedido** (decisión de la persona usuaria): solo lo que faltará antes de que llegue el pedido **siguiente** (segundo sábado del mes siguiente; para diciembre, el 9 de enero): consumo hasta ese día − existencia − en camino − pedido. Sin margen; sin consumo no entra. **Reemplaza** la regla anterior (no pedido + topado + de menos). Con diciembre: 69 productos (antes 233), 45 se acaban antes del 12/12.
+- Pedido enviado: botón **Recalcular**; avisos si las existencias son anteriores al pedido o distintas de las cargadas, y si el consumo sale de un reporte largo (también en los pedidos).
+- Cuotas ya no presenta como historia mensual lo repartido de un reporte largo.
+- Un PDF dañado muestra el error en español.
+- **Sin resolver:** las ampollas leídas como «A» del PDF de existencias (falta ese PDF); en Excel salen «AM».

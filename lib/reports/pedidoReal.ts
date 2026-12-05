@@ -9,7 +9,7 @@ import type { DatosReporte } from './tipos';
 /** Comparación del pedido enviado (o solo la lista para valorar un extra pedido), para PDF y Excel. */
 export function reportePedidoReal(
   filas: readonly Comparacion[],
-  m: { titulo: string; periodo: string; fechaReporteSifa: FechaISO | null; hoy: FechaISO; empaques: Empaques },
+  m: { titulo: string; periodo: string; fechaReporteSifa: FechaISO | null; hoy: FechaISO; empaques: Empaques; siguiente?: FechaISO },
   e: Emisor,
 ): DatosReporte {
   return {
@@ -17,8 +17,8 @@ export function reportePedidoReal(
     usuario: e.usuario,
     unidad: e.unidad,
     generadoEn: e.generadoEn,
-    detalle: [`Pedido al ALDI de ${m.periodo}`, `Propuesta de Stocky con las existencias de SIFA${m.fechaReporteSifa ? ` del ${m.fechaReporteSifa}` : ''}`, 'Es lo pedido, no lo que el ALDI despachará'],
-    columnas: ['Código', 'Descripción', 'UD', 'Estado', 'Meses que alcanza', 'Proponía', 'Se pidió', 'Falta', 'Cajas aprox.'],
+    detalle: [`Pedido al ALDI de ${m.periodo}`, `Propuesta de Stocky con las existencias de SIFA${m.fechaReporteSifa ? ` del ${m.fechaReporteSifa}` : ''}`, 'Es lo pedido, no lo que el ALDI despachará', ...(m.siguiente ? [`«Faltará» = consumo hasta el pedido siguiente (${m.siguiente}) − existencia − en camino − pedido`] : [])],
+    columnas: ['Código', 'Descripción', 'UD', 'Estado', 'Meses que alcanza', 'Proponía', 'Se pidió', 'Faltará', 'Cajas aprox.'],
     filas: filas.map((f) => [
       f.codigo,
       f.descripcion,
@@ -27,8 +27,8 @@ export function reportePedidoReal(
       f.abasto === null ? '—' : formatearNumero(f.abasto),
       f.propuesto,
       f.pedido,
-      f.falta,
-      cajasAprox(aUnidadesBase(f.falta, f.ud), m.empaques.get(f.codigo)),
+      f.faltaReal,
+      cajasAprox(aUnidadesBase(f.faltaReal, f.ud), m.empaques.get(f.codigo)),
     ]),
     columnasNumericas: [4, 5, 6, 7, 8],
     resumen: [`Productos en la lista: ${filas.length}`, 'Stocky solo avisa: tú decides si va en un extra pedido.'],

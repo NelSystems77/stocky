@@ -11,6 +11,8 @@ import { ErrorReporte } from './tipos';
 export interface PedidoEnviadoLeido {
   /** `YYYY-MM`. */
   periodo: string;
+  /** Fecha impresa más reciente (`YYYY-MM-DD`), si se lee. */
+  fecha: string | null;
   /** Números de pedido que trae el archivo. */
   numeros: string[];
   lineas: LineaEnviada[];
@@ -36,12 +38,18 @@ export function parsearPedidoEnviado(lineas: readonly string[]): PedidoEnviadoLe
   const numeros = new Set<string>();
   const porCodigo = new Map<string, LineaEnviada>();
   let ilegibles = 0;
+  let fecha: string | null = null;
   for (const linea of lineas) {
     const limpia = sinAcentos(linea);
     const p = /PERIODO:\s*([A-Z]+)-(\d{4})/.exec(limpia);
     if (p) {
       const mes = MESES.indexOf(p[1] === 'SEPTIEMBRE' ? 'SETIEMBRE' : p[1]!) + 1;
       if (mes > 0) periodos.add(`${p[2]}-${String(mes).padStart(2, '0')}`);
+    }
+    const d = /FECHA:?\s*(\d{2})\/(\d{2})\/(\d{4})/.exec(limpia);
+    if (d) {
+      const iso = `${d[3]}-${d[2]}-${d[1]}`;
+      if (!fecha || iso > fecha) fecha = iso;
     }
     const n = /NO\.\s*PEDIDO:\s*(?:\d+\s+)?(\d{6,})/.exec(limpia);
     if (n) numeros.add(n[1]!);
@@ -61,5 +69,5 @@ export function parsearPedidoEnviado(lineas: readonly string[]): PedidoEnviadoLe
   if (ilegibles > 0) throw new ErrorReporte(`No pude leer ${ilegibles} fila(s) del pedido. No se usa un pedido incompleto.`);
   if (periodos.size !== 1) throw new ErrorReporte('No pude saber de qué mes es el pedido.');
   if (porCodigo.size === 0) throw new ErrorReporte('El pedido no trae ningún producto.');
-  return { periodo: [...periodos][0]!, numeros: [...numeros], lineas: [...porCodigo.values()] };
+  return { periodo: [...periodos][0]!, fecha, numeros: [...numeros], lineas: [...porCodigo.values()] };
 }

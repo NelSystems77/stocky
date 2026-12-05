@@ -10,6 +10,8 @@ const PedidoEnviadoSchema = z.object({
   /** Día en que se importó (y se congeló la propuesta). */
   fecha: Fecha,
   fechaReporteSifa: Fecha.nullable(),
+  /** Fecha impresa en los PDF del pedido. */
+  fechaPedido: Fecha.nullable().optional(),
   numeros: z.array(z.string()),
   /** Cantidades en la UD del producto. La cuota del sistema de pedido no se guarda. */
   lineas: z.array(z.object({ codigo: z.string(), ud: z.string(), cantidad: z.number().finite().nonnegative(), topado: z.boolean() })),
@@ -22,6 +24,7 @@ const PedidoEnviadoSchema = z.object({
       existencia: z.number().finite(),
       consumo: z.number().finite().nullable(),
       revisar: z.boolean().optional(),
+      enCamino: z.number().finite().nonnegative().optional(),
     }),
   ),
 });
