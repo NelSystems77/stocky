@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Ban, CalendarClock, ClipboardCheck, PackagePlus, Search, SlidersHorizontal, TrendingUp, Upload } from 'lucide-react';
+import { Ban, CalendarClock, ClipboardCheck, Boxes, PackagePlus, PackageX, Plus, Search, ShoppingCart, SlidersHorizontal, TrendingUp, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { FilaProducto } from '@/components/inventario/FilaProducto';
@@ -20,6 +20,10 @@ import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
 import { useMarcarCodigo } from '@/components/marcados/useMarcarCodigo';
 import { sinMarcados } from '@/lib/domain/marcados';
 import { useMarcas } from '@/lib/marcados/useMarcas';
+import { MedicamentosAgregados } from '@/components/medicamentos/MedicamentosAgregados';
+import { Hoja } from '@/components/ui/Hoja';
+import { CATEGORIAS, categoriaDe, ETIQUETA_CATEGORIA, type Categoria } from '@/lib/domain/medicamentos';
+import { useMedicamentos } from '@/lib/medicamentos/useMedicamentos';
 
 type Filtro = 'todos' | 'bajos' | 'agotados' | 'riesgo';
 const PAGINA = 50;
@@ -31,6 +35,9 @@ export default function Inventario() {
   const [consulta, setConsulta] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [visibles, setVisibles] = useState(PAGINA);
+  const [categoria, setCategoria] = useState<Categoria | 'todas'>('todas');
+  const [agregando, setAgregando] = useState(false);
+  const { propios, categorias } = useMedicamentos();
   const buscar = useDeferredValue(consulta);
   const { riesgos, hayConsumos } = useRiesgo(lista);
   const { marcas } = useMarcas();
@@ -60,6 +67,7 @@ export default function Inventario() {
     const coincidentes = (lista ?? []).filter((p) => {
       // Lo marcado solo aparece en «Todos»: no es bajo, agotado ni está en riesgo.
       if (filtro !== 'todos' && marcas.has(p.codigo)) return false;
+      if (categoria !== 'todas' && categoriaDe(p.codigo, categorias) !== categoria) return false;
       if (filtro === 'riesgo') {
         const n = riesgos.get(p.codigo)?.nivel;
         if (n !== 'critico' && n !== 'riesgo') return false;
@@ -71,9 +79,10 @@ export default function Inventario() {
       coincidentes.sort((a, b) => (riesgos.get(a.codigo)?.cobertura ?? Infinity) - (riesgos.get(b.codigo)?.cobertura ?? Infinity));
     }
     return coincidentes;
-  }, [lista, buscar, filtro, riesgos, marcas]);
+  }, [lista, buscar, filtro, riesgos, marcas, categoria, categorias]);
 
   if (estado.fase !== 'listo') return null;
+  const conCategoria = estado.sesion.unidad !== '772';
 
   const fechaReporte = lista && lista.length > 0 ? new Date(Math.max(...lista.map((p) => p.actualizadoEn.toMillis()))) : undefined;
   const chips: { id: Filtro; etiqueta: string }[] = [
@@ -103,6 +112,12 @@ export default function Inventario() {
           </Link>
         )}
         {estado.fase === 'listo' && estado.sesion.unidad !== '772' && (
+          <Link href="/inventario/pedido-compras/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+            <ShoppingCart aria-hidden className="size-4" />
+            Pedido de Compras
+          </Link>
+        )}
+        {estado.fase === 'listo' && estado.sesion.unidad !== '772' && (
           <Link href="/inventario/cuotas/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
             <SlidersHorizontal aria-hidden className="size-4" />
             Cuotas
@@ -114,10 +129,26 @@ export default function Inventario() {
             Tendencia
           </Link>
         )}
+        {estado.fase === 'listo' && estado.sesion.unidad !== '772' && (
+          <Link href="/inventario/desabastos/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+            <PackageX aria-hidden className="size-4" />
+            Desabastos
+          </Link>
+        )}
+        {estado.fase === 'listo' && estado.sesion.unidad !== '772' && (
+          <Link href="/inventario/empaques/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+            <Boxes aria-hidden className="size-4" />
+            Empaques
+          </Link>
+        )}
         <Link href="/inventario/marcados/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
           <Ban aria-hidden className="size-4" />
           Códigos marcados{marcas.size > 0 ? ` (${marcas.size})` : ''}
         </Link>
+        <button type="button" onClick={() => setAgregando(true)} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+          <Plus aria-hidden className="size-4" />
+          Agregar medicamento{propios.length > 0 ? ` (${propios.length})` : ''}
+        </button>
       </div>
       {lista === undefined && (
         <Card role="status" className="animate-pulse text-center text-sm text-text-muted">
@@ -170,6 +201,24 @@ export default function Inventario() {
                 </button>
               ))}
             </div>
+            {conCategoria && (
+              <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Filtrar por categoría">
+                {(['todas', ...CATEGORIAS] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={categoria === c}
+                    onClick={() => {
+                      setCategoria(c);
+                      setVisibles(PAGINA);
+                    }}
+                    className={`min-h-11 shrink-0 rounded-full px-4 text-sm transition duration-200 ${categoria === c ? 'bg-accent font-semibold text-bg' : 'bg-surface-2 text-text-muted'}`}
+                  >
+                    {c === 'todas' ? 'Todas las categorías' : ETIQUETA_CATEGORIA[c]}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {filtro === 'bajos' && conteos.bajos > 0 && (
@@ -209,7 +258,7 @@ export default function Inventario() {
           ) : (
             <ul className="flex flex-col gap-2">
               {filtrada.slice(0, visibles).map((p) => (
-                <FilaProducto key={p.codigo} p={p} riesgo={riesgos.get(p.codigo)} marca={marcas.get(p.codigo)} alMarcar={() => marcar(p)} />
+                <FilaProducto key={p.codigo} p={p} riesgo={riesgos.get(p.codigo)} marca={marcas.get(p.codigo)} alMarcar={() => marcar(p)} categoria={conCategoria ? categoriaDe(p.codigo, categorias) : undefined} />
               ))}
             </ul>
           )}
@@ -226,6 +275,9 @@ export default function Inventario() {
         </>
       )}
       {hojaMarcar}
+      <Hoja abierta={agregando} alCerrar={() => setAgregando(false)} titulo="Agregar medicamento">
+        {agregando && <MedicamentosAgregados delReporte={lista ?? []} propios={propios} categorias={categorias} conCategoria={conCategoria} />}
+      </Hoja>
     </Pantalla>
   );
 }

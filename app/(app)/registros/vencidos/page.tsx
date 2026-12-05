@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductos } from '@/lib/medicamentos/useMedicamentos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
@@ -36,7 +37,8 @@ export default function Vencidos() {
     return () => bajas.forEach((b) => b());
   }, [uid]);
 
-  const porCodigo = useMemo(() => new Map(existencias.map((e) => [e.codigo, e])), [existencias]);
+  const productos = useProductos(existencias);
+  const porCodigo = useMemo(() => new Map(productos.map((e) => [e.codigo, e])), [productos]);
   const delMes = useMemo(() => ordenarVencidos(vencidosDelMes(registros ?? [], mes)), [registros, mes]);
   const totales = useMemo(() => totalesVencidos(delMes), [delMes]);
 
@@ -125,7 +127,7 @@ export default function Vencidos() {
         </>
       )}
 
-      <FormularioVencido abierta={formulario} alCerrar={() => setFormulario(false)} existencias={existencias} alGuardar={guardar} />
+      <FormularioVencido abierta={formulario} alCerrar={() => setFormulario(false)} existencias={productos} alGuardar={guardar} />
     </Pantalla>
   );
 }

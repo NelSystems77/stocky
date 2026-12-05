@@ -1,33 +1,25 @@
-import { diasHabilesEntre, esDiaLaborable, segundoSabado, sumarDias } from './calendario';
+import { esDiaLaborable, segundoSabado, sumarDias } from './calendario';
 import { trasladosPendientes, type RegistroTraslado } from './traslados';
 import type { FechaISO } from './types';
 import { deUnidadesBase, TABLA_UD_INICIAL, type TablaUD } from './unidades';
 
 /**
- * Pedido al ALDI (almacén que abastece al 771): propuesta para reponer las existencias. Todo en **unidades base**
- * salvo `cantidad`, que va en la UD del producto (CN, FC…) y siempre en números enteros.
+ * Pedido al ALDI (almacén que abastece al 771): propuesta para reponer las existencias, con el método del libro de Excel
+ * «Pedido» (decisión del 5-dic-2026). Todo en **unidades base** salvo `cantidad`, que va en la UD del producto (CN,
+ * FC…) y siempre en números enteros.
  *
- * La **cuota es el tope**: lo máximo que se permite tener en existencia. El pedido repone según el **consumo**:
+ *   consumo del período = consumo mensual (últimos 3 meses) × días del período ÷ 30
+ *   proyección          = existencia − consumo del período   (lo que quedará al llegar; puede ser negativa)
+ *   objetivo            = consumo del período × factor
+ *   a pedir             = objetivo − proyección − lo que viene en camino, hacia arriba a la UD entera
  *
- *   consumo del período = consumo diario × días hábiles del período
- *   objetivo = el menor entre la cuota y (consumo del período × factor)
- *   a pedir  = objetivo − existencia, redondeado hacia arriba a la UD entera; si no es positivo, no se pide
+ * La cuota **no es tope** (muchas están desactualizadas): solo se marca la línea cuyo objetivo la pasa.
  *
- * El redondeo **no pasa la cuota**: si hacia arriba la pasaría, se redondea hacia abajo. Si así no quedara nada y el
- * producto está en 0, se pide 1 y la línea se marca «pasa la cuota» (decisión del 30-nov-2026).
+ * Un producto marcado en **desabasto** no se calcula con su consumo (estuvo en 0): objetivo = cuota × factor (la cuota
+ * escrita a mano o la de SIFA), menos la existencia y lo que viene en camino. Sin cuota no se calcula.
  *
- * El factor es el margen de seguridad sobre el consumo (1.25, 1.5, 2…). Sin consumo cargado se repone hasta la cuota y
- * se avisa; con consumo en cero no se pide. Una línea «limitada por la cuota» (el consumo × factor pide más de lo
- * permitido) es señal de que la cuota puede estar desactualizada.
- *
- * Un producto **sin cuota que sí registra consumo** también entra (decisión del 30-nov-2026, para evitar el
- * desabasto): objetivo = consumo × factor, sin tope, y la línea queda marcada «sin cuota».
- *
- * Un producto **en 0, con cuota y sin consumo** (en cero o sin dato) entra hasta la cuota y queda marcado **para
- * revisar**: puede no registrar consumo justo porque estaba agotado (decisión del 30-nov-2026).
- *
- * De lo que falta se descuenta **lo que viene en camino**: los traslados de recepción que siguen por recibir. Cada
- * producto puede tener un **factor propio** que reemplaza al del pedido.
+ * Un producto **en 0, con cuota y sin consumo** entra hasta la cuota y queda marcado **para revisar**. Sin consumo y con
+ * existencia no se pide. Cada producto puede tener un **factor propio** que reemplaza al del pedido.
  *
  * Aparte del cálculo, se avisa lo que **no llega al próximo ingreso** (la existencia no cubre el consumo hasta entonces):
  * esta compra no llega a tiempo y hace falta un pedido extraordinario o un traslado (regla A3). El aviso no cambia
@@ -43,7 +35,11 @@ export const DIAS_MES = 30;
 export const PERIODOS_ALDI = [
   { dias: DIAS_MES, etiqueta: 'Mensual' },
   { dias: 15, etiqueta: '15 días' },
+  { dias: 7, etiqueta: '1 semana' },
 ] as const;
+/** El consumo del pedido es el promedio de los últimos 3 meses cargados (así lo hace el libro: total ÷ 3). */
+export const DIAS_VENTANA_PEDIDO = 92;
+export const MESES_VENTANA_PEDIDO = 3;
 export const DIAS_MAXIMOS = 90;
 
 export interface ParametrosAldi {
@@ -69,19 +65,18 @@ export function etiquetaPeriodo(dias: number): string {
   return dias === DIAS_MES ? 'mensual' : `${dias} ${dias === 1 ? 'día' : 'días'}`;
 }
 
-/** Días hábiles (lunes a viernes y segundo sábado, sin feriados) de los próximos `dias` días, desde mañana. */
-export function diasHabilesDelPeriodo(hoy: FechaISO, dias: number, feriados: readonly FechaISO[] = []): number {
-  return diasHabilesEntre(sumarDias(hoy, 1), sumarDias(hoy, dias), feriados);
-}
-
 export interface ProductoAldi {
   codigo: string;
   descripcion: string;
   ud: string;
-  /** Unidades base: el tope permitido. */
+  /** Unidades base: la cuota de SIFA. */
   cuota?: number;
   existencia?: number;
-  /** Unidades base por día hábil (promedio de los últimos 6 meses). `null` o sin dato = sin consumo cargado. */
+  /** Unidades base en un mes (promedio de los últimos 3 meses). `null` o sin dato = sin consumo cargado. */
+  consumoMensual?: number | null;
+  /** Presente si está marcado en desabasto; `cuota` es la escrita a mano (unidades base), si la hay. */
+  desabasto?: { cuota: number | null } | undefined;
+  /** Unidades base por día hábil: solo para el aviso de lo que no llega al ingreso. */
   consumoDiario?: number | null;
   /** Días hábiles desde la fecha de la existencia hasta el próximo ingreso. Sin dato no se evalúa el aviso. */
   diasAlIngreso?: number | undefined;
@@ -116,27 +111,28 @@ export function textoFaltaAntes(f: FaltaAntesDelIngreso): string {
 
 /** En qué se basó el objetivo de una línea. */
 export type CriterioAldi =
-  /** Consumo del período × factor (queda por debajo de la cuota). */
+  /** Consumo del período × factor. */
   | 'consumo'
-  /** Consumo × factor pasa de la cuota: se pide hasta la cuota (posible cuota desactualizada). */
-  | 'limitadaPorCuota'
-  /** Sin consumo cargado: se repone hasta la cuota. */
-  | 'sinConsumo'
-  /** Sin cuota pero con consumo: consumo × factor, sin tope. */
+  /** Igual, en un producto sin cuota en SIFA. */
   | 'sinCuota'
+  /** Marcado en desabasto: cuota × factor. */
+  | 'desabasto'
   /** En 0, con cuota y sin consumo: se propone hasta la cuota para que la persona lo revise. */
-  | 'agotadoSinConsumo';
+  | 'agotadoSinConsumo'
+  /** Solo en pedidos guardados con el método anterior. */
+  | 'limitadaPorCuota'
+  | 'sinConsumo';
 
 export interface LineaAldi {
   codigo: string;
   descripcion: string;
   ud: string;
-  /** Unidades base; `0` en las líneas «sin cuota». */
+  /** Unidades base; `0` si no tiene cuota. En desabasto, la usada para calcular. */
   cuota: number;
   existencia: number;
   /** Consumo esperado del período (unidades base); `null` sin consumo cargado. Ausente en pedidos de la primera versión. */
   consumo?: number | null;
-  /** Nivel al que se quiere reponer (unidades base): lo menor entre la cuota y consumo × factor. */
+  /** Nivel al que se quiere llegar (unidades base). */
   objetivo: number;
   /** En qué se basó el objetivo. Ausente en pedidos guardados con la primera versión de la fórmula. */
   criterio?: CriterioAldi;
@@ -150,7 +146,9 @@ export interface LineaAldi {
   enCamino?: number;
   /** Factor propio usado en esta línea. */
   factorPropio?: number;
-  /** Producto en 0 al que se le pide 1 aunque así pase la cuota. */
+  /** El objetivo pasa la cuota de SIFA (solo avisa). */
+  sobreCuota?: boolean;
+  /** Solo en pedidos guardados con el método anterior. */
   pasaCuota?: boolean;
 }
 
@@ -225,36 +223,22 @@ export function ventanaPedidoAldi(hoy: FechaISO, feriados: readonly FechaISO[] =
 }
 
 /** Cantidad a pedir en la UD del producto (entero, hacia arriba); `0` si la existencia ya llega al objetivo. */
-export function cantidadAPedir(existencia: number, objetivo: number, ud: string, tabla: TablaUD = TABLA_UD_INICIAL): number {
-  const falta = objetivo - existencia;
+export function cantidadAPedir(disponible: number, objetivo: number, ud: string, tabla: TablaUD = TABLA_UD_INICIAL): number {
+  const falta = redondear(objetivo - disponible);
   if (falta <= 0) return 0;
   return Math.ceil(deUnidadesBase(falta, ud, tabla));
 }
 
-/**
- * Ajusta la cantidad redondeada para que existencia + en camino + pedido no pase la cuota. Excepción: un producto en 0
- * al que no le cabría ni 1 UD pide 1 (`pasaCuota`).
- */
-export function respetarCuota(
-  calculada: number,
-  p: { cuota: number; existencia: number; enCamino: number; ud: string },
-  tabla: TablaUD = TABLA_UD_INICIAL,
-): { cantidad: number; pasaCuota: boolean } {
-  const cabe = Math.max(0, Math.floor(deUnidadesBase(p.cuota - p.existencia - p.enCamino, p.ud, tabla) + 1e-9));
-  if (calculada <= cabe) return { cantidad: calculada, pasaCuota: false };
-  if (cabe >= 1) return { cantidad: cabe, pasaCuota: false };
-  return p.existencia <= 0 ? { cantidad: 1, pasaCuota: true } : { cantidad: 0, pasaCuota: false };
-}
-
 /** Por qué un producto no entró al pedido. */
-export type MotivoOmitido = 'sinCuota' | 'sinExistencia' | 'sinMovimiento' | 'yaCubierto' | 'topeCuota';
+export type MotivoOmitido = 'sinCuota' | 'sinExistencia' | 'sinConsumo' | 'sinMovimiento' | 'yaCubierto' | 'desabastoSinCuota';
 
 export const ETIQUETA_OMITIDO: Record<MotivoOmitido, string> = {
+  desabastoSinCuota: 'Desabasto sin cuota',
   sinCuota: 'Sin cuota ni consumo',
   sinExistencia: 'Sin existencia en el reporte',
+  sinConsumo: 'Sin consumo cargado',
   sinMovimiento: 'Sin movimiento (consumo 0)',
   yaCubierto: 'Ya cubierto',
-  topeCuota: 'Pedir pasaría la cuota',
 };
 
 /** Un producto que no entró al pedido, para que la persona pueda comprobar que debe quedar fuera. */
@@ -270,96 +254,90 @@ export interface OmitidoAldi {
   antesDelIngreso?: FaltaAntesDelIngreso;
   /** Unidades base en camino (puede ser la razón de que ya esté cubierto). */
   enCamino?: number;
+  /** Solo en «ya cubierto»: lo que daría el cálculo, en la UD del producto (0 o negativo), como en el libro. */
+  aPedir?: number;
+  consumo?: number | null;
+  objetivo?: number;
 }
 
 export interface PedidoCalculado {
   lineas: LineaAldi[];
-  /** Todo lo que no entró y por qué (las cuentas de abajo son este mismo detalle, contado). */
+  /** Todo lo que no entró y por qué. */
   omitidos: OmitidoAldi[];
-  /** Productos omitidos porque no tienen cuota ni consumo (no hay con qué calcular). */
-  sinCuota: number;
-  /** Productos con cuota o consumo pero sin existencia en el reporte: no se pide a ciegas. */
-  sinExistencia: number;
-  /** Productos con consumo en cero: no se mueven, no se pide. */
-  sinMovimiento: number;
-  /** Productos cuya existencia ya llega al objetivo (no entran). */
-  yaCubiertos: number;
-  /** Productos con algo de existencia a los que no les cabe ni 1 UD bajo la cuota. */
-  porTope: number;
+  /** Cuántos omitidos hay por motivo. */
+  cuentas: Record<MotivoOmitido, number>;
 }
 
-/**
- * Arma la propuesta de pedido, ordenada por código. `diasHabiles` son los del período (ver `diasHabilesDelPeriodo`).
- * Las líneas en 0 no aparecen.
- */
-export function calcularPedidoAldi(
-  productos: readonly ProductoAldi[],
-  p: ParametrosAldi & { diasHabiles: number },
-  tabla: TablaUD = TABLA_UD_INICIAL,
-): PedidoCalculado {
-  const r: PedidoCalculado = { lineas: [], omitidos: [], sinCuota: 0, sinExistencia: 0, sinMovimiento: 0, yaCubiertos: 0, porTope: 0 };
+/** Arma la propuesta de pedido, ordenada por código. Las líneas en 0 no aparecen. */
+export function calcularPedidoAldi(productos: readonly ProductoAldi[], p: ParametrosAldi, tabla: TablaUD = TABLA_UD_INICIAL): PedidoCalculado {
+  const r: PedidoCalculado = { lineas: [], omitidos: [], cuentas: { desabastoSinCuota: 0, sinCuota: 0, sinExistencia: 0, sinConsumo: 0, sinMovimiento: 0, yaCubierto: 0 } };
+  const meses = p.dias / DIAS_MES;
   const aviso = (x: ProductoAldi) => {
     const f = x.existencia === undefined ? null : faltaAntesDelIngreso(x.existencia, x.consumoDiario, x.diasAlIngreso);
     return f ? { antesDelIngreso: f } : {};
   };
   const camino = (x: ProductoAldi) => (x.enCamino && x.enCamino > 0 ? { enCamino: redondear(x.enCamino) } : {});
-  const omitir = (x: ProductoAldi, motivo: MotivoOmitido) =>
-    r.omitidos.push({ codigo: x.codigo, descripcion: x.descripcion, ud: x.ud, motivo, ...(x.cuota === undefined ? {} : { cuota: x.cuota }), ...(x.existencia === undefined ? {} : { existencia: x.existencia }), ...aviso(x), ...camino(x) });
+  const omitir = (x: ProductoAldi, motivo: MotivoOmitido, extra: Pick<OmitidoAldi, 'aPedir' | 'consumo' | 'objetivo'> = {}) => {
+    r.cuentas[motivo]++;
+    r.omitidos.push({ codigo: x.codigo, descripcion: x.descripcion, ud: x.ud, motivo, ...(x.cuota === undefined ? {} : { cuota: x.cuota }), ...(x.existencia === undefined ? {} : { existencia: x.existencia }), ...aviso(x), ...camino(x), ...extra });
+  };
   for (const x of productos) {
-    const diario = x.consumoDiario ?? null;
+    const mensual = x.consumoMensual ?? null;
     const cuota = x.cuota !== undefined && x.cuota > 0 ? x.cuota : null;
-    if (cuota === null && !(diario !== null && diario > 0)) {
-      r.sinCuota++;
-      omitir(x, 'sinCuota');
-      continue;
-    }
+    const cuotaDesabasto = x.desabasto ? (x.desabasto.cuota ?? cuota) : null;
     if (x.existencia === undefined) {
-      r.sinExistencia++;
       omitir(x, 'sinExistencia');
       continue;
     }
+    const propio = factorPropio(x.factor);
+    const factor = propio ?? p.factor;
+    const consumo = mensual === null ? null : redondear(mensual * meses);
     let objetivo: number;
-    let consumo: number | null = null;
+    /** Lo que habrá cuando llegue el pedido, sin contar lo que viene en camino. */
+    let disponible = x.existencia;
     let criterio: CriterioAldi;
-    if (cuota !== null && x.existencia <= 0 && !(diario !== null && diario > 0)) {
-      objetivo = cuota;
-      consumo = diario === null ? null : 0;
-      criterio = 'agotadoSinConsumo';
-    } else if (diario === null) {
-      // Solo llega aquí con cuota (sin cuota ni consumo ya se omitió).
-      objetivo = cuota ?? 0;
-      criterio = 'sinConsumo';
-    } else {
-      consumo = redondear(diario * p.diasHabiles);
-      if (consumo <= 0) {
-        r.sinMovimiento++;
-        omitir(x, 'sinMovimiento');
+    if (x.desabasto) {
+      if (cuotaDesabasto === null) {
+        omitir(x, 'desabastoSinCuota');
         continue;
       }
-      const demanda = consumo * (factorPropio(x.factor) ?? p.factor);
-      objetivo = cuota === null ? demanda : Math.min(cuota, demanda);
-      criterio = cuota === null ? 'sinCuota' : demanda > cuota ? 'limitadaPorCuota' : 'consumo';
-    }
-    objetivo = redondear(objetivo);
-    const enCamino = camino(x).enCamino ?? 0;
-    let calculada = cantidadAPedir(x.existencia + enCamino, objetivo, x.ud, tabla);
-    if (calculada === 0) {
-      r.yaCubiertos++;
-      omitir(x, 'yaCubierto');
+      objetivo = cuotaDesabasto * factor * meses;
+      criterio = 'desabasto';
+    } else if (consumo !== null && consumo > 0) {
+      objetivo = consumo * factor;
+      disponible = x.existencia - consumo;
+      criterio = cuota === null ? 'sinCuota' : 'consumo';
+    } else if (cuota !== null && x.existencia <= 0) {
+      objetivo = cuota;
+      criterio = 'agotadoSinConsumo';
+    } else {
+      omitir(x, cuota === null && consumo === null ? 'sinCuota' : consumo === null ? 'sinConsumo' : 'sinMovimiento');
       continue;
     }
-    let pasaCuota = false;
-    if (cuota !== null) {
-      const ajuste = respetarCuota(calculada, { cuota, existencia: x.existencia, enCamino, ud: x.ud }, tabla);
-      calculada = ajuste.cantidad;
-      pasaCuota = ajuste.pasaCuota;
-      if (calculada === 0) {
-        r.porTope++;
-        omitir(x, 'topeCuota');
-        continue;
-      }
+    objetivo = redondear(objetivo);
+    const calculada = cantidadAPedir(disponible + (camino(x).enCamino ?? 0), objetivo, x.ud, tabla);
+    if (calculada === 0) {
+      const sobra = Math.ceil(deUnidadesBase(redondear(objetivo - disponible - (camino(x).enCamino ?? 0)), x.ud, tabla)) || 0;
+      omitir(x, 'yaCubierto', { aPedir: sobra, consumo, objetivo });
+      continue;
     }
-    r.lineas.push({ codigo: x.codigo, descripcion: x.descripcion, ud: x.ud, cuota: cuota ?? 0, existencia: x.existencia, consumo, objetivo, criterio, calculada, cantidad: calculada, ...aviso(x), ...camino(x), ...(pasaCuota ? { pasaCuota } : {}), ...(factorPropio(x.factor) === null || criterio === 'sinConsumo' || criterio === 'agotadoSinConsumo' ? {} : { factorPropio: factorPropio(x.factor)! }) });
+    const sobreCuota = criterio === 'consumo' && cuota !== null && objetivo > cuota;
+    r.lineas.push({
+      codigo: x.codigo,
+      descripcion: x.descripcion,
+      ud: x.ud,
+      cuota: (criterio === 'desabasto' ? cuotaDesabasto : cuota) ?? 0,
+      existencia: x.existencia,
+      consumo,
+      objetivo,
+      criterio,
+      calculada,
+      cantidad: calculada,
+      ...aviso(x),
+      ...camino(x),
+      ...(sobreCuota ? { sobreCuota } : {}),
+      ...(propio === null || criterio === 'agotadoSinConsumo' ? {} : { factorPropio: propio }),
+    });
   }
   r.lineas.sort((a, b) => a.codigo.localeCompare(b.codigo));
   r.omitidos.sort((a, b) => a.codigo.localeCompare(b.codigo));
@@ -389,11 +367,11 @@ export interface ResumenAldi {
   productos: number;
   /** Líneas cuya cantidad la persona cambió respecto de lo calculado. */
   ajustadas: number;
-  /** Líneas donde el consumo × factor pasa de la cuota (posible cuota desactualizada). */
-  limitadasPorCuota: number;
-  /** Líneas sin consumo cargado (se repuso hasta la cuota). */
-  sinConsumo: number;
-  /** Líneas de productos sin cuota, calculadas solo con el consumo. */
+  /** Líneas cuyo objetivo pasa la cuota (posible cuota desactualizada). */
+  sobreCuota: number;
+  /** Líneas de productos marcados en desabasto. */
+  desabasto: number;
+  /** Líneas de productos sin cuota en SIFA. */
   sinCuota: number;
   /** Líneas en 0 y sin consumo, propuestas hasta la cuota: hay que revisarlas. */
   porRevisar: number;
@@ -409,8 +387,8 @@ export function resumenPedidoAldi(lineas: readonly LineaAldi[]): ResumenAldi {
   return {
     productos: lineas.length,
     ajustadas: lineas.filter((l) => l.cantidad !== l.calculada).length,
-    limitadasPorCuota: lineas.filter((l) => l.criterio === 'limitadaPorCuota').length,
-    sinConsumo: lineas.filter((l) => l.criterio === 'sinConsumo').length,
+    sobreCuota: lineas.filter((l) => l.sobreCuota).length,
+    desabasto: lineas.filter((l) => l.criterio === 'desabasto').length,
     sinCuota: lineas.filter((l) => l.criterio === 'sinCuota').length,
     porRevisar: lineas.filter((l) => l.criterio === 'agotadoSinConsumo').length,
     antesDelIngreso: lineas.filter((l) => l.antesDelIngreso).length,

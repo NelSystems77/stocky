@@ -17,7 +17,7 @@ export interface PromedioConsumo {
   diario: number | null;
   /** Unidades base en un mes promedio. */
   mensual: number;
-  /** Días calendario en que se basa (hasta 183). */
+  /** Días calendario en que se basa (hasta la ventana pedida). */
   dias: number;
 }
 
@@ -27,6 +27,8 @@ const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
 export function promediosDeConsumo(
   consumos: ReadonlyMap<string, readonly ConsumoImportado[]>,
   feriados: readonly FechaISO[] = [],
+  /** El riesgo usa 6 meses; el Pedido al ALDI, 3 (con su propio largo de mes para dar «total ÷ 3»). */
+  { ventana = DIAS_VENTANA_CONSUMO, diasMes = DIAS_MES_PROMEDIO }: { ventana?: number; diasMes?: number } = {},
 ): Map<string, PromedioConsumo> {
   // Para el promedio sirve cualquier período, por corto que sea: pesa según sus días.
   const tramos = armarTramos(consumos, { minDias: 1, repartirCruzados: true }).tramos.map((t) => ({
@@ -45,10 +47,10 @@ export function promediosDeConsumo(
     let dias = 0;
     let habiles = 0;
     for (const t of recientes) {
-      if (dias >= DIAS_VENTANA_CONSUMO) break;
+      if (dias >= ventana) break;
       if (t.hasta < primero) continue;
       // El tramo más antiguo de la ventana entra solo en la parte que cabe.
-      const parte = Math.min(1, (DIAS_VENTANA_CONSUMO - dias) / t.dias);
+      const parte = Math.min(1, (ventana - dias) / t.dias);
       cantidad += parte * (t.consumo.get(codigo) ?? 0);
       dias += parte * t.dias;
       habiles += parte * t.habiles;
@@ -56,7 +58,7 @@ export function promediosDeConsumo(
     if (dias === 0) continue;
     resultado.set(codigo, {
       diario: habiles > 0 ? redondear(cantidad / habiles) : null,
-      mensual: redondear((cantidad / dias) * DIAS_MES_PROMEDIO),
+      mensual: redondear((cantidad / dias) * diasMes),
       dias: Math.round(dias),
     });
   }

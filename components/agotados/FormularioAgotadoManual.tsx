@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { BuscadorProducto } from '@/components/registros/BuscadorProducto';
 import { Button } from '@/components/ui/Button';
-import type { Existencia } from '@/lib/db/existencias';
+import type { ProductoBase } from '@/lib/domain/medicamentos';
 import { validarAgotadoManual, type AgotadoManualValido, type RegistroAgotado } from '@/lib/domain/agotados';
 import type { FechaISO } from '@/lib/domain/types';
 
 interface Props {
-  existencias: readonly Existencia[];
+  existencias: readonly ProductoBase[];
   registros: readonly RegistroAgotado[];
   hoy: FechaISO;
   alGuardar: (v: AgotadoManualValido) => void;
@@ -16,7 +16,7 @@ interface Props {
 
 /** Alta manual de un agotado (RF-3.4): producto, fecha de agotamiento y observación. Queda abierto hasta el próximo reporte con existencia. */
 export function FormularioAgotadoManual({ existencias, registros, hoy, alGuardar }: Props) {
-  const [producto, setProducto] = useState<Existencia | null>(null);
+  const [producto, setProducto] = useState<ProductoBase | null>(null);
   const [consulta, setConsulta] = useState('');
   const [fecha, setFecha] = useState(hoy);
   const [notas, setNotas] = useState('');

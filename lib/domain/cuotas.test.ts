@@ -1,70 +1,105 @@
 import { describe, expect, it } from 'vitest';
-import { cambioPorcentual, DIAS_MES_PROMEDIO, MARGEN_CUOTA_INICIAL, MARGENES_CUOTA, notaCuota, redondearCuota, sugerirCuotas, type ProductoCuota } from './cuotas';
+import {
+  consumoEsperado,
+  mesesEnDesabasto,
+  normalizarTemporadas,
+  redondearCuota,
+  seriesMensuales,
+  sugerirCuotas,
+  validarTemporada,
+  type MesConsumo,
+  type ParametrosCuota,
+  type ProductoCuota,
+  type Temporada,
+} from './cuotas';
 
-/** Seis meses (30/05 al 30/11/2026 = 185 días). */
-const carga = (cantidad: number) => [{ desde: '2026-05-30', periodo: '2026-11-30', cantidad }];
-const P = { margen: 1, umbral: 20 };
-const prod = (extra: Partial<ProductoCuota> = {}): ProductoCuota => ({ codigo: '110-16-0010', descripcion: 'PARACETAMOL', ud: 'CN', cuota: 100000, existencia: 5000, ...extra });
-/** Consumo de 185 días que da `cn` cientos al mes. */
-const alMes = (cn: number) => carga((cn * 100 * 185) / 30.4);
-const una = (p: ProductoCuota, consumo?: ReturnType<typeof carga>, params = P) => sugerirCuotas([p], new Map(consumo ? [[p.codigo, consumo]] : []), params);
+const C = '110-16-0010';
+/** Serie que termina en noviembre de 2026. */
+const serie = (valores: number[], real = true): MesConsumo[] =>
+  valores.map((consumo, i) => {
+    const m = 2026 * 12 + 10 - (valores.length - 1 - i);
+    return { mes: `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}`, consumo, real };
+  });
+const esperado = (valores: number[], extra = {}, objetivo = '2027-01') => consumoEsperado(C, serie(valores), objetivo, extra);
+const gripe: Temporada = { id: '1', nombre: 'Gripes', meses: [1], porcentaje: 50, codigos: [] };
 
-describe('margen por defecto', () => {
-  it('es 1,35, está entre las opciones y cubre un ciclo de 4 semanas pidiendo 9 días antes', () => {
-    expect(MARGEN_CUOTA_INICIAL).toBe(1.35);
-    expect(MARGENES_CUOTA).toContain(MARGEN_CUOTA_INICIAL);
-    expect(MARGEN_CUOTA_INICIAL * DIAS_MES_PROMEDIO).toBeGreaterThanOrEqual(9 + 28);
+describe('serie mensual', () => {
+  it('reparte un reporte de 3 meses y no lo da por mensual', () => {
+    const s = seriesMensuales(new Map([[C, [{ desde: '2026-09-01', periodo: '2026-11-30', cantidad: 9100 }]]])).get(C)!;
+    expect(s.map((m) => [m.mes, m.real])).toEqual([['2026-09', false], ['2026-10', false], ['2026-11', false]]);
+    expect(s[0]!.consumo).toBeCloseTo(3040, 0);
+  });
+  it('un reporte por mes cuenta como real; un mes casi sin días cargados no entra', () => {
+    const s = seriesMensuales(
+      new Map([[C, [{ desde: '2026-10-01', periodo: '2026-10-31', cantidad: 3100 }, { desde: '2026-11-01', periodo: '2026-11-05', cantidad: 500 }]]]),
+    ).get(C)!;
+    expect(s).toEqual([{ mes: '2026-10', consumo: 3040, real: true }]);
   });
 });
 
-describe('redondeo de la cuota sugerida', () => {
-  it('entero hacia arriba, o un decimal si es menor que 10 UD', () => {
-    expect(redondearCuota(88660, 'CN')).toBe(88700);
-    expect(redondearCuota(34, 'CN')).toBe(40); // 0.34 CN → 0.4
-    expect(redondearCuota(994, 'FC')).toBe(994);
-    expect(redondearCuota(9.01, 'FC')).toBe(9.1);
-    expect(redondearCuota(0, 'CN')).toBe(0);
+describe('consumo esperado', () => {
+  it('con menos de 3 meses no calcula', () => {
+    expect(esperado([100, 100])).toBeNull();
+  });
+  it('promedia y suaviza los picos', () => {
+    const e = esperado([100, 100, 400])!;
+    expect(e).toMatchObject({ mensual: 116.666667, confianza: 'baja' });
+    expect(e.razones).toEqual(['1 pico suavizado']);
+  });
+  it('con 6 meses, si lo reciente cambia 20 % o más manda lo reciente', () => {
+    expect(esperado([100, 100, 100, 130, 130, 130])).toMatchObject({ mensual: 130, confianza: 'media', razones: ['Sube +30 % en los últimos 3 meses'] });
+    expect(esperado([100, 100, 100, 110, 110, 110])!.mensual).toBe(105);
+  });
+  it('no usa los meses en desabasto', () => {
+    expect(esperado([100, 100, 100, 0], { excluidos: new Set(['2026-11']) })).toMatchObject({ mensual: 100, meses: 3 });
+    expect(mesesEnDesabasto(C, [{ codigo: C, desde: '2026-10-25', hasta: '2026-11-15' }], '2026-12-05')).toEqual(new Set(['2026-11']));
+  });
+  it('con 24 meses reconoce la época del año', () => {
+    // Enero siempre 140 y el resto 100.
+    const valores = serie(Array.from({ length: 24 }, () => 100)).map((m) => (m.mes.endsWith('-01') ? { ...m, consumo: 140 } : m));
+    const e = consumoEsperado(C, valores, '2027-01')!;
+    expect(e.confianza).toBe('alta');
+    expect(e.mensual).toBeGreaterThan(130);
+    expect(e.razones.join(' ')).toContain('Época del año');
+    expect(consumoEsperado(C, valores, '2027-03')!.mensual).toBeLessThan(105);
+  });
+  it('una temporada escrita se aplica a su mes y a sus productos', () => {
+    expect(esperado([100, 100, 100], { temporadas: [gripe] })).toMatchObject({ mensual: 150, razones: ['Temporada «Gripes» +50 %'] });
+    expect(esperado([100, 100, 100], { temporadas: [gripe] }, '2027-02')!.mensual).toBe(100);
+    expect(esperado([100, 100, 100], { temporadas: [{ ...gripe, codigos: ['110-09-0785'] }] })!.mensual).toBe(100);
+  });
+  it('valida y lee temporadas', () => {
+    expect(validarTemporada({ ...gripe, porcentaje: 0 }).ok).toBe(false);
+    expect(validarTemporada({ ...gripe, meses: [13] }).ok).toBe(false);
+    expect(normalizarTemporadas([gripe, { id: 2 }, null])).toEqual([gripe]);
   });
 });
 
-describe('sugerirCuotas', () => {
-  it('cuota corta: se consume más que la cuota', () => {
-    const s = una(prod({ cuota: 10000 }), alMes(150)).sugerencias[0]!;
-    expect(s).toMatchObject({ grupo: 'corta', sugerida: 15000, cuota: 10000 });
-    expect(cambioPorcentual(s)).toBe(50);
+describe('sugerencia de cuota', () => {
+  // 100 CN cada mes durante 3 meses (septiembre a noviembre).
+  const consumos = new Map([[C, [['2026-09-01', '2026-09-30', 30], ['2026-10-01', '2026-10-31', 31], ['2026-11-01', '2026-11-30', 30]].map(([desde, periodo, d]) => ({ desde: desde as string, periodo: periodo as string, cantidad: (10000 * (d as number)) / 30.4 }))]]);
+  const P: ParametrosCuota = { dias: 30, margen: 1, pendientes: 1, umbral: 20, mes: '2027-01', hoy: '2026-12-05' };
+  const producto = (extra: Partial<ProductoCuota> = {}): ProductoCuota => ({ codigo: C, descripcion: 'X', ud: 'CN', cuota: 10000, existencia: 5000, ...extra });
+  const una = (extra: Partial<ProductoCuota> = {}, p: Partial<ParametrosCuota> = {}) => sugerirCuotas([producto(extra)], consumos, { ...P, ...p }).sugerencias[0]!;
+
+  it('cubre el período elegido con el margen', () => {
+    expect(una()).toMatchObject({ grupo: 'igual', sugerida: 10000, pendientes: 0 });
+    expect(una({}, { dias: 15 })).toMatchObject({ grupo: 'excesiva', sugerida: 5000 });
+    expect(una({}, { margen: 1.5 })).toMatchObject({ grupo: 'corta', sugerida: 15000 });
   });
-  it('cuota excesiva: se consume mucho menos', () => {
-    expect(una(prod({ cuota: 30000 }), alMes(100)).sugerencias[0]).toMatchObject({ grupo: 'excesiva', sugerida: 10000 });
+  it('en 0 o en desabasto suma las recetas pendientes', () => {
+    expect(una({ existencia: 0 })).toMatchObject({ sugerida: 20000, pendientes: 10000, grupo: 'corta' });
+    expect(una({ desabasto: true }, { pendientes: 0.5 }).sugerida).toBe(15000);
+    expect(una({ existencia: 0 }, { pendientes: 0 }).sugerida).toBe(10000);
   });
-  it('dentro de la diferencia tolerada está bien y no se lista', () => {
-    expect(una(prod({ cuota: 10000 }), alMes(115))).toMatchObject({ sugerencias: [], bien: 1 });
-    expect(una(prod({ cuota: 10000 }), alMes(115), { margen: 1, umbral: 10 }).sugerencias[0]?.grupo).toBe('corta');
+  it('no sugiere bajar la de un producto en 0, y marca sin cuota', () => {
+    expect(una({ existencia: 0, cuota: 90000 })).toMatchObject({ grupo: 'revisar', sugerida: null, motivo: 'enCero' });
+    expect(una({ cuota: 0 }).grupo).toBe('sinCuota');
   });
-  it('el margen sube la sugerencia', () => {
-    expect(una(prod({ cuota: 10000 }), alMes(100), { margen: 1.5, umbral: 20 }).sugerencias[0]).toMatchObject({ grupo: 'corta', sugerida: 15000 });
+  it('sin consumo queda por revisar', () => {
+    expect(sugerirCuotas([producto()], new Map(), P).sugerencias[0]).toMatchObject({ grupo: 'revisar', motivo: 'sinConsumo' });
   });
-  it('sin cuota y con consumo: se propone una', () => {
-    for (const cuota of [0, undefined]) expect(una(prod({ cuota }), alMes(50)).sugerencias[0]).toMatchObject({ grupo: 'sinCuota', sugerida: 5000, cuota: 0 });
-  });
-  it('en 0 nunca sugiere bajarla: queda por revisar', () => {
-    const s = una(prod({ cuota: 30000, existencia: 0 }), alMes(100)).sugerencias[0]!;
-    expect(s).toMatchObject({ grupo: 'revisar', sugerida: null, motivo: 'enCero' });
-    expect(notaCuota(s)).toContain('no conviene bajarla');
-  });
-  it('en 0 con cuota corta sí sugiere subir, y avisa que el consumo puede ser mayor', () => {
-    const s = una(prod({ cuota: 5000, existencia: 0 }), alMes(100)).sugerencias[0]!;
-    expect(s.grupo).toBe('corta');
-    expect(notaCuota(s)).toContain('puede ser mayor');
-  });
-  it('con cuota y sin consumo (o en cero) queda por revisar; sin cuota ni consumo no se lista', () => {
-    expect(una(prod()).sugerencias[0]).toMatchObject({ grupo: 'revisar', motivo: 'sinConsumo', mensual: null });
-    expect(una(prod(), carga(0)).sugerencias[0]).toMatchObject({ grupo: 'revisar', motivo: 'sinConsumo' });
-    expect(una(prod({ cuota: 0 })).sugerencias).toEqual([]);
-  });
-  it('ordena por grupo y, en las cortas, la más desajustada primero', () => {
-    const lista = [prod({ codigo: 'a', cuota: 9000 }), prod({ codigo: 'b', cuota: 0 }), prod({ codigo: 'c', cuota: 2000 }), prod({ codigo: 'd', cuota: 90000 })];
-    const r = sugerirCuotas(lista, new Map(lista.map((x) => [x.codigo, alMes(150)])), P);
-    expect(r.sugerencias.map((s) => s.codigo)).toEqual(['c', 'a', 'b', 'd']);
-    expect(r.diasDeConsumo).toBe(183);
+  it('redondea en la UD', () => {
+    expect([redondearCuota(88660, 'CN'), redondearCuota(34, 'CN'), redondearCuota(9.01, 'FC')]).toEqual([88700, 40, 9.1]);
   });
 });

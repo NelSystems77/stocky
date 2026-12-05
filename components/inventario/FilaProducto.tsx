@@ -5,6 +5,8 @@ import type { AnalisisRiesgo } from '@/lib/domain/riesgo';
 import { estadoStock } from '@/lib/domain/stock';
 import { deUnidadesBase } from '@/lib/domain/unidades';
 import { textoMarca, type Marca } from '@/lib/domain/marcados';
+import type { Categoria } from '@/lib/domain/medicamentos';
+import { SelectorCategoria } from '@/components/medicamentos/SelectorCategoria';
 
 interface Props {
   p: Existencia;
@@ -12,9 +14,11 @@ interface Props {
   /** Marcado: no cuenta en las alertas y se muestra el motivo en vez del estado. */
   marca?: Marca;
   alMarcar: () => void;
+  /** Sin dato no se muestra el selector (la 772 no maneja categorías). */
+  categoria?: Categoria;
 }
 
-export function FilaProducto({ p, riesgo, marca, alMarcar }: Props) {
+export function FilaProducto({ p, riesgo, marca, alMarcar, categoria }: Props) {
   const estado = marca ? 'ok' : estadoStock(p);
   const nivel = marca ? undefined : riesgo?.nivel;
   const enUD = (n: number | undefined) => (n === undefined ? '—' : formatearNumero(deUnidadesBase(n, p.ud)));
@@ -48,6 +52,11 @@ export function FilaProducto({ p, riesgo, marca, alMarcar }: Props) {
           <p className="text-xs text-text-muted">
             Alcanza ~{formatearNumero(Math.floor(riesgo.cobertura))} días hábiles · ingreso en {riesgo.diasAlIngreso}
           </p>
+        )}
+        {categoria && (
+          <div className="mt-1">
+            <SelectorCategoria codigo={p.codigo} categoria={categoria} />
+          </div>
         )}
       </div>
       <div className="shrink-0 text-right">

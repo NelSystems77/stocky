@@ -2,7 +2,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { AlertTriangle, ArrowRightLeft, Ban, CalendarClock, ClipboardCheck, Clock, FileClock, PackageMinus, PackageX, Scale, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Ban, CalendarClock, ClipboardCheck, Clock, FileClock, PackageCheck, PackageMinus, PackageX, Scale, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Pantalla } from '@/components/layout/Pantalla';
@@ -29,6 +29,8 @@ import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
 import { avisosDeMarcas, sinMarcados } from '@/lib/domain/marcados';
 import { useMarcas } from '@/lib/marcados/useMarcas';
+import { useDesabastos } from '@/lib/desabastos/useDesabastos';
+import { entradasPorRevisar } from '@/lib/domain/desabastos';
 
 function saludo(ahora: Date): string {
   const hora = Number(
@@ -104,6 +106,13 @@ export default function Hoy() {
   // Códigos marcados que volvieron a tener existencia o consumo: hay que decidir si siguen marcados.
   const reaparecidos = useMemo(() => avisosDeMarcas(marcas, existencias ?? [], cargasDeConsumo).length, [marcas, existencias, cargasDeConsumo]);
 
+  // Desabastos a los que les entró producto: falta decidir si se levanta la marca.
+  const desabastos = useDesabastos();
+  const entraron = useMemo(
+    () => entradasPorRevisar(desabastos ?? [], (existencias ?? []).map((e) => ({ codigo: e.codigo, existencia: e.existencia, fecha: hoyCostaRica(e.actualizadoEn.toDate()) })), traslados ?? []).length,
+    [desabastos, existencias, traslados],
+  );
+
   if (estado.fase !== 'listo') return null;
   const { sesion } = estado;
 
@@ -126,6 +135,7 @@ export default function Hoy() {
         <ChipAlerta href="/inventario/vencimientos/" etiqueta="Vencimientos" valor={vencimientos} tono="critical" icono={Clock} />
         <ChipAlerta href="/inventario/vencimientos/#diferencias" etiqueta="Lotes vs SIFA" valor={diferenciasLotes} tono="warning" icono={Scale} />
         <ChipAlerta href="/inventario/" etiqueta="Riesgo de agotamiento" valor={enRiesgo} tono="warning" icono={AlertTriangle} />
+        {entraron > 0 && <ChipAlerta href="/inventario/desabastos/" etiqueta="Desabastos con entrada" valor={entraron} tono="info" icono={PackageCheck} />}
         {reaparecidos > 0 && <ChipAlerta href="/inventario/marcados/" etiqueta="Marcados para revisar" valor={reaparecidos} tono="warning" icono={Ban} />}
         {es771 && (
           <ChipAlerta href="/registros/traslados/" etiqueta="Traslados pendientes" valor={traslados === undefined ? null : trasladosPendientes(traslados).length} tono="info" icono={ArrowRightLeft} />

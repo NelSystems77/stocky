@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductos } from '@/lib/medicamentos/useMedicamentos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ArrowLeft, Ban, Check, Plus } from 'lucide-react';
@@ -67,7 +68,8 @@ export default function Agotados() {
   }, [uid]);
 
   const productos = useMemo(() => (existencias ?? []).map(aProducto), [existencias]);
-  const porCodigo = useMemo(() => new Map((existencias ?? []).map((e) => [e.codigo, e])), [existencias]);
+  const seleccionables = useProductos(useMemo(() => existencias ?? [], [existencias]));
+  const porCodigo = useMemo(() => new Map(seleccionables.map((e) => [e.codigo, e])), [seleccionables]);
   // Lo marcado no es un agotado real: ni se propone ni se lista (el registro guardado se conserva).
   const propuestos = useMemo(() => sinMarcados(proponerAgotados(productos, registros ?? []), marcas), [productos, registros, marcas]);
   const reales = useMemo(() => sinMarcados(registros ?? [], marcas), [registros, marcas]);
@@ -243,7 +245,7 @@ export default function Agotados() {
                 armar={() => {
                   const periodo = rangoPeriodo(tipoPeriodo, hoy, desde, hasta);
                   if (!periodo || estado.fase !== 'listo') return null;
-                  const descripciones = new Map((existencias ?? []).map((e) => [e.codigo, e.descripcion]));
+                  const descripciones = new Map(seleccionables.map((e) => [e.codigo, e.descripcion]));
                   return reporteAgotados(reales, descripciones, periodo, hoy, {
                     usuario: estado.sesion.nombre,
                     unidad: estado.sesion.unidad ?? '',
@@ -270,7 +272,7 @@ export default function Agotados() {
       {hojaMarcar}
 
       <Hoja abierta={manual} alCerrar={() => setManual(false)} titulo="Registrar un agotado">
-        <FormularioAgotadoManual existencias={existencias ?? []} registros={registros ?? []} hoy={hoy} alGuardar={registrarManual} />
+        <FormularioAgotadoManual existencias={seleccionables} registros={registros ?? []} hoy={hoy} alGuardar={registrarManual} />
       </Hoja>
     </Pantalla>
   );

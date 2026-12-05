@@ -15,13 +15,14 @@ const LineaSchema = z.object({
   objetivo: z.number().finite().nonnegative(),
   /** Consumo esperado del período (unidades base); `null` sin consumo. Ausente en pedidos de la primera versión. */
   consumo: z.number().finite().nonnegative().nullable().optional(),
-  criterio: z.enum(['consumo', 'limitadaPorCuota', 'sinConsumo', 'sinCuota', 'agotadoSinConsumo']).optional(),
+  criterio: z.enum(['consumo', 'limitadaPorCuota', 'sinConsumo', 'sinCuota', 'agotadoSinConsumo', 'desabasto']).optional(),
   calculada: z.number().int().positive(),
   cantidad: z.number().int().positive(),
   antesDelIngreso: z.object({ cobertura: z.number().finite().nonnegative(), diasAlIngreso: z.number().int().positive() }).optional(),
   enCamino: z.number().finite().positive().optional(),
   factorPropio: z.number().finite().positive().optional(),
   pasaCuota: z.boolean().optional(),
+  sobreCuota: z.boolean().optional(),
 });
 
 export const PedidoAldiSchema = z.object({
@@ -30,6 +31,8 @@ export const PedidoAldiSchema = z.object({
   fechaReporteSifa: Fecha.nullable(),
   factor: z.number().finite().positive(),
   dias: z.number().int().positive(),
+  /** `2` = método del libro; sin dato, el método anterior. */
+  metodo: z.number().int().optional(),
   lineas: z.array(LineaSchema),
 });
 
@@ -42,15 +45,18 @@ export interface NuevoPedidoAldi {
   fechaReporteSifa: string | null;
   factor: number;
   dias: number;
+  metodo: number;
   lineas: LineaAldi[];
 }
 
-const coleccion = (uid: string) => `usuarios/${uid}/pedidosAldi`;
+/** Cada tipo de pedido tiene su historial (Chango solo lee el del ALDI). */
+export type ColeccionPedidos = 'pedidosAldi' | 'pedidosCompras';
+const ruta = (uid: string, c: ColeccionPedidos) => `usuarios/${uid}/${c}`;
 
 /** Pedidos guardados en vivo (también sin conexión), el más reciente primero. Los documentos inválidos se omiten. */
-export function suscribirPedidosAldi(uid: string, alCambiar: (lista: PedidoAldi[]) => void): Unsubscribe {
+export function suscribirPedidosAldi(uid: string, alCambiar: (lista: PedidoAldi[]) => void, c: ColeccionPedidos = 'pedidosAldi'): Unsubscribe {
   return onSnapshot(
-    collection(firestore(), coleccion(uid)),
+    collection(firestore(), ruta(uid, c)),
     (snap) => {
       const lista: PedidoAldi[] = [];
       for (const d of snap.docs) {
@@ -65,16 +71,16 @@ export function suscribirPedidosAldi(uid: string, alCambiar: (lista: PedidoAldi[
 }
 
 /** Guarda el pedido. El ID nace en el cliente: funciona sin conexión. */
-export function guardarPedidoAldi(uid: string, p: NuevoPedidoAldi): Promise<void> {
-  return registrarEscritura(setDoc(doc(firestore(), `${coleccion(uid)}/${crypto.randomUUID()}`), { ...p, creadoEn: serverTimestamp() }));
+export function guardarPedidoAldi(uid: string, p: NuevoPedidoAldi, c: ColeccionPedidos = 'pedidosAldi'): Promise<void> {
+  return registrarEscritura(setDoc(doc(firestore(), `${ruta(uid, c)}/${crypto.randomUUID()}`), { ...p, creadoEn: serverTimestamp() }));
 }
 
-export function borrarPedidoAldi(uid: string, id: string): Promise<void> {
-  return registrarEscritura(deleteDoc(doc(firestore(), `${coleccion(uid)}/${id}`)));
+export function borrarPedidoAldi(uid: string, id: string, c: ColeccionPedidos = 'pedidosAldi'): Promise<void> {
+  return registrarEscritura(deleteDoc(doc(firestore(), `${ruta(uid, c)}/${id}`)));
 }
 
 /** Restaura un pedido borrado (Deshacer) con el mismo id. */
-export function restaurarPedidoAldi(uid: string, p: PedidoAldi): Promise<void> {
+export function restaurarPedidoAldi(uid: string, p: PedidoAldi, c: ColeccionPedidos = 'pedidosAldi'): Promise<void> {
   const { id, ...datos } = p;
-  return registrarEscritura(setDoc(doc(firestore(), `${coleccion(uid)}/${id}`), { ...datos, creadoEn: serverTimestamp() }));
+  return registrarEscritura(setDoc(doc(firestore(), `${ruta(uid, c)}/${id}`), { ...datos, creadoEn: serverTimestamp() }));
 }

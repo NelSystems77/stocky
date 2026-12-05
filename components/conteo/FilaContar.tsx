@@ -11,13 +11,16 @@ interface Props {
   alGuardar: (contado: number, observacion: string) => void;
   alQuitar: () => void;
   alRechazar: () => void;
+  /** Abre el registro del empaque; `empaque` es el texto del ya registrado. */
+  alEmpaque?: () => void;
+  empaque?: string;
 }
 
 /**
  * Una fila del conteo. La persona escribe unidades sueltas (`20000`) y se ve en la UD del producto (`= 200 CN`).
  * Se guarda al salir del campo o con Enter. Con diferencia: fondo gris, diferencia en negrita y el signo `-` si falta.
  */
-export function FilaContar({ fila, enGrupo = false, alGuardar, alQuitar, alRechazar }: Props) {
+export function FilaContar({ fila, enGrupo = false, alGuardar, alQuitar, alRechazar, alEmpaque, empaque }: Props) {
   // La fila se vuelve a montar (por su `key`) cuando cambia lo contado, así el campo siempre refleja lo guardado.
   const [texto, setTexto] = useState(fila.contado === null ? '' : String(fila.contado));
   const [nota, setNota] = useState(fila.observacion);
@@ -96,6 +99,12 @@ export function FilaContar({ fila, enGrupo = false, alGuardar, alQuitar, alRecha
         />
         <span className="text-sm text-text-muted tabular-nums">{escrito !== null && texto.trim() !== '' ? `= ${formatearCantidad(escrito, fila.ud)}` : ''}</span>
       </div>
+
+      {alEmpaque && (
+        <button type="button" onClick={alEmpaque} className="min-h-11 self-start rounded-xl text-left text-xs font-semibold text-accent">
+          {empaque ?? 'Registrar empaque'}
+        </button>
+      )}
 
       {fila.contado !== null && (
         <>

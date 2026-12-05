@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductos } from '@/lib/medicamentos/useMedicamentos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -179,7 +180,8 @@ function Registro({ uid, accion, alResolver }: Props<De<'danado'> | De<'preconte
   const { mostrar } = useToast();
   const [existencias, setExistencias] = useState<Existencia[] | undefined>(undefined);
   useEffect(() => suscribirExistencias(uid, setExistencias), [uid]);
-  const candidatos = useMemo(() => candidatosProducto(accion.producto, existencias ?? []), [accion.producto, existencias]);
+  const productos = useProductos(useMemo(() => existencias ?? [], [existencias]));
+  const candidatos = useMemo(() => candidatosProducto(accion.producto, productos), [accion.producto, productos]);
   const [elegido, setElegido] = useState<string | null>(null);
   const [cantidad, setCantidad] = useState(String(accion.cantidad));
   const [unidad, setUnidad] = useState(accion.unidad);

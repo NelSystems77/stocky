@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductos } from '@/lib/medicamentos/useMedicamentos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -50,7 +51,8 @@ export default function Preconteo() {
     return () => bajas.forEach((b) => b());
   }, [uid]);
 
-  const porCodigo = useMemo(() => new Map(existencias.map((e) => [e.codigo, e])), [existencias]);
+  const productos = useProductos(existencias);
+  const porCodigo = useMemo(() => new Map(productos.map((e) => [e.codigo, e])), [productos]);
   const delMes = useMemo(() => ordenarPreconteos(preconteosDelMes(registros ?? [], mes)), [registros, mes]);
   const pendientes = useMemo(() => preconteosPendientes(registros ?? []), [registros]);
   const totales = useMemo(() => totalesPreconteo(delMes), [delMes]);
@@ -202,7 +204,7 @@ export default function Preconteo() {
           setFormulario(false);
           setEditando(null);
         }}
-        existencias={existencias}
+        existencias={productos}
         alGuardar={guardar}
         inicial={editando ?? undefined}
       />

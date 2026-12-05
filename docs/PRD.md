@@ -1,6 +1,6 @@
 # Stocky — PRD (NelSystems)
 
-Nov 15, 2026 · @Nelson · **actualizado el 2026-12-01** con lo construido y decidido desde entonces (módulos M11 y M12, lectores de consumos y de lotes, sugerencia de cuotas, requisitos nuevos y el estado de las fases)
+Nov 15, 2026 · @Nelson · **actualizado el 2026-12-05** con lo construido y decidido desde entonces (módulos M11 a M17, lectores de consumos y de lotes, sugerencia de cuotas, requisitos nuevos y el estado de las fases)
 
 > Copia del PRD que vivía en Claude Docs (https://claude.ai/artifact/4bywc9xohxQk26aLNApu3x); **desde el 2026-11-21 esta copia del repositorio es la vigente** y la del documento original puede ir atrás. Es la fuente de verdad de **qué** construir; `CLAUDE.md` define **cómo**. Se omitió el bloque con la configuración web de Firebase: va en `.env.local` (ver `CLAUDE.md` §3).
 
@@ -18,7 +18,7 @@ Stocky es una PWA de NelSystems que concentra en un solo lugar los pendientes de
 4. Encontrar cualquier producto del 771 en menos de 30 segundos.
 5. Generar el resumen mensual de labores con un toque.
 
-**Fuera de alcance.** Actas de vencidos y dañados (trámite en SIFA), datos de pacientes y cualquier escritura en SIFA o SAP. Stocky solo lee reportes y recuerda trámites. **Cantidades de pedido:** salvo una excepción, no las calcula; la excepción (2026-11-21) es el **pedido al ALDI (M12)**, que es una **propuesta** que la persona revisa y ajusta, y el pedido se tramita en SIFA/SAP. Con el mismo criterio **sugiere** cuotas (RF-12.7), que se cambian en SIFA.
+**Fuera de alcance.** Actas de vencidos y dañados (trámite en SIFA), datos de pacientes y cualquier escritura en SIFA o SAP. Stocky solo lee reportes y recuerda trámites. **Cantidades de pedido:** salvo las excepciones pedidas por la persona usuaria, no las calcula: el **pedido al ALDI (M12)** y el de **Compras y Tránsito (M14)** son **propuestas** que la persona revisa y ajusta, y el pedido se tramita en SIFA/SAP. Con el mismo criterio **sugiere** cuotas (M17); Stocky no cambia ninguna.
 
 ## 2. Usuarios, roles y lugares
 
@@ -115,7 +115,7 @@ Al abrir Stocky, la persona ve en una sola pantalla qué tiene que hacer hoy y q
 | Celular (barra inferior) | PC (menú lateral) |
 | --- | --- |
 | Hoy | Hoy |
-| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, cuotas, tendencia de consumo, códigos marcados, ubicaciones) | Inventario, con las mismas subsecciones |
+| Inventario (consolidado, vencimientos, riesgo, agotados, conteo físico, pedido al ALDI, pedido de Compras, desabastos, empaques, cuotas, tendencia de consumo, códigos marcados, ubicaciones) | Inventario, con las mismas subsecciones |
 | Agenda (tareas, pedidos, envíos, calendario) | Agenda |
 | Registros (preconteo, traslados, vencidos, dañados; la farmacia 772 solo ve lo que el 771 le habilite) | Registros |
 | Más (reportes, importar, ajustes) | Reportes, Importar, Ajustes |
@@ -131,7 +131,7 @@ Al abrir Stocky, la persona ve en una sola pantalla qué tiene que hacer hoy y q
 
 ## 5. Módulos funcionales
 
-Doce módulos alimentados por un mismo consolidado por código; cada requisito lleva un identificador para seguirlo en el desarrollo.
+Los módulos, alimentados por un mismo consolidado por código; cada requisito lleva un identificador para seguirlo en el desarrollo.
 
 ### M1. Importación de reportes y catálogo
 
@@ -146,7 +146,9 @@ Doce módulos alimentados por un mismo consolidado por código; cada requisito l
 - **RF-1.10** Elegir qué reporte se sube: *Detectar solo* (por defecto) o uno de los cinco de RF-1.2. Si la persona elige un tipo y el PDF es de otro, no se guarda nada y se le avisa; un PDF no reconocido nunca pasa.
 - **RF-1.11** **Consumos de bodega:** trae el período («desde» y «hasta») y lo despachado, sin UD; la UD se toma de las existencias (ya importadas o incluidas en la misma carga, RF-1.13) y lo que no esté en ellas se muestra y no se guarda. Solo guarda consumos; cargar el mismo período lo reemplaza.
 - **RF-1.12** **Existencias por lote** (preferido para lotes): número de lote completo. No se guarda si los lotes leídos no suman el total de cada producto o faltan productos. El mismo lote con el número recortado (reporte de vencimientos) o completo se reconoce como uno solo y conserva su historial.
-- **RF-1.13** **Carga en un paso** (2026-12-01): se pueden elegir o arrastrar hasta 12 PDF a la vez; con uno solo el flujo no cambia. Hay una sola revisión (resumen y detalle desplegable de cada archivo, con opción de dejarlo fuera) y un solo «Guardar»: **lo que tenga un problema no se guarda y lo demás sí**, y al final se dice qué quedó fuera y por qué. Se guardan en orden existencias (de la más antigua a la más nueva), lotes y consumos; lotes y consumos se revisan contra las existencias de esa misma carga. De cada tipo de existencias se guarda el más reciente; de lotes, un solo reporte (existencias por lote antes que vencimientos); de consumos, uno por período. Guardar lotes exige confirmar que se revisaron los cambios.
+- **RF-1.13** **Carga en un paso** (2026-12-01): se pueden elegir o arrastrar hasta 30 PDF a la vez (para subir la historia mes por mes); con uno solo el flujo no cambia. Hay una sola revisión (resumen y detalle desplegable de cada archivo, con opción de dejarlo fuera) y un solo «Guardar»: **lo que tenga un problema no se guarda y lo demás sí**, y al final se dice qué quedó fuera y por qué. Se guardan en orden existencias (de la más antigua a la más nueva), lotes y consumos; lotes y consumos se revisan contra las existencias de esa misma carga. De cada tipo de existencias se guarda el más reciente; de lotes, un solo reporte (existencias por lote antes que vencimientos); de consumos, uno por período. Guardar lotes exige confirmar que se revisaron los cambios.
+- **RF-1.14** **Medicamentos agregados a mano** (2026-12-05): código, nombre y UD de lo que ningún reporte trae todavía; se puede elegir en traslados, preconteo, dañados, vencidos y agotados. Cuando un reporte lo trae, mandan los datos del reporte. Son de cada cuenta.
+- **RF-1.15** **Categorías** (2026-12-05): Almacenable, Tránsito y Compras. De entrada, `111-…` es Compras y el resto Almacenable; se cambia a mano. Solo lo Almacenable entra al pedido al ALDI y a las cuotas; las alertas valen para las tres.
 - **RF-1.8** Ciclo de reportes: el reporte de existencias con lotes y vencimientos se carga **cada tercer jueves del mes** (configurable). **15 días después** (o el siguiente día laborable) Stocky recuerda cargar un reporte de existencias para ajustar lo proyectado (RF-2.6). Los consumos se siguen cargando según su recordatorio propio.
 
 ### M2. Vencimientos
@@ -234,33 +236,62 @@ La persona cuenta físicamente los productos y Stocky compara lo contado con la 
 - **RF-11.5** Un producto contado que **no está en SIFA** se agrega con código, nombre y UD, con SIFA = 0 (todo lo contado sobra) y queda marcado.
 - **RF-11.6** Las filas con diferencia van en **gris** (pantalla, PDF y Excel) con la diferencia en negrita; filtros «con diferencias» y «sin contar»; observación por producto.
 - **RF-11.7** Funciona sin conexión. Exporta a PDF y Excel con Código, Descripción, UD, SIFA, Contado, Diferencia y Observación, encabezado con usuario, unidad, fecha del conteo y fecha del reporte de SIFA, y resumen al pie (contados, con diferencia, faltantes, sobrantes). Por lote se agregan las columnas Lote y Vence.
+- **RF-11.9** Desde el conteo se puede registrar el empaque del producto (M16).
 - **RF-11.8** **Por lote** (2026-12-01): la foto congela cada lote con existencia de la última carga de lotes (también vencidos y gestionados) y la fecha de esa carga; un producto sin lotes se cuenta en un renglón con su existencia total. La diferencia es por renglón; el total del producto se muestra cuando todos sus renglones están contados. Un lote hallado que no está en SIFA se agrega con número y vencimiento, con SIFA = 0, y queda marcado. Si las existencias y los lotes son de fechas distintas, se avisa al iniciar.
 
 ### M12. Pedido al ALDI (solo 771; fuera del PRD original, 2026-11-21)
 
 Propuesta para reponer las existencias del 771 con el ALDI, cada mes o cada tantos días. **Es una propuesta:** la persona la revisa y ajusta, y el pedido se tramita en SIFA/SAP (Stocky no escribe en ellos). Se llega desde Inventario.
 
-- **RF-12.1** Parámetros: **factor** de seguridad (1.25, 1.5, 2 u otro, entre 0 y 10; uno por pedido) y **período** que cubre (mensual = 30 días, 15 días u otro, de 1 a 90).
-- **RF-12.2** **La cuota, cuando existe, es el tope** (lo máximo permitido en existencia). Objetivo = lo menor entre la cuota y *(consumo del período × factor)*; a pedir = objetivo − existencia, **redondeado hacia arriba a la UD entera sin pasar la cuota** (si la pasaría, hacia abajo; un producto en 0 al que no le quepa ni 1 pide 1 y se marca); nunca negativo. El consumo del período = consumo diario (el mismo del riesgo de agotamiento) × días hábiles del período. Un producto **sin cuota que registra consumo** también entra (2026-11-30): objetivo = consumo del período × factor, marcado «sin cuota».
-- **RF-12.3** Sin consumo cargado: se repone **hasta la cuota** y la línea se marca. Consumo cero con existencia: no se pide. **En 0, con cuota y sin consumo** (cero o sin dato): entra hasta la cuota, **marcado para revisar** (distintivo en pantalla, fila en gris y nota en PDF y Excel). Si consumo × factor pasa de la cuota, la línea se marca **«limitada por la cuota»** (posible cuota desactualizada).
-- **RF-12.4** Entran los productos con existencia en el reporte que tengan algo que reponer según RF-12.2 y RF-12.3; una **lista desplegable** muestra los que no entraron y por qué (sin cuota ni consumo, ya cubiertos, sin movimiento, sin existencia en el reporte, pedir pasaría la cuota), con su cuota y existencia.
+- **RF-12.1** Parámetros: **factor** (1,25 por defecto; 1,5, 2 u otro, entre 0 y 10) y **período** (mensual = 30 días, 15 días, una semana u otro, de 1 a 90).
+- **RF-12.2** **Método del libro «Pedido»** (2026-12-05, reemplaza al anterior): consumo del período = consumo mensual × días ÷ 30; **a pedir = consumo × factor − (existencia − consumo) − en camino**, hacia arriba a la UD entera. El consumo mensual es el promedio de los **últimos 3 meses** cargados. **La cuota no es tope:** la línea se marca «pasa la cuota» cuando el objetivo la supera. Un producto sin cuota que se consume también entra.
+- **RF-12.3** Sin consumo y con existencia: no se pide. **En 0, con cuota y sin consumo:** hasta la cuota, **marcado para revisar**. En desabasto: M15.
+- **RF-12.4** Una **lista desplegable** muestra lo que no entró y por qué (desabasto sin cuota, ya cubierto con su cantidad en 0 o negativa, sin consumo, sin cuota ni consumo, sin movimiento, sin existencia en el reporte). En PDF y Excel se puede incluir lo que no hay que pedir.
 - **RF-12.5** Cada cantidad se puede **ajustar a mano** (entero; 0 saca la línea) conservando lo sugerido; cambiar el factor o el período descarta los ajustes.
-- **RF-12.6** **Historial** de pedidos guardados (fecha, factor, período, fecha del reporte de SIFA y líneas); no se editan, se exportan o se borran con Deshacer. Exporta a PDF y Excel.
-- **RF-12.7** **Sugerir ajustar las cuotas** (Inventario → Cuotas, solo 771): la cuota debe cubrir un mes; sugerida = consumo mensual × margen (1,35 por defecto; o 1 o 1,5), hacia arriba. Muestra cuotas cortas, productos sin cuota que se consumen, cuotas excesivas (diferencia mayor que 10, 20 o 50 %) y por revisar (en 0 o sin consumo: no se sugiere bajar ni un valor). Exporta a PDF y Excel. Stocky solo sugiere: la cuota se cambia en SIFA.
-- **RF-12.8** **No llega al próximo ingreso** (2026-11-30): se avisa, por urgencia, cada producto cuya existencia no cubre el consumo hasta el ingreso, también si no va en el pedido. El aviso no cambia cantidades: se gestiona un pedido extraordinario o un traslado.
-- **RF-12.9** **En camino:** de lo que falta se restan los traslados de recepción pendientes; la pantalla muestra qué órdenes se descontaron.
-- **RF-12.10** **Factor por producto:** opcional, reemplaza al del pedido y se recuerda; la cuota sigue siendo el tope.
-- **RF-12.11** **Cuándo se hace:** de 15 a 9 días naturales antes del segundo sábado del ingreso. La pantalla muestra la ventana y permite activar el recordatorio en la agenda de pedidos (fecha = último día; avisa al abrirse la ventana). El pedido se rige por los consumos y existencias del 771.
+- **RF-12.6** **Historial** de pedidos guardados; no se editan, se exportan o se borran con Deshacer. Exporta a PDF y Excel.
+- **RF-12.7** *(Reemplazado por M17.)*
+- **RF-12.8** **No llega al próximo ingreso:** se avisa, por urgencia, cada producto cuya existencia no cubre el consumo hasta el ingreso, también si no va en el pedido. El aviso no cambia cantidades.
+- **RF-12.9** **En camino:** se restan los traslados de recepción pendientes; la pantalla muestra qué órdenes se descontaron.
+- **RF-12.10** **Factor por producto:** opcional, reemplaza al del pedido y se recuerda.
+- **RF-12.11** **Cuándo se hace:** de 15 a 9 días naturales antes del segundo sábado del ingreso, con recordatorio opcional en la agenda.
+- **RF-12.12** Solo entran los productos **Almacenables** y no marcados.
 
 ### M13. Tendencia de consumo (solo 771; fase 5, 2026-12-01)
 
-Qué productos se consumen más o menos que antes. Se llega desde Inventario. **Solo informa:** no cambia el riesgo, el pedido al ALDI ni las cuotas.
+Qué productos se consumen más o menos que antes. Se llega desde Inventario. **Solo informa:** no cambia el riesgo, el pedido al ALDI ni las cuotas (M17 mira la historia por su cuenta).
 
 - **RF-13.1** Está pensada para subir **un reporte de consumos de bodega por mes**; un reporte largo anterior sirve de base.
 - **RF-13.2** Compara el período **más reciente** con el **promedio de todos los anteriores** (ponderado por días), llevado a un mes de 30,4 días.
 - **RF-13.3** Ningún día se cuenta dos veces (igual que en el consumo promedio, §6): se toman primero los períodos cortos y de un reporte largo que los contiene se usa lo que sobra (su consumo menos el de ellos, sin negativos). No se usan los períodos de menos de 14 días ni los que se cruzan a medias; la pantalla dice cuáles compara y cuáles no.
 - **RF-13.4** Grupos: sube, baja, estable, nuevo consumo y sin movimiento, con diferencia de 20 % (o 50 %). Se pueden ocultar los productos de menos de 1 UD al mes (activado por defecto) y ver solo medicamentos. Se marca el producto en 0 (su consumo puede verse menor).
 - **RF-13.5** Con un solo período (por ejemplo, el reporte de 6 meses) muestra la **línea base**: el consumo medio mensual de cada producto, con búsqueda y filtros; la tendencia aparece al cargar un período nuevo. Exporta a PDF y Excel, también la línea base.
+
+### M14. Pedido de Compras y Tránsito (solo 771; 2026-12-05)
+
+- **RF-14.1** La misma fórmula, desabastos, en camino y empaques que M12.
+- **RF-14.2** Grupo Compras, Tránsito o ambos; todo el grupo o los productos que la persona marque (la selección no se guarda).
+- **RF-14.3** Reporte e historial propios. Sin ventana de fechas ni aviso de ingreso, que son del ALDI.
+
+### M15. Control de desabastos (solo 771; 2026-12-05)
+
+- **RF-15.1** La persona marca el producto que no se está surtiendo (con cuota a mano opcional y nota); queda historial.
+- **RF-15.2** Mientras esté marcado, el pedido calcula **cuota × factor** (a mano o la de SIFA) − existencia − en camino, en proporción al período. Sin cuota no se calcula.
+- **RF-15.3** La marca no se quita sola: ante una entrada (reporte posterior con existencia o traslado recibido) se **pregunta** si se levanta; hay aviso en Hoy.
+- **RF-15.4** Desde ahí se puede marcar el código como fuera de rotación (RF-3.6).
+
+### M16. Empaques (2026-12-05; tomado del proyecto «Cajas»)
+
+- **RF-16.1** Por producto, unidades sueltas por caja pequeña (secundario) y por caja grande (terciario); una o ambas.
+- **RF-16.2** Se registra en Inventario → Empaques (pendientes y registrados), en el conteo y en el pedido. Se puede importar un archivo sin pisar lo registrado.
+- **RF-16.3** El pedido y las cuotas muestran las **cajas aproximadas**; no redondean.
+
+### M17. Cuotas sugeridas (solo 771; 2026-12-05)
+
+- **RF-17.1** Parámetros: período (mensual, quincenal, semanal u otro), margen (1,35 por defecto), meses de recetas pendientes (1 por defecto) y mes que se quiere cubrir.
+- **RF-17.2** Cuota = consumo esperado × días ÷ 30 × margen + (en 0 o en desabasto) consumo esperado × meses pendientes.
+- **RF-17.3** Consumo esperado, mes a mes: mínimo 3 meses; picos topados en 1,5 × mediana; sin los meses en desabasto; desde 6, la tendencia si cambia 20 % o más; desde 12 meses reales, la época del año.
+- **RF-17.4** **Temporadas** escritas por la persona (nombre, meses, % y productos o todos) reemplazan el ajuste automático.
+- **RF-17.5** Muestra la cuota de SIFA como referencia, por qué y con qué confianza. En 0 no sugiere bajar. Solo Almacenables no marcados. Exporta a PDF y Excel.
 
 ## 6. Reglas de alertas y notificaciones
 
@@ -316,9 +347,9 @@ El reporte estrella es el Resumen mensual de labores en PDF; los demás salen en
 | Bajos y riesgo | Al día | PDF y Excel | Productos en A3, A4 y A5 |
 | Ubicaciones | Al día | PDF | Mapa y contenido por espacio, para imprimir y pegar |
 | Conteo físico | Al día (por conteo) | PDF y Excel | Código, descripción, UD, SIFA, contado, diferencia y observación (por lote, también lote y vencimiento); filas con diferencia en gris |
-| Cuotas sugeridas | Al día | PDF y Excel | Código, descripción, UD, cuota actual, consumo mensual, cuota sugerida, cambio, grupo y nota |
+| Cuotas sugeridas | Al día | PDF y Excel | Código, descripción, UD, cuota SIFA, consumo esperado al mes, cuota sugerida, cambio, grupo, confianza y por qué |
 | Tendencia de consumo | Último período contra los anteriores | PDF y Excel | Código, descripción, UD, consumo al mes antes y reciente, cambio, grupo y nota |
-| Pedido al ALDI | Al día (por pedido) | PDF y Excel | Código, descripción, UD, cuota, existencia, consumo del período, objetivo, a pedir y nota (urgente, para revisar, sin cuota, limitada por la cuota); filas en gris las que hay que revisar |
+| Pedido al ALDI y de Compras | Al día (por pedido) | PDF y Excel | Código, descripción, UD, cuota, existencia, consumo del período, proyección, objetivo, a pedir, cajas aproximadas y nota (urgente, para revisar, desabasto, sin cuota, pasa la cuota); opcionalmente lo que no hay que pedir (0 o negativo); filas en gris las que hay que revisar |
 
 El resumen mensual se genera solo el último día hábil del mes y queda listo para descargar; Chango IA puede añadirle una nota de análisis opcional.
 
@@ -380,7 +411,7 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Colección | Ruta | Campos principales |
 | --- | --- | --- |
 | Catálogo | `catalogo/{codigo}` | descripcion, ud, factorUnidad, nuevo, creadoEn |
-| Usuarios | `usuarios/{uid}` | nombre, unidad (771/772), modulosHabilitados, ajustes (umbrales, horarios, feriados, factoresAldi, codigosMarcados: código → motivo, reemplazo, nota, fecha) |
+| Usuarios | `usuarios/{uid}` | nombre, unidad (771/772), modulosHabilitados, ajustes (umbrales, horarios, feriados, factoresAldi, codigosMarcados: código → motivo, reemplazo, nota, fecha; categorias; productosPropios: código → descripcion, ud; empaques: código → menor, mayor; temporadas) |
 | Importaciones | `usuarios/{uid}/importaciones/{id}` | tipoReporte, fechaReporte, archivo, filas, codigosNuevos |
 | Existencias | `usuarios/{uid}/existencias/{codigo}` | cuota, cuotaMinima, existencia, consumoDiario, cobertura, nivelRiesgo, actualizadoEn |
 | Lotes | `usuarios/{uid}/lotes/{id}` | codigo, lote, vence, cantidad (existencia actual del lote), cantidadIngresada, fechaIngreso, coberturaLote, estado (activo, gestionado, vencido) |
@@ -397,7 +428,9 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Chango IA | `usuarios/{uid}/changoIA/{id}` | pregunta, respuesta, modelo, fecha, expiraEn (la escribe solo la Function) |
 | Conteos físicos | `usuarios/{uid}/conteos/{id}` y `.../lineas/{codigo}` | fecha, fechaReporteSifa, alcance, modo (producto o lote), fechaReporteLotes, **foto** de SIFA congelada (código o id de lote → descripcion, ud, sifa y, por lote, codigo, lote, vence); cada línea: contado (unidades base), observacion, fueraDeSifa y, por lote, lote y vence. Solo 771; la foto no se edita |
 | Estado de avisos | `usuarios/{uid}/avisosEstado/diferenciasLotes` | codigos ya avisados, actualizadoEn (solo la Function) |
-| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad; opcionales: antesDelIngreso, enCamino, factorPropio]. Solo 771; no se edita |
+| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad; opcionales: antesDelIngreso, enCamino, factorPropio, sobreCuota], metodo (2 = el actual). Solo 771; no se edita |
+| Pedidos de Compras | `usuarios/{uid}/pedidosCompras/{id}` | igual que los pedidos al ALDI |
+| Desabastos | `usuarios/{uid}/desabastos/{id}` | codigo, desde, hasta (vacío = marcado), cuota (a mano), nota, revisado. Solo 771 |
 
 Los campos calculados (cobertura, nivelRiesgo) se recalculan en cada importación, para que la pantalla Hoy cargue sin hacer cálculos.
 
@@ -441,7 +474,8 @@ Estado al 2026-12-01: las fases 1 a 3 están construidas; las definiciones que s
 - [x] Plan Blaze de Firebase activo (ver `docs/despliegue.md`).
 - [x] **Chango IA:** responde desde el 2026-11-22 con una clave nueva.
 - [x] **Pedido al ALDI, productos sin cuota** (decidido el 2026-11-30): entran los que registran consumo; ver RF-12.2 y RF-12.3.
-- [x] **Sugerir ajustar cuotas** (RF-12.7), construido el 2026-11-30. Margen por defecto: 1,35.
+- [x] **Sugerir ajustar cuotas** (RF-12.7), construido el 2026-11-30 y reemplazado por M17 el 2026-12-05.
+- [x] **Pedido con el método del libro «Pedido», desabastos, empaques, Compras y cuotas sugeridas** (2026-12-05): M12 y M14 a M17.
 - [x] Origen de «Vencidos» (RF-2.5): del reporte de lotes y vencimientos **y** a mano (decidido el 2026-11-16).
 
 **Fases de desarrollo**
@@ -452,4 +486,4 @@ Estado al 2026-12-01: las fases 1 a 3 están construidas; las definiciones que s
 4. **Fase 4, almacén e IA** *(a medias: Chango IA está construido y responde; el mapa de espacios con QR y la reubicación del mes están pendientes, a la espera de los estantes y tarimas del 771)*: mapa de espacios con QR, reubicación del mes y Chango IA.
 5. **Fase 5, mejoras** *(en curso: queda ampliar las funciones del 772)*: acciones por voz en Chango IA (hechas, §8), carga mensual de todos los reportes en un paso (hecha, RF-1.13), tendencia de consumo (hecha, M13), más funciones para el 772 (pendiente).
 
-**Fuera de las fases originales, a pedido de la persona usuaria (2026-11-21):** conteo físico contra SIFA (M11) y pedido al ALDI (M12), ya construidos.
+**Fuera de las fases originales, a pedido de la persona usuaria (2026-11-21):** conteo físico contra SIFA (M11) y pedido al ALDI (M12), ya construidos. Desde el 2026-12-05, además, medicamentos agregados a mano y categorías (RF-1.14 y RF-1.15) y M14 a M17.

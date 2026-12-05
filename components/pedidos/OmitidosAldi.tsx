@@ -1,29 +1,31 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { cajasAprox, type Empaques } from '@/lib/domain/empaques';
 import { formatearNumero } from '@/lib/domain/formato';
 import { ETIQUETA_OMITIDO, type MotivoOmitido, type OmitidoAldi } from '@/lib/domain/pedidoAldi';
-import { deUnidadesBase } from '@/lib/domain/unidades';
+import { aUnidadesBase, deUnidadesBase } from '@/lib/domain/unidades';
 
 const PAGINA = 50;
-const ORDEN: MotivoOmitido[] = ['sinCuota', 'yaCubierto', 'topeCuota', 'sinMovimiento', 'sinExistencia'];
+const ORDEN: MotivoOmitido[] = ['desabastoSinCuota', 'yaCubierto', 'sinConsumo', 'sinCuota', 'sinMovimiento', 'sinExistencia'];
 
 const EXPLICACION: Record<MotivoOmitido, string> = {
   sinCuota: 'No tienen cuota en SIFA ni consumo registrado: no hay con qué calcular, así que no entran al pedido.',
-  yaCubierto: 'Su existencia, sumada a lo que viene en camino, ya llega al objetivo (la cuota o el consumo × factor): no hace falta pedir.',
+  desabastoSinCuota: 'Están marcados en desabasto pero no tienen cuota: escríbela en Inventario → Desabastos.',
+  yaCubierto: 'Con su existencia y lo que viene en camino ya alcanzan el objetivo: no hace falta pedir.',
+  sinConsumo: 'Tienen existencia pero no registran consumo cargado: no se piden.',
   sinMovimiento: 'Tienen consumo cargado pero en cero: no se mueven, no se pide.',
-  topeCuota: 'Tienen algo de existencia y pedir una unidad entera más pasaría la cuota.',
   sinExistencia: 'Tienen cuota o consumo pero el reporte no trae su existencia: no se pide a ciegas.',
 };
 
 /** Lista desplegable de lo que no entró al pedido, por motivo, para comprobar que debe quedar fuera. */
-export function OmitidosAldi({ omitidos }: { omitidos: readonly OmitidoAldi[] }) {
+export function OmitidosAldi({ omitidos, empaques }: { omitidos: readonly OmitidoAldi[]; empaques?: Empaques }) {
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState<MotivoOmitido>('sinCuota');
   const [visibles, setVisibles] = useState(PAGINA);
 
   const cuentas = useMemo(() => {
-    const c: Record<MotivoOmitido, number> = { sinCuota: 0, yaCubierto: 0, sinMovimiento: 0, sinExistencia: 0, topeCuota: 0 };
+    const c: Record<MotivoOmitido, number> = { sinCuota: 0, yaCubierto: 0, sinMovimiento: 0, sinExistencia: 0, sinConsumo: 0, desabastoSinCuota: 0 };
     for (const o of omitidos) c[o.motivo]++;
     return c;
   }, [omitidos]);
@@ -76,6 +78,8 @@ export function OmitidosAldi({ omitidos }: { omitidos: readonly OmitidoAldi[] })
                 <span className="truncate text-sm">{o.descripcion}</span>
                 <span className="text-xs text-text-muted">
                   Cuota {o.cuota === undefined ? '—' : formatearNumero(deUnidadesBase(o.cuota, o.ud))} · hay {o.existencia === undefined ? '—' : formatearNumero(deUnidadesBase(o.existencia, o.ud))}
+                  {o.aPedir !== undefined && ` · a pedir ${formatearNumero(o.aPedir)} ${o.ud}`}
+                  {o.aPedir !== undefined && empaques?.get(o.codigo) && ` (${cajasAprox(aUnidadesBase(o.aPedir, o.ud), empaques.get(o.codigo))})`}
                   {o.enCamino ? ` · en camino ${formatearNumero(deUnidadesBase(o.enCamino, o.ud))}` : ''}
                 </span>
               </li>
