@@ -200,11 +200,16 @@ describe('proyectarLotes (RF-2.6)', () => {
     expect(r.ajustados.get('110-16-0010')).toBe(50);
     expect(cant(r, 'pronto')).toBe(0);
     expect(cant(r, 'tarde')).toBe(890);
-    expect(r.excesoReal.size).toBe(0);
+    expect(r.sinLote.size).toBe(0);
   });
-  it('existencia real mayor que la proyectada: no inventa lote, avisa', () => {
+  it('el mismo día de los lotes, lo que las existencias tienen de más queda sin lote y no se suma a ninguno', () => {
+    const r = proyectar([guardado({ ultimaVez: '2026-11-20', cantidad: 80 })], sinConsumo, new Map([['110-16-0010', { existencia: 100, fecha: '2026-11-20' }]]));
+    expect(r.sinLote.get('110-16-0010')).toBe(20);
+    expect(cant(r, 'A')).toBe(80);
+  });
+  it('existencia real mayor que la proyectada: no inventa lote, queda sin lote', () => {
     const r = proyectar([guardado({ ultimaVez: '2026-11-13', cantidad: 1000 })], consumo(10), new Map([['110-16-0010', { existencia: 2000, fecha: '2026-11-17' }]]));
-    expect(r.excesoReal.has('110-16-0010')).toBe(true);
+    expect(r.sinLote.get('110-16-0010')).toBe(1030); // proyectado al 17: 970; real 2000
     expect(cant(r, 'A')).toBe(940); // proyección normal hasta hoy
   });
   it('un reporte de existencias anterior o igual a la carga no ajusta', () => {

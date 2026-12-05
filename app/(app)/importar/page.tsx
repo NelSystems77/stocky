@@ -101,7 +101,7 @@ export default function Importar() {
     const intentar = <T,>(necesario: boolean, f: () => Promise<T>): Promise<T | null> => (necesario ? f().catch(() => null) : Promise.resolve(null));
     const [catalogo, existencias, lotes] = await Promise.all([
       intentar(hay('existencias'), leerCodigosCatalogo),
-      intentar(hay('lotes', 'consumos'), () => leerExistencias(sesion.uid)),
+      intentar(hay('existencias', 'lotes', 'consumos'), async () => (await leerExistencias(sesion.uid)).map((e) => ({ ...e, fecha: hoyCostaRica(e.actualizadoEn.toDate()) }))),
       intentar(hay('lotes'), () => leerLotes(sesion.uid)),
     ]);
     return { unidad: sesion.unidad, esSuperadmin: sesion.rol === 'superadmin', hoy: hoyCostaRica(), catalogo, existencias, lotes };
@@ -178,6 +178,7 @@ export default function Importar() {
       archivo: p.archivo,
       productos: p.productos,
       codigosNuevos: p.nuevos.length,
+      soloConsumo: p.soloConsumo,
     });
     void confirmada.catch(() => mostrar('No se pudo sincronizar el reporte con el servidor. Se reintentará.', { tono: 'error' }));
     if (p.aCrear.length > 0) {
@@ -204,7 +205,7 @@ export default function Importar() {
 
   function guardar(p: PreviaExistencias) {
     escribirExistencias(p);
-    terminar(`Reporte guardado · ${p.productos.length} productos.`);
+    terminar(p.soloConsumo ? 'Consumo guardado. Las existencias no cambiaron.' : `Reporte guardado · ${p.productos.length} productos.`);
   }
 
   /** Los elementos ya vienen en el orden en que se deben guardar. */

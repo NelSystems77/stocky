@@ -13,6 +13,7 @@ import { FilaLote } from '@/components/vencimientos/FilaLote';
 import { DiferenciasSifa } from '@/components/vencimientos/DiferenciasSifa';
 import { HistorialCargas } from '@/components/vencimientos/HistorialCargas';
 import { HojaGestionar } from '@/components/vencimientos/HojaGestionar';
+import { SinLote } from '@/components/vencimientos/SinLote';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { gestionarLote, guardarCorreccionLote, reabrirLote } from '@/lib/db/lotes';
 import { HojaEditarLote } from '@/components/vencimientos/HojaEditarLote';
@@ -174,11 +175,6 @@ export default function Vencimientos() {
                 {v.resumen.sinConsumo} lotes son de productos sin consumo cargado: solo se evalúa la fecha (A2), no si se consumirán a tiempo (A1).
               </p>
             )}
-            {v.excesoReal.size > 0 && (
-              <p className="text-xs text-warning">
-                {v.excesoReal.size} productos tienen más existencia real que la proyectada (¿un ingreso sin registrar?). Carga el reporte de lotes para corregirlo.
-              </p>
-            )}
             {v.ingresosSinSumar.length > 0 && (
               <p className="rounded-xl bg-info/10 p-2 text-xs text-info">
                 Desde la última carga hubo {v.ingresosSinSumar.length === 1 ? 'ingreso de mercadería' : 'ingresos de mercadería'} ({v.ingresosSinSumar.map(fecha).join(', ')}) que la proyección no incluye: no sé qué lotes entraron ni cuánto.
@@ -188,6 +184,8 @@ export default function Vencimientos() {
             {v.ajustados.size > 0 && <p className="text-xs text-text-muted">{v.ajustados.size} productos se ajustaron a la existencia real del último reporte de existencias.</p>}
             <p className="text-xs text-text-muted">Las cantidades con ≈ son una proyección desde la última carga (consumo diario promedio, primero lo que vence antes).</p>
           </Card>
+
+          <SinLote sinLote={v.sinLote} lotes={v.lotes} consulta={buscar} />
 
           <div className="sticky top-12 z-10 -mx-4 flex flex-col gap-2 bg-bg/90 px-4 pb-2 backdrop-blur">
             <label className="relative block">

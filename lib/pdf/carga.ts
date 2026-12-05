@@ -42,6 +42,8 @@ export interface ExistenciaCarga {
   ud: string;
   descripcion: string;
   existencia?: number | undefined;
+  /** Fecha del reporte del que salió; sirve para no sobrescribir con uno más antiguo. */
+  fecha?: FechaISO | undefined;
 }
 
 export interface ContextoCarga {
@@ -57,6 +59,8 @@ export interface ContextoCarga {
 }
 
 export interface PreviaExistencias {
+  /** Reporte «Productos en despacho» antiguo: se guarda su consumo sin tocar las existencias. */
+  soloConsumo: boolean;
   archivo: string;
   resultado: ResultadoReporte;
   productos: ProductoConsolidado[];
@@ -97,20 +101,35 @@ export interface PreviaConsumos {
 const bloqueoDespacho = (despacho: { codigo: string | null; nombre: string | null }, ctx: ContextoCarga) =>
   validarDespacho(despacho, ctx.unidad, ctx.esSuperadmin)?.motivo ?? null;
 
+/**
+ * Un reporte más antiguo que las existencias guardadas no las sobrescribe. El de existencias se rechaza; «Productos en
+ * despacho» con consumo se guarda solo como historial de consumo, para no perderlo.
+ */
+function revisarAntiguedad(resultado: ResultadoReporte, ctx: ContextoCarga): { bloqueo: string | null; soloConsumo: boolean } {
+  const ultima = (ctx.existencias ?? []).reduce<FechaISO | null>((m, e) => (e.fecha && (m === null || e.fecha > m) ? e.fecha : m), null);
+  const fecha = resultado.fechaReporte;
+  if (fecha === null || ultima === null || fecha >= ultima) return { bloqueo: null, soloConsumo: false };
+  if (resultado.tipo === 'productosEnDespacho' && resultado.filas.some((f) => f.consumo !== undefined)) return { bloqueo: null, soloConsumo: true };
+  return { bloqueo: `Este reporte (${fecha}) es más antiguo que las existencias guardadas (${ultima}). Cargarlo reemplazaría datos nuevos con datos viejos.`, soloConsumo: false };
+}
+
 export function prepararExistencias(archivo: string, resultado: ResultadoReporte, ctx: ContextoCarga): PreviaExistencias {
   const productos = consolidarFilas(resultado.filas, TABLA_UD_INICIAL);
   const catalogoDisponible = ctx.catalogo !== null;
   const { nuevos, sembrar } = ctx.catalogo ? separarNuevos(resultado.filas.map((f) => f.codigo), ctx.catalogo) : { nuevos: [], sembrar: false };
   const porCrear = new Set(nuevos);
+  const antiguedad = revisarAntiguedad(resultado, ctx);
+  const aviso = `Este reporte es más antiguo que las existencias guardadas: se guarda solo su consumo y las existencias no cambian.`;
   return {
     archivo,
-    resultado,
+    soloConsumo: antiguedad.soloConsumo,
+    resultado: antiguedad.soloConsumo ? { ...resultado, advertencias: [aviso, ...resultado.advertencias] } : resultado,
     productos,
     nuevos,
     sembrar,
     catalogoDisponible,
     aCrear: !catalogoDisponible ? [] : sembrar ? productos : productos.filter((p) => porCrear.has(p.codigo)),
-    bloqueo: bloqueoDespacho(resultado.despacho, ctx),
+    bloqueo: bloqueoDespacho(resultado.despacho, ctx) ?? antiguedad.bloqueo,
   };
 }
 
@@ -222,7 +241,7 @@ export function prepararCarga(archivos: readonly ArchivoLeido[], ctx: ContextoCa
   const existencias = de('existencias').sort((a, b) => fechaDe(a.informe.resultado.fechaReporte).localeCompare(fechaDe(b.informe.resultado.fechaReporte)) || a.indice - b.indice);
   const ganador = new Map<string, number>();
   for (const a of existencias) {
-    if (!excluidos.has(a.indice) && bloqueoDespacho(a.informe.resultado.despacho, ctx) === null) ganador.set(a.informe.resultado.tipo, a.indice);
+    if (!excluidos.has(a.indice) && bloqueoDespacho(a.informe.resultado.despacho, ctx) === null && revisarAntiguedad(a.informe.resultado, ctx).bloqueo === null) ganador.set(a.informe.resultado.tipo, a.indice);
   }
   const conocidas = new Map((ctx.existencias ?? []).map((e) => [e.codigo, e]));
   const catalogo = ctx.catalogo ? new Set(ctx.catalogo) : null;
@@ -244,7 +263,7 @@ export function prepararCarga(archivos: readonly ArchivoLeido[], ctx: ContextoCa
     resultado.push(e);
     if (e.seGuarda) {
       guardaExistencias = true;
-      combinar(conocidas, previa.productos);
+      if (!previa.soloConsumo) combinar(conocidas, previa.productos);
       for (const p of previa.aCrear) catalogo?.add(p.codigo);
     }
   }

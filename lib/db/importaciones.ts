@@ -42,6 +42,8 @@ export interface DatosImportacion {
   codigosNuevos: number;
   /** «Productos en despacho»: desde qué día cuenta el consumo (el PDF no lo imprime). Hasta = fecha del reporte. */
   consumoDesde?: FechaISO | undefined;
+  /** Reporte antiguo: guarda el consumo sin tocar las existencias. */
+  soloConsumo?: boolean | undefined;
 }
 
 /**
@@ -70,11 +72,9 @@ export function guardarImportacion(d: DatosImportacion): { id: string; confirmad
     }
     for (const p of d.productos.slice(i, i + LOTE)) {
       const { consumo, ...existencia } = p;
-      batch.set(
-        doc(db, `${base}/existencias/${p.codigo}`),
-        { ...existencia, importacionId: id, actualizadoEn: fecha },
-        { merge: true },
-      );
+      if (!d.soloConsumo) {
+        batch.set(doc(db, `${base}/existencias/${p.codigo}`), { ...existencia, importacionId: id, actualizadoEn: fecha }, { merge: true });
+      }
       if (d.tipo === 'productosEnDespacho' && consumo !== undefined) {
         batch.set(doc(db, `${base}/consumos/${id}_${p.codigo}`), {
           codigo: p.codigo,
