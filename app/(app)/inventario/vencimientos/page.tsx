@@ -14,7 +14,10 @@ import { DiferenciasSifa } from '@/components/vencimientos/DiferenciasSifa';
 import { HistorialCargas } from '@/components/vencimientos/HistorialCargas';
 import { HojaGestionar } from '@/components/vencimientos/HojaGestionar';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { gestionarLote, reabrirLote } from '@/lib/db/lotes';
+import { gestionarLote, guardarCorreccionLote, reabrirLote } from '@/lib/db/lotes';
+import { HojaEditarLote } from '@/components/vencimientos/HojaEditarLote';
+import { corregirLote } from '@/lib/domain/correccionLotes';
+import type { LoteGuardado } from '@/lib/domain/lotes';
 import { coincide } from '@/lib/domain/busqueda';
 import { contarUrgentes, type AlertaLote, type LoteVista } from '@/lib/domain/vencimientos';
 import { reporteVencimientos } from '@/lib/reports/construir';
@@ -45,6 +48,7 @@ export default function Vencimientos() {
   const [consulta, setConsulta] = useState('');
   const [visibles, setVisibles] = useState(PAGINA);
   const [gestionando, setGestionando] = useState<LoteVista | null>(null);
+  const [corrigiendo, setCorrigiendo] = useState<LoteGuardado | null>(null);
   const buscar = useDeferredValue(consulta);
 
   const gestionados = useMemo(() => v.vista.filter((l) => l.estado === 'gestionado').toSorted((a, b) => (b.gestion?.fecha ?? '').localeCompare(a.gestion?.fecha ?? '')), [v.vista]);
@@ -64,6 +68,18 @@ export default function Vencimientos() {
 
   if (!v.uid) return null;
   const uid = v.uid;
+
+  // La farmacia 772 corrige lotes y fechas. Se edita el lote guardado, no el proyectado en pantalla.
+  const puedeCorregir = estado.fase === 'listo' && (estado.sesion.unidad === '772' || estado.sesion.rol === 'superadmin');
+  function corregir(anterior: LoteGuardado, entrada: { lote: string; vence: string }): string | null {
+    const r = corregirLote(anterior, entrada, v.lotes, v.hoy);
+    if (!r.ok) return r.error;
+    const fallo = () => mostrar('No se pudo guardar la corrección.', { tono: 'error' });
+    void guardarCorreccionLote(uid, anterior, r.valor).catch(fallo);
+    mostrar(`Corregido: lote ${r.valor.lote}`, { tono: 'ok', accion: { etiqueta: 'Deshacer', alPulsar: () => void guardarCorreccionLote(uid, r.valor, anterior).catch(fallo) } });
+    setCorrigiendo(null);
+    return null;
+  }
 
   function gestionar(lote: LoteVista, motivo: string) {
     void gestionarLote(uid, lote.id, motivo, v.hoy).catch(() => mostrar('No se pudo gestionar el lote.', { tono: 'error' }));
@@ -228,7 +244,7 @@ export default function Vencimientos() {
             <>
               <ul className="flex flex-col gap-2">
                 {filas.slice(0, visibles).map((f) => (
-                  <FilaLote key={f.lote.id} lote={f.lote} alerta={f.alerta} hoy={v.hoy} alGestionar={() => setGestionando(f.lote)} alReabrir={() => reabrir(f.lote)} />
+                  <FilaLote key={f.lote.id} lote={f.lote} alerta={f.alerta} hoy={v.hoy} alGestionar={() => setGestionando(f.lote)} alReabrir={() => reabrir(f.lote)} alEditar={puedeCorregir ? () => setCorrigiendo(v.lotes.find((l) => l.id === f.lote.id) ?? null) : undefined} />
                 ))}
               </ul>
               {filas.length > visibles && (
@@ -242,6 +258,7 @@ export default function Vencimientos() {
       )}
 
       <HojaGestionar lote={gestionando} alCerrar={() => setGestionando(null)} alConfirmar={gestionar} />
+      <HojaEditarLote lote={corrigiendo} alCerrar={() => setCorrigiendo(null)} alConfirmar={corregir} />
     </Pantalla>
   );
 }

@@ -5,6 +5,7 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 
 ## Dónde estamos
 
+- **Pedido semanal de la 772 y corrección de lotes (2026-12-05):** probado en local con un reporte de EBAIS. Incluye corregir lotes y fechas (se conserva al reimportar; la reimportación probada solo con pruebas unitarias). Faltan reportes del despacho 772 y la prueba en el celular. Al publicar se despliega la regla `pedidos772`.
 - **Importar en Excel y extra pedido por faltante real (2026-12-05):** existencias y consumos en `.xls`; Pedido enviado con extra según lo que faltará antes del 9 de enero, Recalcular y avisos. Probado en local con los archivos reales; **pendiente que la persona importe en producción** y pruebe en el celular. Pendiente: la factura de despacho del ALDI y las ampollas «A» del PDF.
 - **Publicado (PR 48):** Inventario → Pedido enviado (M18). Probado en local con los tres PDF reales; falta en el celular y la factura de despacho. Pendiente de importar en producción los reportes de consumo mensuales.
 - **Publicado (PR 47, 2026-12-05):** Cuotas sugeridas rediseñadas (parte 4; las 4 partes están construidas). Probadas en local; **falta en el celular** y con reportes mensuales reales (la persona usuaria subirá hasta 24). `CLAUDE.md` §1 y el PRD (M12 a M17) ya recogen las reglas nuevas.

@@ -147,6 +147,12 @@ export default function Inventario() {
             Empaques
           </Link>
         )}
+        {estado.fase === 'listo' && estado.sesion.unidad === '772' && (
+          <Link href="/inventario/pedido-772/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+            <ShoppingCart aria-hidden className="size-4" />
+            Pedido semanal
+          </Link>
+        )}
         <Link href="/inventario/marcados/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
           <Ban aria-hidden className="size-4" />
           Códigos marcados{marcas.size > 0 ? ` (${marcas.size})` : ''}

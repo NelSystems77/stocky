@@ -2,7 +2,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CheckCheck, Undo2 } from 'lucide-react';
+import { CheckCheck, Pencil, Undo2 } from 'lucide-react';
 import { formatearEnUD } from '@/lib/domain/formato';
 import { esMedicamento } from '@/lib/domain/lotes';
 import type { AlertaLote, LoteVista, NivelVencimiento } from '@/lib/domain/vencimientos';
@@ -31,9 +31,11 @@ interface Props {
   hoy: string;
   alGestionar: () => void;
   alReabrir: () => void;
+  /** Corregir el número de lote o la fecha; sin dato no se muestra el botón. */
+  alEditar?: (() => void) | undefined;
 }
 
-export function FilaLote({ lote, alerta, hoy, alGestionar, alReabrir }: Props) {
+export function FilaLote({ lote, alerta, hoy, alGestionar, alReabrir, alEditar }: Props) {
   const gestionado = lote.estado === 'gestionado';
   const dias = alerta?.diasParaVencer ?? Math.round((Date.parse(lote.vence) - Date.parse(hoy)) / 86_400_000);
   const insignia = alerta?.nivel ? INSIGNIA[alerta.nivel] : null;
@@ -46,6 +48,7 @@ export function FilaLote({ lote, alerta, hoy, alGestionar, alReabrir }: Props) {
         {insignia && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${insignia.clase}`}>{insignia.texto}</span>}
         {alerta?.a1 && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning">No se consumirá a tiempo</span>}
         {gestionado && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-text-muted">Gestionado</span>}
+        {lote.original && <span className="rounded-full bg-info/15 px-2 py-0.5 text-xs font-semibold text-info">Corregido</span>}
         {!esMedicamento(lote.codigo) && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-text-muted">No medicamento</span>}
       </div>
       <p className="truncate text-sm">{lote.descripcion}</p>
@@ -69,7 +72,13 @@ export function FilaLote({ lote, alerta, hoy, alGestionar, alReabrir }: Props) {
           {lote.gestion.motivo} · {fecha(lote.gestion.fecha)}
         </p>
       )}
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {alEditar && (
+          <button type="button" onClick={alEditar} aria-label={`Corregir lote ${lote.lote} de ${lote.descripcion}`} className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-3 text-sm text-text-muted">
+            <Pencil aria-hidden className="size-4" />
+            Corregir
+          </button>
+        )}
         {gestionado ? (
           <button type="button" onClick={alReabrir} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold">
             <Undo2 aria-hidden className="size-4" />

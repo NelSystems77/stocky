@@ -39,6 +39,8 @@ export interface LoteGuardado extends Lote {
   ultimaVez: FechaISO;
   /** Cuando se gestionó (RF-2.4): trasladado, consumido o dado de baja en SIFA. */
   gestion?: { motivo: string; fecha: FechaISO };
+  /** Lo que decía el reporte antes de que la persona corrigiera el lote o la fecha. */
+  original?: { lote: string; vence: FechaISO } | undefined;
 }
 
 /** ID estable del lote: un mismo número de lote puede venir con dos vencimientos (se guardan como lotes distintos). */
