@@ -2,6 +2,7 @@ import {
   collection,
   deleteField,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -45,6 +46,7 @@ export const LoteGuardadoSchema = z.object({
   fechaIngreso: Fecha,
   ultimaVez: Fecha,
   gestion: z.object({ motivo: z.string(), fecha: Fecha }).optional(),
+  original: z.object({ lote: z.string(), vence: Fecha }).optional(),
 });
 
 function aLotes(docs: readonly { id: string; data: () => unknown }[]): LoteGuardado[] {
@@ -131,6 +133,22 @@ export function guardarCargaLotes(d: DatosCargaLotes): { id: string; confirmada:
     pendientes.push(registrarEscritura(batch.commit()));
   }
   return { id, confirmada: Promise.all(pendientes).then(() => undefined) };
+}
+
+/**
+ * Guarda la corrección de un lote (o la deshace): el documento cambia de id porque este sale del número y la fecha.
+ * Conserva el resto de sus datos. Sirve también sin conexión (lee de la copia local).
+ */
+export async function guardarCorreccionLote(uid: string, desde: LoteGuardado, hacia: LoteGuardado): Promise<void> {
+  const db = firestore();
+  const ref = (id: string) => doc(db, `usuarios/${uid}/lotes/${id}`);
+  const actual: Record<string, unknown> = { ...(await getDoc(ref(desde.id))).data(), lote: hacia.lote, vence: hacia.vence, estado: hacia.estado };
+  if (hacia.original) actual['original'] = hacia.original;
+  else delete actual['original'];
+  const batch = writeBatch(db);
+  batch.set(ref(hacia.id), actual);
+  if (hacia.id !== desde.id) batch.delete(ref(desde.id));
+  return registrarEscritura(batch.commit());
 }
 
 /** Gestiona un lote (RF-2.4): trasladado, consumido o dado de baja en SIFA. Deja de alertar. Escribe en local y sigue. */

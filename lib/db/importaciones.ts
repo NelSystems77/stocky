@@ -40,6 +40,8 @@ export interface DatosImportacion {
   archivo: string;
   productos: readonly ProductoConsolidado[];
   codigosNuevos: number;
+  /** «Productos en despacho»: desde qué día cuenta el consumo (el PDF no lo imprime). Hasta = fecha del reporte. */
+  consumoDesde?: FechaISO | undefined;
 }
 
 /**
@@ -78,6 +80,7 @@ export function guardarImportacion(d: DatosImportacion): { id: string; confirmad
           codigo: p.codigo,
           importacionId: id,
           periodo: d.fechaReporte,
+          ...(d.consumoDesde ? { desde: d.consumoDesde } : {}),
           cantidad: consumo,
         });
       }

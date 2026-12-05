@@ -303,6 +303,15 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 - **RF-18.3** No se guarda la cuota de ese sistema; solo si la cantidad quedó topada.
 - **RF-18.4** *(Pendiente)* Importar la factura de lo que sí se enviará y alertar lo que no viene.
 
+### M19. Pedido semanal de la 772 (2026-12-05)
+
+- **RF-19.1** Grupos alternos por semana (comprimidos y cremas; líquidos e inyectables), día miércoles; con feriado la persona mueve la fecha.
+- **RF-19.2** A pedir = consumo de 15 días × factor − existencia, hacia arriba a la UD entera. La cuota no es tope.
+- **RF-19.3** 100 % personalizable: agregar, quitar y cambiar cualquier línea; corregir el grupo de un producto.
+- **RF-19.4** Avisar si lo que hay podría vencer sin gastarse. Historial y PDF/Excel.
+- **RF-19.5** Al importar «Productos en despacho» se pide desde qué día cuenta el consumo.
+- **RF-19.6** La 772 corrige número de lote y vencimiento; la corrección se conserva al reimportar y se avisa la diferencia.
+
 ## 6. Reglas de alertas y notificaciones
 
 Todas las alertas salen de dos números por producto: el consumo diario promedio y los días que alcanza la existencia. Los umbrales son editables en ajustes.

@@ -70,6 +70,8 @@ export default function Importar() {
   const [eleccion, setEleccion] = useState<EleccionArchivo>('auto');
   // Cada carga de lotes exige confirmar que se revisaron los cambios.
   const [revisado, setRevisado] = useState(false);
+  // «Productos en despacho» no imprime desde cuándo cuenta su consumo: lo dice la persona.
+  const [consumoDesde, setConsumoDesde] = useState('');
   const entrada = useRef<HTMLInputElement>(null);
 
   const elementos = useMemo(() => (fase.tipo === 'carga' ? prepararCarga(fase.archivos, fase.ctx, fase.excluidos) : []), [fase]);
@@ -106,6 +108,7 @@ export default function Importar() {
   }
 
   async function procesar(archivos: readonly File[]) {
+    setConsumoDesde('');
     const primero = archivos[0];
     if (!primero) return;
     setError(null);
@@ -168,6 +171,7 @@ export default function Importar() {
 
   function escribirExistencias(p: PreviaExistencias) {
     const { confirmada } = guardarImportacion({
+      consumoDesde: p.resultado.tipo === 'productosEnDespacho' ? consumoDesde : undefined,
       uid: sesion.uid,
       tipo: p.resultado.tipo,
       fechaReporte: p.resultado.fechaReporte ?? hoyCostaRica(),
@@ -226,6 +230,17 @@ export default function Importar() {
       return { ...f, excluidos };
     });
   }
+
+  /** Falta decir desde cuándo cuenta el consumo, o la fecha es posterior a la del reporte. */
+  const faltaDesde = (p: PreviaExistencias) => p.resultado.tipo === 'productosEnDespacho' && (consumoDesde === '' || consumoDesde > (p.resultado.fechaReporte ?? hoyCostaRica()));
+  const campoDesde = (hasta: string) => (
+    <label className="flex flex-col gap-1 rounded-2xl bg-warning/10 p-3 text-sm">
+      ¿Desde qué día cuenta el consumo de «Productos en despacho»? (hasta el {hasta})
+      <input type="date" value={consumoDesde} max={hasta} onChange={(e) => setConsumoDesde(e.target.value)} className="min-h-11 rounded-xl bg-surface-2 px-3 text-text" />
+      <span className="text-xs text-text-muted">Es la fecha inicial que pusiste al sacar el reporte. Sin ella no se puede saber cuánto se gasta por día.</span>
+    </label>
+  );
+  const enDespacho = elementos.flatMap((e) => (e.clase === 'existencias' && e.seGuarda && e.previa.resultado.tipo === 'productosEnDespacho' ? [e.previa] : []));
 
   function alSoltar(e: DragEvent) {
     e.preventDefault();
@@ -316,11 +331,12 @@ export default function Importar() {
               {fase.previa.bloqueo}
             </p>
           )}
+          {fase.previa.resultado.tipo === 'productosEnDespacho' && campoDesde(fase.previa.resultado.fechaReporte ?? hoyCostaRica())}
           <div className="sticky bottom-20 flex gap-3 pr-18 lg:bottom-4">
             <Button variante="secundario" className="flex-1" onClick={() => setFase({ tipo: 'inicio' })}>
               Cancelar
             </Button>
-            <Button className="flex-1" disabled={fase.previa.bloqueo !== null} onClick={() => guardar(fase.previa)}>
+            <Button className="flex-1" disabled={fase.previa.bloqueo !== null || faltaDesde(fase.previa)} onClick={() => guardar(fase.previa)}>
               Guardar
             </Button>
           </div>
@@ -377,8 +393,9 @@ export default function Importar() {
         </>
       )}
 
+      {fase.tipo === 'carga' && enDespacho.length > 0 && campoDesde(enDespacho[0]!.resultado.fechaReporte ?? hoyCostaRica())}
       {fase.tipo === 'carga' && (
-        <CargaMultiple unidad={sesion.unidad} elementos={elementos} alAlternar={alternar} alCancelar={() => setFase({ tipo: 'inicio' })} alGuardar={() => guardarCarga(elementos)} />
+        <CargaMultiple unidad={sesion.unidad} elementos={elementos} alAlternar={alternar} alCancelar={() => setFase({ tipo: 'inicio' })} alGuardar={() => (enDespacho.some(faltaDesde) ? mostrar('Falta decir desde qué día cuenta el consumo.', { tono: 'error' }) : guardarCarga(elementos))} />
       )}
 
       {fase.tipo === 'listo' && (

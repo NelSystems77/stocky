@@ -662,3 +662,20 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - Cuotas ya no presenta como historia mensual lo repartido de un reporte largo.
 - Un PDF dañado muestra el error en español.
 - **Sin resolver:** las ampollas leídas como «A» del PDF de existencias (falta ese PDF); en Excel salen «AM».
+
+## 2026-12-05 · Pedido semanal de la 772 al 771 (parte 1)
+
+- Miércoles por la mañana, disponible el jueves. Grupos alternos cada semana (el 09/12, líquidos): cada uno cubre **15 días**.
+- A pedir = consumo de 15 días × factor (1,25 por defecto) − existencia. **No** se resta un consumo previo a la llegada como en el 771: aquí llega el mismo día y pediría de más (decisión de la persona usuaria).
+- Grupo propuesto por UD y descripción, corregible (`ajustes.grupos772`); gotas, inhaladores y supositorios en líquidos; suministros en «otros». Cualquier línea se agrega o quita.
+- Aviso si lo que hay podría vencer sin gastarse (lotes cargados, primero lo que antes vence).
+- Historial `usuarios/{uid}/pedidos772` (regla nueva). Solo PDF/Excel hacia el 771.
+- **«Productos en despacho»** no imprime desde cuándo cuenta su consumo: Importar ahora lo **pregunta** (corrige la suposición de «mes en curso»). El consumo usa los últimos 92 días cargados.
+- **Falta (parte 2):** editar lotes y fechas conservando la corrección al reimportar (decisión: manda la corrección y se avisa), y probar con reportes del despacho 772.
+
+## 2026-12-05 · Corregir lotes y fechas (772, parte 2)
+
+- La 772 corrige número de lote y vencimiento desde Vencimientos (con Deshacer). La cantidad no se edita.
+- **Manda la corrección:** se guarda lo que decía el reporte (`original`) y, al importar otro con ese mismo dato, se conserva lo corregido y se avisa en la revisión.
+- El id del lote sale del número y la fecha: corregir crea el documento nuevo y borra el anterior.
+- Los vencidos ya registrados automáticamente con el dato viejo no se reescriben.

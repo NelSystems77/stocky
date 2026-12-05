@@ -7,6 +7,7 @@ import { normalizarUmbralesVencimiento, UMBRALES_VENCIMIENTO_INICIALES, validarU
 import { AJUSTES_NOTIFICACIONES_INICIALES, type AjustesNotificaciones } from '@/lib/domain/notificaciones';
 import { firestore } from '@/lib/firebase';
 import { registrarEscritura } from './sync';
+import { normalizarGrupos772, type Grupo772, type Grupos772 } from '@/lib/domain/pedido772';
 import { normalizarTemporadas, type Temporada } from '@/lib/domain/cuotas';
 import { normalizarEmpaques, type Empaque, type Empaques } from '@/lib/domain/empaques';
 import { normalizarMarcas, type Marca, type Marcas } from '@/lib/domain/marcados';
@@ -39,6 +40,8 @@ export interface DatosUsuario {
   empaques: Empaques;
   /** Temporadas para las cuotas sugeridas (`ajustes.temporadas`). */
   temporadas: Temporada[];
+  /** Grupo del pedido de la 772 corregido a mano (`ajustes.grupos772`). */
+  grupos772: Grupos772;
 }
 
 const ref = (uid: string) => doc(firestore(), `usuarios/${uid}`);
@@ -47,7 +50,7 @@ export function suscribirUsuario(uid: string, alCambiar: (d: DatosUsuario) => vo
   return onSnapshot(
     ref(uid),
     (snap) => {
-      const datos = snap.data() as { ajustes?: { notificaciones?: Partial<AjustesNotificaciones>; feriados?: unknown; resumenSecciones?: unknown; umbrales?: { margenRiesgo?: unknown; vencimiento?: unknown }; factoresAldi?: unknown; codigosMarcados?: unknown; categorias?: unknown; productosPropios?: unknown; empaques?: unknown; temporadas?: unknown }; tokensFCM?: unknown; modulosHabilitados?: unknown } | undefined;
+      const datos = snap.data() as { ajustes?: { notificaciones?: Partial<AjustesNotificaciones>; feriados?: unknown; resumenSecciones?: unknown; umbrales?: { margenRiesgo?: unknown; vencimiento?: unknown }; factoresAldi?: unknown; codigosMarcados?: unknown; categorias?: unknown; productosPropios?: unknown; empaques?: unknown; temporadas?: unknown; grupos772?: unknown }; tokensFCM?: unknown; modulosHabilitados?: unknown } | undefined;
       alCambiar({
         existe: snap.exists(),
         notificaciones: { ...AJUSTES_NOTIFICACIONES_INICIALES, ...datos?.ajustes?.notificaciones },
@@ -63,9 +66,10 @@ export function suscribirUsuario(uid: string, alCambiar: (d: DatosUsuario) => vo
         productosPropios: normalizarPropios(datos?.ajustes?.productosPropios),
         empaques: normalizarEmpaques(datos?.ajustes?.empaques),
         temporadas: normalizarTemporadas(datos?.ajustes?.temporadas),
+        grupos772: normalizarGrupos772(datos?.ajustes?.grupos772),
       });
     },
-    () => alCambiar({ existe: false, notificaciones: AJUSTES_NOTIFICACIONES_INICIALES, feriados: [], margenRiesgo: MARGEN_RIESGO_INICIAL, umbralesVencimiento: { ...UMBRALES_VENCIMIENTO_INICIALES }, tokens: [], modulosHabilitados: [], resumenSecciones: undefined, factoresAldi: {}, codigosMarcados: new Map(), categorias: new Map(), productosPropios: [], empaques: new Map(), temporadas: [] }),
+    () => alCambiar({ existe: false, notificaciones: AJUSTES_NOTIFICACIONES_INICIALES, feriados: [], margenRiesgo: MARGEN_RIESGO_INICIAL, umbralesVencimiento: { ...UMBRALES_VENCIMIENTO_INICIALES }, tokens: [], modulosHabilitados: [], resumenSecciones: undefined, factoresAldi: {}, codigosMarcados: new Map(), categorias: new Map(), productosPropios: [], empaques: new Map(), temporadas: [], grupos772: new Map() }),
   );
 }
 
@@ -135,6 +139,11 @@ export function guardarEmpaques(uid: string, lista: readonly [string, Empaque | 
 
 export function guardarTemporadas(uid: string, temporadas: readonly Temporada[]): Promise<void> {
   return registrarEscritura(updateDoc(ref(uid), { 'ajustes.temporadas': temporadas.map((t) => ({ ...t })) }));
+}
+
+/** Cambia (o, con `null`, vuelve al propuesto) el grupo de un producto en el pedido de la 772. */
+export function guardarGrupo772(uid: string, codigo: string, grupo: Grupo772 | null): Promise<void> {
+  return registrarEscritura(updateDoc(ref(uid), new FieldPath('ajustes', 'grupos772', codigo), grupo ?? deleteField()));
 }
 
 /** Recuerda las secciones elegidas para el resumen mensual (`ajustes.resumenSecciones`). */

@@ -29,6 +29,7 @@ import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
 import { avisosDeMarcas, sinMarcados } from '@/lib/domain/marcados';
 import { useMarcas } from '@/lib/marcados/useMarcas';
+import { ETIQUETA_GRUPO_772, grupoDeSemana, proximoMiercoles } from '@/lib/domain/pedido772';
 import { useDesabastos } from '@/lib/desabastos/useDesabastos';
 import { entradasPorRevisar } from '@/lib/domain/desabastos';
 
@@ -128,6 +129,15 @@ export default function Hoy() {
   return (
     <Pantalla titulo={`${saludo(ahora)}, ${sesion.nombre.split(' ')[0] ?? ''}`}>
       <p className="-mt-3 text-sm text-text-muted first-letter:uppercase">{fecha}</p>
+
+      {sesion.unidad === '772' && (
+        <Link href="/inventario/pedido-772/" className="flex min-h-11 flex-col rounded-2xl bg-surface p-4">
+          <span className="font-semibold text-accent">Pedido semanal al 771</span>
+          <span className="text-sm text-text-muted">
+            Miércoles {format(parseISO(proximoMiercoles(hoyCostaRica(ahora))), "d 'de' MMMM", { locale: es })}: {ETIQUETA_GRUPO_772[grupoDeSemana(proximoMiercoles(hoyCostaRica(ahora)))]}
+          </span>
+        </Link>
+      )}
 
       <section aria-label="Alertas" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <ChipAlerta href="/inventario/agotados/" etiqueta="Agotados" valor={conteos.agotados} tono="critical" icono={PackageX} />

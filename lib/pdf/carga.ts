@@ -1,3 +1,4 @@
+import { aplicarCorrecciones, avisoCorreccion } from '@/lib/domain/correccionLotes';
 import { consolidarFilas, separarNuevos, validarDespacho, type ProductoConsolidado } from '@/lib/domain/consolidado';
 import { consumosEnBase } from '@/lib/domain/consumo';
 import { alinearLotes, LARGO_LOTE_RECORTADO, lotesDesdeFilas, revisarCarga, type Lote, type LoteGuardado, type RevisionLotes } from '@/lib/domain/lotes';
@@ -118,12 +119,15 @@ export function prepararLotes(archivo: string, resultado: ResultadoLotes, ctx: C
   // El nombre se toma de las existencias (completo); el del reporte de lotes viene cortado o mezclado.
   const nombres = new Map((existencias ?? []).map((e) => [e.codigo, e.descripcion]));
   // El mismo lote con el número recortado o completo es uno solo (el reporte de vencimientos lo recorta).
-  const alineados = alinearLotes(lotesDesdeFilas(resultado.filas, TABLA_UD_INICIAL, nombres), ctx.lotes ?? []);
+  // Lo que la persona corrigió manda sobre lo que repita el reporte.
+  const corregidos = aplicarCorrecciones(lotesDesdeFilas(resultado.filas, TABLA_UD_INICIAL, nombres), ctx.lotes ?? []);
+  const alineados = alinearLotes(corregidos.lotes, ctx.lotes ?? []);
   const partidas = resultado.filas.filter((f) => f.dudosa);
   const dudosas = partidas.filter((f) => !nombres.has(f.codigo));
   const revision = revisarCarga({ nuevos: alineados.nuevos, anteriores: alineados.anteriores, existencias, fechaReporte: resultado.fechaReporte, hoy: ctx.hoy });
 
   const avisos = [...resultado.advertencias];
+  avisos.push(...corregidos.aplicadas.map(avisoCorreccion));
   if (resultado.fuente === 'venceBodega' && alineados.anteriores.some((l) => l.estado !== 'agotado' && l.lote.length > LARGO_LOTE_RECORTADO)) {
     avisos.push('Este reporte recorta los números de lote y puede omitir lotes que el de existencias por lote sí trae: los que falten quedarán como agotados. Es preferible cargar el de existencias por lote.');
   }
