@@ -22,3 +22,18 @@ export function parsearCodigo(texto: string): string | null {
   const c = normalizarCodigo(texto);
   return PATRON_CORTO.test(c) ? c : null;
 }
+
+/**
+ * El orden en que SIFA imprime sus reportes (comprobado con los de existencias y consumos): primero los tres primeros
+ * dígitos del código (110, 111, 120…) y dentro de cada grupo los cuatro últimos. Todas las listas por producto de
+ * Stocky usan este orden, para poder compararlas línea por línea contra la hoja de SIFA.
+ */
+export function compararCodigos(a: string, b: string): number {
+  const clave = (c: string) => {
+    const canonico = normalizarCodigo(c);
+    return PATRON_CORTO.test(canonico) ? `${canonico.slice(0, 3)}${canonico.slice(-4)}${canonico}` : canonico;
+  };
+  const x = clave(a);
+  const y = clave(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}

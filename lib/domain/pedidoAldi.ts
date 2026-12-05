@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import { esDiaLaborable, segundoSabado, sumarDias } from './calendario';
 import { trasladosPendientes, type RegistroTraslado } from './traslados';
 import type { FechaISO } from './types';
@@ -339,8 +340,8 @@ export function calcularPedidoAldi(productos: readonly ProductoAldi[], p: Parame
       ...(propio === null || criterio === 'agotadoSinConsumo' ? {} : { factorPropio: propio }),
     });
   }
-  r.lineas.sort((a, b) => a.codigo.localeCompare(b.codigo));
-  r.omitidos.sort((a, b) => a.codigo.localeCompare(b.codigo));
+  r.lineas.sort((a, b) => compararCodigos(a.codigo, b.codigo));
+  r.omitidos.sort((a, b) => compararCodigos(a.codigo, b.codigo));
   return r;
 }
 

@@ -1,4 +1,4 @@
-import { esCodigoValido, normalizarCodigo } from './codigos';
+import { compararCodigos, esCodigoValido, normalizarCodigo } from './codigos';
 import type { FechaISO } from './types';
 
 export const MOTIVOS_DANADO = ['quebrado', 'derramado', 'otro'] as const;
@@ -59,7 +59,7 @@ export function validarDanado(entrada: EntradaDanado): ResultadoDanado {
 
 /** Más reciente primero; a igual fecha, por código para que el orden sea estable. */
 export function ordenarDanados(registros: readonly RegistroDanado[]): RegistroDanado[] {
-  return [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || a.codigo.localeCompare(b.codigo));
+  return [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || compararCodigos(a.codigo, b.codigo));
 }
 
 /** `mes` es `YYYY-MM`. */
@@ -90,6 +90,6 @@ export function totalesDanados(registros: readonly RegistroDanado[]): TotalesDan
   }
   const porProducto = [...productos.entries()]
     .map(([codigo, p]) => ({ codigo, ...p }))
-    .sort((a, b) => b.unidades - a.unidades || a.codigo.localeCompare(b.codigo));
+    .sort((a, b) => b.unidades - a.unidades || compararCodigos(a.codigo, b.codigo));
   return { registros: registros.length, unidades: Math.round(unidades * 1e6) / 1e6, porMotivo, porProducto };
 }

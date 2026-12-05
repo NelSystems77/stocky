@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import { segundoSabado } from './calendario';
 import type { FechaISO } from './types';
 import { deUnidadesBase } from './unidades';
@@ -10,7 +11,7 @@ import { deUnidadesBase } from './unidades';
  *   falta = consumo hasta ese día − existencia − en camino − lo pedido      (si es mayor que 0, hacia arriba)
  *
  * sin importar cómo quede clasificado contra la propuesta, y sin margen. Sin consumo no se puede proyectar: no entra.
- * Primero lo que antes se acaba. Stocky solo avisa: la persona decide.
+ * En el orden de SIFA. Stocky solo avisa: la persona decide.
  */
 export interface LineaEnviada {
   codigo: string;
@@ -116,8 +117,7 @@ export function compararPedido(
   for (const e of enviado.values()) {
     salida.push({ codigo: e.codigo, descripcion: descripciones.get(e.codigo) ?? '', ud: e.ud, estado: 'noPropuesto', propuesto: 0, pedido: e.cantidad, falta: 0, faltaReal: 0, antesDelIngreso: false, abasto: null, existencia: null });
   }
-  // Primero lo que antes se acaba; sin consumo al final.
-  return salida.sort((a, b) => ORDEN_ESTADOS.indexOf(a.estado) - ORDEN_ESTADOS.indexOf(b.estado) || (a.abasto ?? Infinity) - (b.abasto ?? Infinity) || a.codigo.localeCompare(b.codigo));
+  return salida.sort((a, b) => compararCodigos(a.codigo, b.codigo));
 }
 
 function proyectar(p: LineaPropuesta, pedido: number, h: Horizonte | undefined): Pick<Comparacion, 'faltaReal' | 'antesDelIngreso'> {
@@ -131,16 +131,16 @@ function proyectar(p: LineaPropuesta, pedido: number, h: Horizonte | undefined):
   };
 }
 
-/** La lista del extra pedido: lo que faltará antes del pedido siguiente, por urgencia. */
+/** La lista del extra pedido: lo que faltará antes del pedido siguiente. Lo urgente se marca, no se reordena. */
 export function paraExtraPedido(filas: readonly Comparacion[]): Comparacion[] {
   return filas
     .filter((f) => f.faltaReal > 0)
-    .toSorted((a, b) => (a.abasto ?? Infinity) - (b.abasto ?? Infinity) || a.codigo.localeCompare(b.codigo));
+    .toSorted((a, b) => compararCodigos(a.codigo, b.codigo));
 }
 
 /** Une varios archivos del mismo mes: un producto que venga de nuevo reemplaza al anterior (se reimportó). */
 export function unirEnviadas(anteriores: readonly LineaEnviada[], nuevas: readonly LineaEnviada[]): LineaEnviada[] {
   const mapa = new Map(anteriores.map((l) => [l.codigo, l]));
   for (const l of nuevas) mapa.set(l.codigo, l);
-  return [...mapa.values()].sort((a, b) => a.codigo.localeCompare(b.codigo));
+  return [...mapa.values()].sort((a, b) => compararCodigos(a.codigo, b.codigo));
 }

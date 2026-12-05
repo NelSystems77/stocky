@@ -74,10 +74,6 @@ export default function Inventario() {
       } else if (filtro !== 'todos' && estadoStock(p) !== (filtro === 'bajos' ? 'bajo' : 'agotado')) return false;
       return coincide(buscar, p.codigo, p.descripcion);
     });
-    // En riesgo: primero los que menos días alcanzan.
-    if (filtro === 'riesgo') {
-      coincidentes.sort((a, b) => (riesgos.get(a.codigo)?.cobertura ?? Infinity) - (riesgos.get(b.codigo)?.cobertura ?? Infinity));
-    }
     return coincidentes;
   }, [lista, buscar, filtro, riesgos, marcas, categoria, categorias]);
 

@@ -1,3 +1,4 @@
+import { compararCodigos } from '@/lib/domain/codigos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { diasAgotado, separarRegistros, type RegistroAgotado } from '@/lib/domain/agotados';
@@ -29,15 +30,11 @@ export interface ProductoReporte {
 const fechaCorta = (f: FechaISO) => format(parseISO(f), "d MMM yyyy", { locale: es });
 const sufijoArchivo = (f: FechaISO) => f.replaceAll('-', '');
 
-/** Lista de bajos (regla A5): existencia menor que la cuota mínima, del más al menos escaso. */
+/** Lista de bajos (regla A5): existencia menor que la cuota mínima, en el orden de SIFA. */
 export function reporteBajos(productos: readonly ProductoReporte[], fechaReporte: FechaISO | null, e: Emisor): DatosReporte {
   const bajos = productos
     .filter((p) => estadoStock(p) === 'bajo')
-    .sort((a, b) => {
-      const ra = (a.existencia ?? 0) / (a.cuotaMinima || 1);
-      const rb = (b.existencia ?? 0) / (b.cuotaMinima || 1);
-      return ra - rb || a.codigo.localeCompare(b.codigo);
-    });
+    .sort((a, b) => compararCodigos(a.codigo, b.codigo));
   const hoy = hoyCostaRica(e.generadoEn);
   return {
     titulo: 'Productos bajos',

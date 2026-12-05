@@ -10,12 +10,12 @@ const meta = { fecha: '2026-11-21', fechaReporteSifa: '2026-11-20' };
 const foto = crearFoto([
   { codigo: '110-05-0003', descripcion: 'AMOXICILINA 500 MG', ud: 'CN', existencia: 5000 },
   { codigo: '110-16-0010', descripcion: 'PARACETAMOL 500 MG', ud: 'CN', existencia: 20000 },
-  { codigo: '110-20-0001', descripcion: 'JERINGA 5 ML', ud: 'FC', existencia: 40 },
+  { codigo: '110-20-0100', descripcion: 'JERINGA 5 ML', ud: 'FC', existencia: 40 },
 ]);
 const lineas: LineaConteo[] = [
   { codigo: '110-16-0010', contado: 15000, observacion: 'caja abierta' },
-  { codigo: '110-20-0001', contado: 40, observacion: '' },
-  { codigo: '110-99-0001', contado: 300, observacion: '', fueraDeSifa: { descripcion: 'PRODUCTO NUEVO', ud: 'CN' } },
+  { codigo: '110-20-0100', contado: 40, observacion: '' },
+  { codigo: '110-99-0101', contado: 300, observacion: '', fueraDeSifa: { descripcion: 'PRODUCTO NUEVO', ud: 'CN' } },
 ];
 const filas = filasConteo(foto, lineas);
 
@@ -40,17 +40,17 @@ describe('reporteConteo', () => {
   it('sin contar no es 0: va con guion y sin diferencia; coincide va en 0', () => {
     const sin = r.filas.find((x) => x[0] === '110-05-0003');
     expect([sin?.[4], sin?.[5]]).toEqual(['—', '—']);
-    expect(r.filas.find((x) => x[0] === '110-20-0001')?.[5]).toBe('0');
+    expect(r.filas.find((x) => x[0] === '110-20-0100')?.[5]).toBe('0');
   });
   it('un producto fuera de SIFA queda marcado y suma como sobrante', () => {
-    const f = r.filas.find((x) => x[0] === '110-99-0001');
+    const f = r.filas.find((x) => x[0] === '110-99-0101');
     expect(String(f?.[1])).toContain('no está en SIFA');
     expect(f?.[3]).toBe('—');
     expect(String(f?.[5])).toMatch(/^\+3 CN/);
   });
   it('resalta solo las filas con diferencia y pone la diferencia en negrita', () => {
     const resaltadas = (r.filasResaltadas ?? []).map((i) => r.filas[i]?.[0]);
-    expect(resaltadas).toEqual(['110-16-0010', '110-99-0001']);
+    expect(resaltadas).toEqual(['110-16-0010', '110-99-0101']);
     expect(r.columnasNegrita).toEqual([5]);
   });
   it('el resumen cuenta contados, con diferencia, faltantes y sobrantes', () => {
@@ -58,7 +58,7 @@ describe('reporteConteo', () => {
   });
   it('solo diferencias deja esas filas y reindexa el resalte; el resumen sigue siendo del conteo completo', () => {
     const s = reporteConteo(filas, meta, emisor, true);
-    expect(s.filas.map((f) => f[0])).toEqual(['110-16-0010', '110-99-0001']);
+    expect(s.filas.map((f) => f[0])).toEqual(['110-16-0010', '110-99-0101']);
     expect(s.filasResaltadas).toEqual([0, 1]);
     expect(s.resumen[0]).toContain('3 de 4');
   });
@@ -68,7 +68,7 @@ describe('reporteConteo por lote', () => {
   const fotoLotes = crearFotoLotes(
     [
       { codigo: '110-16-0010', descripcion: 'PARACETAMOL 500 MG', ud: 'CN', existencia: 20000 },
-      { codigo: '110-20-0001', descripcion: 'JERINGA 5 ML', ud: 'FC', existencia: 40 },
+      { codigo: '110-20-0100', descripcion: 'JERINGA 5 ML', ud: 'FC', existencia: 40 },
     ],
     [{ codigo: '110-16-0010', descripcion: 'PARACETAMOL', ud: 'CN', lote: 'A100', vence: '2027-01-31', cantidad: 20000, estado: 'activo' }],
   );
@@ -113,7 +113,7 @@ describe('exportar el conteo', () => {
     };
     const relleno = (r: number, c: number) => hoja[XLSX.utils.encode_cell({ r, c })]?.s?.fgColor?.rgb as string | undefined;
     const falta = fila('110-16-0010');
-    const coincide = fila('110-20-0001');
+    const coincide = fila('110-20-0100');
     const sinContar = fila('110-05-0003');
     expect(relleno(falta, 0)?.toUpperCase()).toBe('D1D5DB');
     expect(relleno(falta, 5)?.toUpperCase()).toBe('D1D5DB');

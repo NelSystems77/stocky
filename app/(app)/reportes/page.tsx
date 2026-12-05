@@ -198,7 +198,7 @@ export default function Reportes() {
           <div>
             <h2 className="text-lg font-semibold">Bajos y riesgo</h2>
             <p className="text-xs text-text-muted">
-              Al día: productos críticos (no alcanzan hasta el próximo ingreso), en riesgo y bajo la cuota mínima, de lo más urgente a lo menos.
+              Al día: productos críticos (no alcanzan hasta el próximo ingreso), en riesgo y bajo la cuota mínima, en el orden de los códigos de SIFA.
             </p>
           </div>
           {existencias.length === 0 ? (

@@ -1,3 +1,4 @@
+import { compararCodigos } from '@/lib/domain/codigos';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, type Unsubscribe } from 'firebase/firestore';
 import { z } from 'zod';
 import type { Desabasto } from '@/lib/domain/desabastos';
@@ -29,7 +30,7 @@ export function suscribirDesabastos(uid: string, alCambiar: (lista: Desabasto[])
         const r = DesabastoSchema.safeParse(d.data());
         if (r.success) lista.push({ id: d.id, ...r.data });
       }
-      lista.sort((a, b) => b.desde.localeCompare(a.desde) || a.codigo.localeCompare(b.codigo));
+      lista.sort((a, b) => b.desde.localeCompare(a.desde) || compararCodigos(a.codigo, b.codigo));
       alCambiar(lista);
     },
     () => alCambiar([]),

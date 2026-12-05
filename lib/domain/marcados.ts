@@ -1,4 +1,4 @@
-import { esCodigoValido, normalizarCodigo } from './codigos';
+import { compararCodigos, esCodigoValido, normalizarCodigo } from './codigos';
 import type { ConsumoImportado } from './riesgo';
 import type { FechaISO } from './types';
 
@@ -112,5 +112,5 @@ export function avisosDeMarcas(
     });
     if (existencia !== null || consumo) avisos.push({ marca, existencia, consumo });
   }
-  return avisos.sort((a, b) => a.marca.codigo.localeCompare(b.marca.codigo));
+  return avisos.sort((a, b) => compararCodigos(a.marca.codigo, b.marca.codigo));
 }

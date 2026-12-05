@@ -1,5 +1,5 @@
 import { sumarDias, diaSemana } from './calendario';
-import { normalizarCodigo } from './codigos';
+import { compararCodigos, normalizarCodigo } from './codigos';
 import type { FechaISO } from './types';
 import { aUnidadesBase, deUnidadesBase } from './unidades';
 
@@ -162,13 +162,13 @@ export function lineaDe(x: Producto772, factor: number): Linea772 {
   };
 }
 
-/** La propuesta de un grupo: solo lo que hay que pedir, primero lo que antes se acaba. */
+/** La propuesta de un grupo: solo lo que hay que pedir, en el orden de SIFA. */
 export function proponer772(productos: readonly Producto772[], factor: number): Linea772[] {
   return productos
     .filter((x) => x.existencia !== undefined)
     .map((x) => lineaDe(x, factor))
     .filter((l) => l.calculada > 0)
-    .sort((a, b) => (a.alcanza ?? Infinity) - (b.alcanza ?? Infinity) || a.codigo.localeCompare(b.codigo));
+    .sort((a, b) => compararCodigos(a.codigo, b.codigo));
 }
 
 /**
@@ -181,7 +181,7 @@ export function armarPedido772(
 ): Linea772[] {
   const ya = new Set(propuesta.map((l) => l.codigo));
   const todas = [...cambios.agregadas.filter((l) => !ya.has(l.codigo)).map((l) => ({ ...l, manual: true })), ...propuesta];
-  return todas.flatMap((l) => {
+  return todas.sort((a, b) => compararCodigos(a.codigo, b.codigo)).flatMap((l) => {
     if (cambios.quitadas.has(l.codigo)) return [];
     const escrito = cambios.cantidades[l.codigo]?.trim().replace(',', '.');
     const n = escrito === undefined || escrito === '' ? null : Number(escrito);

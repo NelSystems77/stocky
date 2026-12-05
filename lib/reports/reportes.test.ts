@@ -27,8 +27,8 @@ describe('reporteBajos', () => {
   ];
   const r = reporteBajos(productos, '2026-11-12', emisor);
 
-  it('incluye solo los bajos, del más escaso al menos escaso', () => {
-    expect(r.filas.map((f) => f[0])).toEqual(['110-16-0050', '110-16-0010', '110-16-0020']);
+  it('incluye solo los bajos, en el orden de SIFA', () => {
+    expect(r.filas.map((f) => f[0])).toEqual(['110-16-0010', '110-16-0020', '110-16-0050']);
   });
   it('muestra las cantidades en la UD del producto', () => {
     const fila = r.filas.find((f) => f[0] === '110-16-0010');
@@ -72,7 +72,7 @@ describe('reporteAgotados', () => {
   const r = reporteAgotados(registros, descripciones, { desde: '2026-11-01', hasta: '2026-11-15' }, '2026-11-15', emisor);
 
   it('incluye los que tocan el período y deja fuera los anteriores', () => {
-    expect(r.filas.map((f) => f[0])).toEqual(['D', 'A', 'B']);
+    expect(r.filas.map((f) => f[0])).toEqual(['A', 'D', 'B']);
   });
   it('calcula días agotado, ingreso y descripción', () => {
     const a = r.filas.find((f) => f[0] === 'A');

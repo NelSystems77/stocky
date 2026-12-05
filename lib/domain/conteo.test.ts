@@ -17,7 +17,7 @@ import {
 } from './conteo';
 
 const PARACETAMOL = { codigo: '110-16-0010', descripcion: 'PARACETAMOL 500 MG', ud: 'CN', existencia: 20000 };
-const JERINGA = { codigo: '110-20-0001', descripcion: 'JERINGA 5 ML', ud: 'FC', existencia: 40 };
+const JERINGA = { codigo: '110-20-0100', descripcion: 'JERINGA 5 ML', ud: 'FC', existencia: 40 };
 const AMOXI = { codigo: '110-05-0003', descripcion: 'AMOXICILINA 500 MG', ud: 'CN', existencia: 5000 };
 
 describe('conversión de unidades sueltas a la UD del producto', () => {
@@ -71,19 +71,19 @@ describe('filas, estados y resumen', () => {
   const lineas: LineaConteo[] = [
     { codigo: PARACETAMOL.codigo, contado: 15000, observacion: 'caja abierta' },
     { codigo: JERINGA.codigo, contado: 40, observacion: '' },
-    { codigo: '110-99-0001', contado: 300, observacion: '', fueraDeSifa: { descripcion: 'PRODUCTO NUEVO', ud: 'CN' } },
+    { codigo: '110-99-0101', contado: 300, observacion: '', fueraDeSifa: { descripcion: 'PRODUCTO NUEVO', ud: 'CN' } },
   ];
   const filas = filasConteo(foto, lineas);
 
   it('una fila por producto de la foto más los contados fuera de SIFA, ordenadas por código', () => {
-    expect(filas.map((f) => f.codigo)).toEqual(['110-05-0003', '110-16-0010', '110-20-0001', '110-99-0001']);
+    expect(filas.map((f) => f.codigo)).toEqual(['110-05-0003', '110-16-0010', '110-20-0100', '110-99-0101']);
   });
   it('estados: sin contar, falta, coincide y sobra (fuera de SIFA)', () => {
     const e = Object.fromEntries(filas.map((f) => [f.codigo, f.estado]));
-    expect(e).toEqual({ '110-05-0003': 'sinContar', '110-16-0010': 'falta', '110-20-0001': 'coincide', '110-99-0001': 'sobra' });
+    expect(e).toEqual({ '110-05-0003': 'sinContar', '110-16-0010': 'falta', '110-20-0100': 'coincide', '110-99-0101': 'sobra' });
   });
   it('un contado fuera de SIFA tiene SIFA = 0 y queda marcado', () => {
-    const f = filas.find((x) => x.codigo === '110-99-0001');
+    const f = filas.find((x) => x.codigo === '110-99-0101');
     expect(f).toMatchObject({ sifa: 0, contado: 300, diferencia: 300, fueraDeSifa: true, descripcion: 'PRODUCTO NUEVO' });
   });
   it('la observación viaja con su fila', () => {

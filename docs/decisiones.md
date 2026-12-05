@@ -699,3 +699,10 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - «Productos en despacho» antiguo con consumo se guarda solo como consumo (las existencias no cambian), para no perder historial.
 - Los reportes de SIFA incluyen los productos en 0 (confirmado por la persona usuaria): un producto ausente no necesita tratamiento especial.
 - Total y lotes nunca se suman. Lo que las existencias tienen de más sobre los lotes (mismo día, o un reporte posterior) se muestra en Vencimientos como «Sin lote: N», sin asignarle lote ni vencimiento, hasta cargar el reporte de lotes.
+
+## 2026-12-05 · Listas y reportes en el orden de SIFA (771 y 772)
+
+- SIFA ordena por los tres primeros dígitos del código y, dentro, por los cuatro últimos (comprobado en existencias y consumos). Todo lo que se lista por producto usa ese orden (`compararCodigos`).
+- Reemplaza los órdenes por urgencia o prioridad en inventario en riesgo, bajos, bajos y riesgo, pedido al ALDI (urgentes), pedido de la 772, cuotas, pedido enviado y extra pedido, y por fecha en agotados activos.
+- Siguen por fecha: vencimientos y los registros (traslados, dañados, preconteo, vencidos, historial de agotados). Tendencia sigue agrupada por cuánto sube o baja.
+- Extra pedido en PDF y Excel: en gris y con «Faltará» en negrita lo que se acaba antes de que llegue el pedido.

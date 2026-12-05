@@ -1,5 +1,6 @@
 'use client';
 
+import { compararCodigos } from '@/lib/domain/codigos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ArrowLeft, Pencil, Search, Undo2 } from 'lucide-react';
@@ -38,7 +39,7 @@ export default function CodigosMarcados() {
   const avisos = useMemo(() => new Map(avisosDeMarcas(marcas, existencias ?? [], consumos).map((a) => [a.marca.codigo, a])), [marcas, existencias, consumos]);
   // Primero los que reaparecieron: son los que piden una decisión.
   const lista = useMemo(
-    () => [...marcas.values()].sort((a, b) => Number(avisos.has(b.codigo)) - Number(avisos.has(a.codigo)) || a.codigo.localeCompare(b.codigo)),
+    () => [...marcas.values()].sort((a, b) => Number(avisos.has(b.codigo)) - Number(avisos.has(a.codigo)) || compararCodigos(a.codigo, b.codigo)),
     [marcas, avisos],
   );
   const resultados = useMemo(() => {

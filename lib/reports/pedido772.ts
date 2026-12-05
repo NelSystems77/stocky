@@ -1,3 +1,4 @@
+import { compararCodigos } from '@/lib/domain/codigos';
 import { formatearNumero } from '@/lib/domain/formato';
 import { ETIQUETA_GRUPO_772, type Grupo772 } from '@/lib/domain/pedido772';
 import type { FechaISO } from '@/lib/domain/types';
@@ -10,7 +11,7 @@ export function reportePedido772(
   m: { fecha: FechaISO; grupo: Grupo772 },
   e: Emisor,
 ): DatosReporte {
-  const ordenadas = [...lineas].sort((a, b) => a.codigo.localeCompare(b.codigo));
+  const ordenadas = [...lineas].sort((a, b) => compararCodigos(a.codigo, b.codigo));
   return {
     titulo: 'Pedido semanal al 771',
     usuario: e.usuario,

@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import { aUnidadesBase, TABLA_UD_INICIAL, type TablaUD } from './unidades';
 import type { FechaISO } from './types';
 
@@ -76,7 +77,7 @@ export function lotesDesdeFilas(filas: readonly FilaLoteLeida[], tabla: TablaUD 
       mapa.set(id, { codigo: f.codigo, ud: f.ud, descripcion: descripciones?.get(f.codigo) ?? f.descripcion, lote: f.lote, vence: f.vence, cantidad, valor: f.valor });
     }
   }
-  return [...mapa.values()].toSorted((a, b) => a.codigo.localeCompare(b.codigo) || a.vence.localeCompare(b.vence) || a.lote.localeCompare(b.lote));
+  return [...mapa.values()].toSorted((a, b) => compararCodigos(a.codigo, b.codigo) || a.vence.localeCompare(b.vence) || a.lote.localeCompare(b.lote));
 }
 
 export interface CambioCantidad {
@@ -114,7 +115,7 @@ function agrupar<T>(lista: readonly T[], clave: (x: T) => string): Map<string, T
   return mapa;
 }
 
-const porProducto = (a: { codigo: string; lote: string }, b: { codigo: string; lote: string }) => a.codigo.localeCompare(b.codigo) || a.lote.localeCompare(b.lote);
+const porProducto = (a: { codigo: string; lote: string }, b: { codigo: string; lote: string }) => compararCodigos(a.codigo, b.codigo) || a.lote.localeCompare(b.lote);
 
 /**
  * Compara la carga nueva contra lo que había guardado. Solo cuentan los lotes con existencia (los `agotado` de cargas
@@ -244,9 +245,9 @@ export function cuadrarConExistencias(lotes: readonly Lote[], existencias: reado
     .map((e) => ({ codigo: e.codigo, descripcion: e.descripcion, ud: e.ud, existencia: e.existencia ?? 0 }));
 
   return {
-    diferencias: diferencias.toSorted((a, b) => a.codigo.localeCompare(b.codigo)),
-    sinLotes: sinLotes.toSorted((a, b) => a.codigo.localeCompare(b.codigo)),
-    sinExistencia: sinExistencia.toSorted(),
+    diferencias: diferencias.toSorted((a, b) => compararCodigos(a.codigo, b.codigo)),
+    sinLotes: sinLotes.toSorted((a, b) => compararCodigos(a.codigo, b.codigo)),
+    sinExistencia: sinExistencia.toSorted(compararCodigos),
     coinciden,
   };
 }
@@ -320,7 +321,7 @@ export function diferenciasConSifa(
 export function codigosConDiferencia(d: DiferenciasSifa): string[] | null {
   if (!d.cuadre) return null;
   const { diferencias, sinLotes, sinExistencia } = d.cuadre;
-  return [...new Set([...diferencias.map((x) => x.codigo), ...sinLotes.map((x) => x.codigo), ...sinExistencia])].toSorted();
+  return [...new Set([...diferencias.map((x) => x.codigo), ...sinLotes.map((x) => x.codigo), ...sinExistencia])].toSorted(compararCodigos);
 }
 
 /** Qué conviene avisar sobre la fecha del reporte frente a lo ya cargado. */

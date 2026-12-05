@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import { formatearNumero } from './formato';
 import { idLote } from './lotes';
 import type { FechaISO } from './types';
@@ -208,7 +209,7 @@ export function filasConteo(foto: FotoSifa, lineas: readonly LineaConteo[]): Fil
     });
   }
   return filas.sort(
-    (a, b) => a.codigo.localeCompare(b.codigo) || (a.vence ?? '').localeCompare(b.vence ?? '') || (a.lote ?? '').localeCompare(b.lote ?? ''),
+    (a, b) => compararCodigos(a.codigo, b.codigo) || (a.vence ?? '').localeCompare(b.vence ?? '') || (a.lote ?? '').localeCompare(b.lote ?? ''),
   );
 }
 

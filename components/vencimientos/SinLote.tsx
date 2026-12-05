@@ -1,3 +1,4 @@
+import { compararCodigos } from '@/lib/domain/codigos';
 import { coincide } from '@/lib/domain/busqueda';
 import { formatearEnUD } from '@/lib/domain/formato';
 import type { LoteGuardado } from '@/lib/domain/lotes';
@@ -17,7 +18,7 @@ export function SinLote({ sinLote, lotes, consulta }: Props) {
       const p = productos.get(codigo);
       return p && coincide(consulta, codigo, p.descripcion) ? [{ codigo, cantidad, ud: p.ud, descripcion: p.descripcion }] : [];
     })
-    .sort((a, b) => a.codigo.localeCompare(b.codigo));
+    .sort((a, b) => compararCodigos(a.codigo, b.codigo));
   if (filas.length === 0) return null;
   return (
     <details className="rounded-2xl bg-surface p-3 text-sm">
