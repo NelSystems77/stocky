@@ -9,7 +9,7 @@ export const MODULOS = [
   ['preconteo', 'Preconteo'],
   ['traslados', 'Traslados'],
   ['danados', 'Dañados'],
-  ['chango', 'Chango IA'],
+  ['chango', 'Chango IA (con su propia clave)'],
 ] as const;
 export type Modulo = (typeof MODULOS)[number][0];
 

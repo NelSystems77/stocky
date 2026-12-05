@@ -52,7 +52,7 @@ export function SeccionTareasHoy() {
   function sembrar() {
     if (!uid) return;
     void sembrarTareas(uid, sugeridas).catch(() => mostrar('No se pudieron cargar las tareas.', { tono: 'error' }));
-    mostrar('Tareas sugeridas cargadas. Puedes editarlas o pausarlas en Agenda.', { tono: 'ok' });
+    mostrar('Tareas sugeridas cargadas. Puedes editarlas, pausarlas o eliminarlas en Agenda.', { tono: 'ok' });
   }
 
   const fila = (o: Ocurrencia) => (
@@ -92,7 +92,9 @@ export function SeccionTareasHoy() {
             <p className="font-semibold">Aún no tienes tareas</p>
             <p className="text-sm text-text-muted">
               {sugeridas.length > 0
-                ? 'Puedes empezar con las tareas del día a día del almacén (temperatura, preconteo, carga de reportes…) y ajustarlas después.'
+                ? unidad === '772'
+                  ? 'Puedes empezar con las tareas de la farmacia (pedido al 771, reportes y vencimientos) y ajustarlas después.'
+                  : 'Puedes empezar con las tareas del día a día del almacén (temperatura, preconteo, carga de reportes…) y ajustarlas después.'
                 : 'Crea tu primera tarea con el botón +.'}
             </p>
             <div className="flex gap-2">

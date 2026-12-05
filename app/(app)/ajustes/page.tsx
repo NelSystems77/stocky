@@ -4,6 +4,7 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Bell, BellOff, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { SeccionClaveChango } from '@/components/ajustes/SeccionClaveChango';
 import { SeccionFarmacia772 } from '@/components/ajustes/SeccionFarmacia772';
 import { Pantalla } from '@/components/layout/Pantalla';
 import { Button } from '@/components/ui/Button';
@@ -286,6 +287,7 @@ export default function Ajustes() {
       </section>
 
       {estado.fase === 'listo' && estado.sesion.unidad === '771' && estado.sesion.rol !== 'superadmin' && <SeccionFarmacia772 />}
+      {estado.fase === 'listo' && estado.sesion.unidad === '772' && estado.sesion.rol !== 'superadmin' && datos.modulosHabilitados.includes('chango') && <SeccionClaveChango />}
 
       <section aria-label="Unidades de medida" className="mt-8 flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Unidades de medida</h2>

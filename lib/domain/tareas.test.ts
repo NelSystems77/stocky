@@ -104,13 +104,22 @@ describe('siguienteDiaLaborable', () => {
 });
 
 describe('tareasSugeridas', () => {
-  it('el 771 recibe las del PRD con IDs fijos; el 772 ninguna', () => {
+  it('el 771 recibe las del PRD con IDs fijos', () => {
     const t = tareasSugeridas('771', '2026-11-12');
     expect(t.map((x) => x.id)).toContain('sug-cargar-reportes');
     expect(t.find((x) => x.id === 'sug-cargar-reportes')).toMatchObject({ hora: '07:00', recurrencia: { tipo: 'tercerJueves' } });
     expect(t.find((x) => x.id === 'sug-cargar-existencias-15')).toMatchObject({ hora: '07:00', recurrencia: { tipo: 'tercerJuevesMas15' } });
     expect(new Set(t.map((x) => x.id)).size).toBe(t.length);
-    expect(tareasSugeridas('772', '2026-11-12')).toEqual([]);
+  });
+  it('el 772 alterna los dos grupos los miércoles y deja el pedido aplicado a las 9 p. m.', () => {
+    const t = tareasSugeridas('772', '2026-12-05');
+    const dias = ocurrencias(t, [], '2026-12-07', '2026-12-20', []);
+    const fechas = (id: string) => dias.filter((o) => o.tareaId === id).map((o) => o.fechaOrigen);
+    expect(fechas('sug772-pedido-liquidos')).toEqual(['2026-12-09']);
+    expect(fechas('sug772-pedido-solidos')).toEqual(['2026-12-16']);
+    expect(fechas('sug772-pedido-aplicado')).toEqual(['2026-12-09', '2026-12-16']);
+    expect(t.find((x) => x.id === 'sug772-pedido-aplicado')?.hora).toBe('21:00');
+    expect(tareasSugeridas(null, '2026-12-05')).toEqual([]);
   });
 });
 

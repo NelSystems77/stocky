@@ -9,7 +9,9 @@ import { Pantalla } from '@/components/layout/Pantalla';
 import { HojaTarea } from '@/components/tareas/HojaTarea';
 import { useToast } from '@/components/ui/Toast';
 import { sembrarProgramados } from '@/lib/db/pedidosEnvios';
-import { guardarTarea } from '@/lib/db/tareas';
+import { borrarTarea, guardarTarea, sembrarTareas } from '@/lib/db/tareas';
+import { useAuth } from '@/lib/auth/AuthProvider';
+import { tareasSugeridas } from '@/lib/domain/tareasSugeridas';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { programadosSugeridos, type Programado } from '@/lib/domain/pedidosEnvios';
 import type { Tarea } from '@/lib/domain/tareas';
@@ -21,6 +23,7 @@ type Pestana = 'calendario' | 'tareas' | 'pedidos';
 export default function Agenda() {
   const { uid, tareas, cumplimientos, cargando } = useAgenda();
   const { mostrar } = useToast();
+  const { estado } = useAuth();
   const [pestana, setPestana] = useState<Pestana>('calendario');
   const [editando, setEditando] = useState<Tarea | null>(null);
   const [abierta, setAbierta] = useState(false);
@@ -33,6 +36,23 @@ export default function Agenda() {
     if (!uid) return;
     void guardarTarea(uid, t).catch(() => mostrar('No se pudo guardar la tarea.', { tono: 'error' }));
     mostrar(mensaje, { tono: 'ok' });
+  }
+
+  function eliminar(t: Tarea) {
+    if (!uid) return;
+    const fallo = () => mostrar('No se pudo cambiar la tarea.', { tono: 'error' });
+    void borrarTarea(uid, t.id).catch(fallo);
+    mostrar(`Tarea eliminada: ${t.titulo}`, { accion: { etiqueta: 'Deshacer', alPulsar: () => void guardarTarea(uid, t).catch(fallo) } });
+  }
+
+  // Se ofrecen mientras no se haya cargado ninguna: así no reaparece lo que la persona eliminó.
+  const sugeridas = tareasSugeridas(estado.fase === 'listo' ? estado.sesion.unidad : null, hoyCostaRica());
+  const porSembrar = sugeridas.some((s) => tareas.some((t) => t.id === s.id)) ? [] : sugeridas;
+
+  function sembrar() {
+    if (!uid) return;
+    void sembrarTareas(uid, porSembrar).catch(() => mostrar('No se pudieron cargar las tareas.', { tono: 'error' }));
+    mostrar('Tareas sugeridas cargadas. Puedes editarlas o eliminarlas.', { tono: 'ok' });
   }
 
   const abrir = (t: Tarea | null) => {
@@ -94,6 +114,9 @@ export default function Agenda() {
           alNueva={() => abrir(null)}
           alEditar={abrir}
           alAlternar={(t) => guardar({ ...t, activa: !t.activa }, t.activa ? 'Tarea en pausa.' : 'Tarea reanudada.')}
+          alEliminar={eliminar}
+          sugeridas={porSembrar.length}
+          alSembrar={sembrar}
         />
       )}
 
