@@ -64,3 +64,17 @@ export function promediosDeConsumo(
   }
   return resultado;
 }
+
+/** Con un reporte más largo que esto dentro de la ventana, el «promedio reciente» no es reciente. */
+const DIAS_REPORTE_LARGO = 120;
+
+/** Días del reporte largo del que sale parte de la ventana pedida; `null` si sale de reportes recientes. */
+export function diasDeReporteLargo(consumos: ReadonlyMap<string, readonly ConsumoImportado[]>, ventana: number): number | null {
+  let dias = 0;
+  for (const t of armarTramos(consumos, { minDias: 1, repartirCruzados: true }).tramos.toReversed()) {
+    if (dias >= ventana) break;
+    if (t.dias > DIAS_REPORTE_LARGO) return t.dias;
+    dias += t.dias;
+  }
+  return null;
+}

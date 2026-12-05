@@ -44,7 +44,7 @@ import { PreguntarEntradas } from '@/components/desabastos/PreguntarEntradas';
 import { useAccionesDesabasto } from '@/components/desabastos/useAccionesDesabasto';
 import { useDesabastos } from '@/lib/desabastos/useDesabastos';
 import { desabastosAbiertos, entradasPorRevisar } from '@/lib/domain/desabastos';
-import { promediosDeConsumo } from '@/lib/domain/promedioConsumo';
+import { diasDeReporteLargo, promediosDeConsumo } from '@/lib/domain/promedioConsumo';
 import { categoriaDe, contarFueraDelPedido, soloAlmacenables, type Categorias } from '@/lib/domain/medicamentos';
 import { SeleccionCompras, type GrupoCompras } from '@/components/pedidos/SeleccionCompras';
 
@@ -333,6 +333,11 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
       <Link href="/inventario/desabastos/" className="inline-flex min-h-11 items-center self-start rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
         Desabastos ({abiertos.size})
       </Link>
+      {calculado && consumos && diasDeReporteLargo(consumos, DIAS_VENTANA_PEDIDO) !== null && (
+        <p role="alert" className="rounded-2xl bg-warning/10 p-3 text-sm text-warning">
+          El consumo sale de un reporte de {diasDeReporteLargo(consumos, DIAS_VENTANA_PEDIDO)} días, no de los últimos 3 meses: importa el reporte de consumos de esos 3 meses.
+        </p>
+      )}
       {calculado && diasDeConsumo > 0 && diasDeConsumo < 85 && (
         <p role="alert" className="rounded-2xl bg-warning/10 p-3 text-sm text-warning">
           Solo hay {diasDeConsumo} días de consumo cargados: lo ideal son 3 meses.

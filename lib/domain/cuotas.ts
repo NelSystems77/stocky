@@ -282,6 +282,8 @@ export interface ResultadoCuotas {
   sugerencias: SugerenciaCuota[];
   /** Meses de la serie más larga. */
   mesesDeConsumo: number;
+  /** De esos, cuántos salen de reportes de un mes (los demás, de repartir un reporte largo). */
+  mesesReales: number;
 }
 
 export interface ParametrosCuota {
@@ -308,11 +310,12 @@ export function sugerirCuotas(
   extra: { desabastos?: readonly PeriodoDesabasto[]; temporadas?: readonly Temporada[] } = {},
   tabla: TablaUD = TABLA_UD_INICIAL,
 ): ResultadoCuotas {
-  const r: ResultadoCuotas = { sugerencias: [], mesesDeConsumo: 0 };
+  const r: ResultadoCuotas = { sugerencias: [], mesesDeConsumo: 0, mesesReales: 0 };
   const series = seriesMensuales(consumos);
   for (const x of productos) {
     const serie = series.get(x.codigo) ?? [];
     r.mesesDeConsumo = Math.max(r.mesesDeConsumo, serie.length);
+    r.mesesReales = Math.max(r.mesesReales, serie.filter((m) => m.real).length);
     const cuota = x.cuota !== undefined && x.cuota > 0 ? x.cuota : 0;
     const enCero = x.existencia !== undefined && x.existencia <= 0;
     const base = { codigo: x.codigo, descripcion: x.descripcion, ud: x.ud, cuota, enCero, pendientes: 0 };

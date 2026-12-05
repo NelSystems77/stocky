@@ -147,6 +147,7 @@ Los módulos, alimentados por un mismo consolidado por código; cada requisito l
 - **RF-1.11** **Consumos de bodega:** trae el período («desde» y «hasta») y lo despachado, sin UD; la UD se toma de las existencias (ya importadas o incluidas en la misma carga, RF-1.13) y lo que no esté en ellas se muestra y no se guarda. Solo guarda consumos; cargar el mismo período lo reemplaza.
 - **RF-1.12** **Existencias por lote** (preferido para lotes): número de lote completo. No se guarda si los lotes leídos no suman el total de cada producto o faltan productos. El mismo lote con el número recortado (reporte de vencimientos) o completo se reconoce como uno solo y conserva su historial.
 - **RF-1.13** **Carga en un paso** (2026-12-01): se pueden elegir o arrastrar hasta 30 PDF a la vez (para subir la historia mes por mes); con uno solo el flujo no cambia. Hay una sola revisión (resumen y detalle desplegable de cada archivo, con opción de dejarlo fuera) y un solo «Guardar»: **lo que tenga un problema no se guarda y lo demás sí**, y al final se dice qué quedó fuera y por qué. Se guardan en orden existencias (de la más antigua a la más nueva), lotes y consumos; lotes y consumos se revisan contra las existencias de esa misma carga. De cada tipo de existencias se guarda el más reciente; de lotes, un solo reporte (existencias por lote antes que vencimientos); de consumos, uno por período. Guardar lotes exige confirmar que se revisaron los cambios.
+- **RF-1.16** **Excel** (2026-12-05): existencias y consumos de bodega se pueden importar en `.xls` / `.xlsx`, con la misma revisión que el PDF.
 - **RF-1.14** **Medicamentos agregados a mano** (2026-12-05): código, nombre y UD de lo que ningún reporte trae todavía; se puede elegir en traslados, preconteo, dañados, vencidos y agotados. Cuando un reporte lo trae, mandan los datos del reporte. Son de cada cuenta.
 - **RF-1.15** **Categorías** (2026-12-05): Almacenable, Tránsito y Compras. De entrada, `111-…` es Compras y el resto Almacenable; se cambia a mano. Solo lo Almacenable entra al pedido al ALDI y a las cuotas; las alertas valen para las tres.
 - **RF-1.8** Ciclo de reportes: el reporte de existencias con lotes y vencimientos se carga **cada tercer jueves del mes** (configurable). **15 días después** (o el siguiente día laborable) Stocky recuerda cargar un reporte de existencias para ajustar lo proyectado (RF-2.6). Los consumos se siguen cargando según su recordatorio propio.
@@ -296,7 +297,9 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 ### M18. Pedido enviado al ALDI (solo 771; 2026-12-05)
 
 - **RF-18.1** Importar los PDF del pedido enviado (ordinario, psicotrópicos, estupefacientes); varios archivos del mismo mes se suman. Un archivo con filas ilegibles no se usa.
-- **RF-18.2** Comparar con la propuesta de Stocky congelada al importar y listar lo que conviene valorar para un **extra pedido**, por urgencia, con PDF y Excel.
+- **RF-18.2** Comparar con la propuesta de Stocky congelada al importar; se puede **recalcular** con lo cargado.
+- **RF-18.5** Al **extra pedido** solo va lo que faltará antes de que llegue el pedido siguiente: consumo hasta ese ingreso − existencia − en camino − pedido. Por urgencia, con PDF y Excel.
+- **RF-18.6** Avisar si las existencias son anteriores al pedido o el consumo sale de un reporte de más de 120 días.
 - **RF-18.3** No se guarda la cuota de ese sistema; solo si la cantidad quedó topada.
 - **RF-18.4** *(Pendiente)* Importar la factura de lo que sí se enviará y alertar lo que no viene.
 
