@@ -293,6 +293,13 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 - **RF-17.4** **Temporadas** escritas por la persona (nombre, meses, % y productos o todos) reemplazan el ajuste automático.
 - **RF-17.5** Muestra la cuota de SIFA como referencia, por qué y con qué confianza. En 0 no sugiere bajar. Solo Almacenables no marcados. Exporta a PDF y Excel.
 
+### M18. Pedido enviado al ALDI (solo 771; 2026-12-05)
+
+- **RF-18.1** Importar los PDF del pedido enviado (ordinario, psicotrópicos, estupefacientes); varios archivos del mismo mes se suman. Un archivo con filas ilegibles no se usa.
+- **RF-18.2** Comparar con la propuesta de Stocky congelada al importar y listar lo que conviene valorar para un **extra pedido**, por urgencia, con PDF y Excel.
+- **RF-18.3** No se guarda la cuota de ese sistema; solo si la cantidad quedó topada.
+- **RF-18.4** *(Pendiente)* Importar la factura de lo que sí se enviará y alertar lo que no viene.
+
 ## 6. Reglas de alertas y notificaciones
 
 Todas las alertas salen de dos números por producto: el consumo diario promedio y los días que alcanza la existencia. Los umbrales son editables en ajustes.

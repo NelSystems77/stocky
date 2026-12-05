@@ -638,3 +638,12 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - **Temporadas** que escribe la persona (meses, % y productos o todos) reemplazan el ajuste automático. `ajustes.temporadas`.
 - Los umbrales (tope de picos, 20 %, 10 días de desabasto) los fijó Claude: ajustar con el uso.
 - Para tener historia: subir un reporte de consumos por cada mes anterior (hasta 24). Se leen hasta 36 cargas y se aceptan 30 archivos por importación.
+
+## 2026-12-05 · Pedido enviado al ALDI contra la propuesta
+
+- Se importan los PDF de lo **enviado** (ordinario; psicotrópicos, con la ergotamina; estupefacientes). Juntos son todo lo almacenable; Compras va por otro sistema. Es lo pedido, no lo que se despachará.
+- La propuesta de Stocky (factor 1,25, un mes) se **congela** al importar. Estados: no se pidió, topado por el sistema, pedido de menos, de más, parecido (±5 %), no propuesto, y «en 0 sin consumo: revisar».
+- **Valorar extra pedido** = no pedido + topado + de menos, por meses de existencia.
+- La cuota mensual de esos PDF **no se guarda**; solo si la cantidad quedó topada.
+- `usuarios/{uid}/pedidosEnviados/{YYYY-MM}` (regla nueva, solo 771).
+- **Falta:** la factura de lo que el ALDI sí enviará (llega un par de días antes; se espera una muestra en PDF).
