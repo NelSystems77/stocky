@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductos } from '@/lib/medicamentos/useMedicamentos';
 import { useEffect, useMemo, useState } from 'react';
 import { Pantalla } from '@/components/layout/Pantalla';
 import { SelectorMes } from '@/components/registros/SelectorMes';
@@ -78,6 +79,8 @@ export default function Reportes() {
     return suscribirUsuario(uid, setDatosUsuario);
   }, [uid]);
 
+  // Nombres y UD del resumen: también lo agregado a mano.
+  const productos = useProductos(existencias);
   // Bajos y riesgo usa las existencias y los consumos del 771 (el 772 no tiene el módulo de inventario).
   const { riesgos, hayConsumos } = useRiesgo(es771 ? existencias : undefined);
 
@@ -136,8 +139,8 @@ export default function Reportes() {
         pedidos,
         seguimientos,
         feriados: datosUsuario?.feriados ?? [],
-        descripciones: new Map(existencias.map((e) => [e.codigo, e.descripcion])),
-        uds: new Map(existencias.map((e) => [e.codigo, e.ud])),
+        descripciones: new Map(productos.map((e) => [e.codigo, e.descripcion])),
+        uds: new Map(productos.map((e) => [e.codigo, e.ud])),
       },
       elegidas,
       { usuario: sesion.nombre, unidad: sesion.unidad ?? '', generadoEn: new Date() },

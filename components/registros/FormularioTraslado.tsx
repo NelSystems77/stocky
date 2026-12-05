@@ -4,7 +4,7 @@ import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Hoja } from '@/components/ui/Hoja';
-import type { Existencia } from '@/lib/db/existencias';
+import type { ProductoBase } from '@/lib/domain/medicamentos';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { normalizarCodigo } from '@/lib/domain/codigos';
 import { formatearNumero } from '@/lib/domain/formato';
@@ -15,7 +15,7 @@ import { BuscadorProducto } from './BuscadorProducto';
 interface Props {
   abierta: boolean;
   alCerrar: () => void;
-  existencias: readonly Existencia[];
+  existencias: readonly ProductoBase[];
   alGuardar: (t: TrasladoValido) => void;
   /** Si viene, el formulario edita ese traslado en lugar de crear uno nuevo. */
   inicial?: RegistroTraslado;
@@ -40,7 +40,7 @@ export function FormularioTraslado({ abierta, alCerrar, existencias, alGuardar, 
     (previo?.items ?? []).map((i) => ({ codigo: i.codigo, ud: i.ud, cantidad: i.cantidad, descripcion: existencias.find((e) => e.codigo === i.codigo)?.descripcion ?? '' })),
   );
   const [consulta, setConsulta] = useState('');
-  const [producto, setProducto] = useState<Existencia | null>(null);
+  const [producto, setProducto] = useState<ProductoBase | null>(null);
   const [cantidad, setCantidad] = useState('');
   const [error, setError] = useState<string | null>(null);
 

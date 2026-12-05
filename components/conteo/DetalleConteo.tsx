@@ -26,8 +26,12 @@ import {
 } from '@/lib/domain/conteo';
 import { parsearCodigo } from '@/lib/domain/codigos';
 import { normalizarUD } from '@/lib/domain/unidades';
+import { guardarProductoPropio } from '@/lib/db/usuario';
+import { useMedicamentos } from '@/lib/medicamentos/useMedicamentos';
 import { reporteConteo } from '@/lib/reports/conteo';
 import { FilaContar } from './FilaContar';
+import { useEmpaques } from '@/components/empaques/useEmpaques';
+import { textoEmpaque } from '@/lib/domain/empaques';
 
 type Filtro = 'todos' | 'diferencias' | 'sinContar';
 const PAGINA = 50;
@@ -52,6 +56,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
   // `grupo` = lote hallado de un producto del conteo; `null` = producto que no está en SIFA.
   const [agregando, setAgregando] = useState<{ grupo: GrupoConteo | null } | null>(null);
   const porLote = conteo.modo === 'lote';
+  const { empaques, abrir: editarEmpaque, hoja: hojaEmpaque } = useEmpaques();
   const buscar = useDeferredValue(consulta);
 
   useEffect(() => suscribirLineas(uid, conteo.id, setLineas), [uid, conteo.id]);
@@ -127,6 +132,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
       alGuardar={(contado, obs) => guardar(f, contado, obs)}
       alQuitar={() => quitar(f.clave)}
       alRechazar={() => error('Escribe solo números (ej. 20000).')}
+      {...(porLote ? {} : { alEmpaque: () => editarEmpaque({ codigo: f.codigo, descripcion: f.descripcion }), empaque: empaques.get(f.codigo) && textoEmpaque(empaques.get(f.codigo)!) })}
     />
   );
 
@@ -242,6 +248,9 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
                     )}
                   </p>
                 </div>
+                <button type="button" onClick={() => editarEmpaque({ codigo: g.codigo, descripcion: g.descripcion })} className="min-h-11 self-start px-1 text-left text-xs font-semibold text-accent">
+                  {empaques.get(g.codigo) ? textoEmpaque(empaques.get(g.codigo)!) : 'Registrar empaque'}
+                </button>
                 <ul className="flex flex-col gap-1">{g.filas.map(fila)}</ul>
                 <button
                   type="button"
@@ -283,6 +292,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
             porLote={porLote}
             grupo={agregando.grupo}
             existentes={new Set(filas.map((f) => f.codigo))}
+            alAgregarMedicamento={(p) => void guardarProductoPropio(uid, p).catch(() => error('No se pudo guardar el medicamento.'))}
             alGuardar={(l) => {
               void guardarLinea(uid, conteo.id, l).catch(() => error('No se pudo guardar lo contado.'));
               mostrar(agregando.grupo ? 'Lote agregado al conteo.' : 'Producto agregado al conteo.', { tono: 'ok' });
@@ -291,6 +301,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
           />
         )}
       </Hoja>
+      {hojaEmpaque}
     </>
   );
 }
@@ -301,9 +312,10 @@ interface PropsFormulario {
   grupo: GrupoConteo | null;
   existentes: ReadonlySet<string>;
   alGuardar: (l: LineaConteo) => void;
+  alAgregarMedicamento: (p: { codigo: string; descripcion: string; ud: string }) => void;
 }
 
-function FormularioFueraDeSifa({ porLote, grupo, existentes, alGuardar }: PropsFormulario) {
+function FormularioFueraDeSifa({ porLote, grupo, existentes, alGuardar, alAgregarMedicamento }: PropsFormulario) {
   const [codigo, setCodigo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [ud, setUd] = useState('');
@@ -311,6 +323,16 @@ function FormularioFueraDeSifa({ porLote, grupo, existentes, alGuardar }: PropsF
   const [vence, setVence] = useState('');
   const [contado, setContado] = useState('');
   const [error, setError] = useState('');
+  const { propios } = useMedicamentos();
+
+  // Si el código ya se agregó a mano, se completan su nombre y su UD.
+  function cambiarCodigo(texto: string) {
+    setCodigo(texto);
+    const propio = propios.find((p) => p.codigo === parsearCodigo(texto));
+    if (!propio) return;
+    setDescripcion(propio.descripcion);
+    setUd(propio.ud);
+  }
 
   function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -322,6 +344,8 @@ function FormularioFueraDeSifa({ porLote, grupo, existentes, alGuardar }: PropsF
     const datosLote = porLote ? validarLoteNuevo(lote, vence, grupo?.filas ?? []) : null;
     if (datosLote && !datosLote.ok) return setError(datosLote.error);
     if (n === null) return setError('Escribe la cantidad contada, en unidades sueltas.');
+    // Un producto nuevo con su UD queda guardado para los demás registros.
+    if (!grupo && ud.trim() !== '' && !propios.some((p) => p.codigo === c)) alAgregarMedicamento({ codigo: c, descripcion: descripcion.trim().slice(0, 200), ud: normalizarUD(ud).slice(0, 20) });
     alGuardar({
       codigo: c,
       contado: n,
@@ -345,7 +369,7 @@ function FormularioFueraDeSifa({ porLote, grupo, existentes, alGuardar }: PropsF
         <>
           <label className="flex flex-col gap-1">
             Código
-            <input value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" className={`${campo} font-mono`} />
+            <input value={codigo} onChange={(e) => cambiarCodigo(e.target.value)} autoComplete="off" className={`${campo} font-mono`} />
           </label>
           <label className="flex flex-col gap-1">
             Nombre del producto

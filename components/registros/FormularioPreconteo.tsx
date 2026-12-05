@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Hoja } from '@/components/ui/Hoja';
-import type { Existencia } from '@/lib/db/existencias';
+import type { ProductoBase } from '@/lib/domain/medicamentos';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { normalizarCodigo } from '@/lib/domain/codigos';
 import { formatearNumero } from '@/lib/domain/formato';
@@ -14,7 +14,7 @@ import { BuscadorProducto } from './BuscadorProducto';
 interface Props {
   abierta: boolean;
   alCerrar: () => void;
-  existencias: readonly Existencia[];
+  existencias: readonly ProductoBase[];
   alGuardar: (entrega: EntregaValida) => void;
   /** Si viene, el formulario edita esa entrega en lugar de crear una nueva. */
   inicial?: RegistroPreconteo;
@@ -28,7 +28,7 @@ export function FormularioPreconteo({ abierta, alCerrar, existencias, alGuardar,
   const previo = inicial ? entradaDesdePreconteo(inicial, encontrado?.ud) : null;
   const habitual = previo !== null && (PRESENTACIONES_PRECONTEO as readonly number[]).includes(previo.presentacion);
   const [consulta, setConsulta] = useState(inicial && !encontrado ? inicial.codigo : '');
-  const [producto, setProducto] = useState<Existencia | null>(encontrado);
+  const [producto, setProducto] = useState<ProductoBase | null>(encontrado);
   const [fecha, setFecha] = useState(() => previo?.fecha ?? hoyCostaRica());
   const [cantidad, setCantidad] = useState(previo ? String(previo.cantidad) : '');
   const [eleccion, setEleccion] = useState<Eleccion>(previo ? (habitual ? (previo.presentacion as Eleccion) : 'otra') : 30);

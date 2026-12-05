@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductos } from '@/lib/medicamentos/useMedicamentos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -68,7 +69,8 @@ export default function Traslados() {
     return () => bajas.forEach((b) => b());
   }, [uid]);
 
-  const porCodigo = useMemo(() => new Map(existencias.map((e) => [e.codigo, e])), [existencias]);
+  const productos = useProductos(existencias);
+  const porCodigo = useMemo(() => new Map(productos.map((e) => [e.codigo, e])), [productos]);
   const pendientes = useMemo(() => trasladosPendientes(registros ?? []), [registros]);
   const delMes = useMemo(() => ordenarTraslados(trasladosDelMes(registros ?? [], mes)), [registros, mes]);
   const totales = useMemo(() => totalesTraslados(delMes), [delMes]);
@@ -206,7 +208,7 @@ export default function Traslados() {
           setFormulario(false);
           setEditando(null);
         }}
-        existencias={existencias}
+        existencias={productos}
         alGuardar={guardar}
         inicial={editando ?? undefined}
       />

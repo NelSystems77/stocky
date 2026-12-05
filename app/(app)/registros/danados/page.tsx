@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductos } from '@/lib/medicamentos/useMedicamentos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ArrowLeft, Image as IconoFoto, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -45,7 +46,8 @@ export default function Danados() {
     return () => bajas.forEach((b) => b());
   }, [uid]);
 
-  const porCodigo = useMemo(() => new Map(existencias.map((e) => [e.codigo, e])), [existencias]);
+  const productos = useProductos(existencias);
+  const porCodigo = useMemo(() => new Map(productos.map((e) => [e.codigo, e])), [productos]);
   const delMes = useMemo(() => ordenarDanados(danadosDelMes(registros ?? [], mes)), [registros, mes]);
   const totales = useMemo(() => totalesDanados(delMes), [delMes]);
 
@@ -160,7 +162,7 @@ export default function Danados() {
           setFormulario(false);
           setEditando(null);
         }}
-        existencias={existencias}
+        existencias={productos}
         alGuardar={guardar}
         inicial={editando ?? undefined}
       />

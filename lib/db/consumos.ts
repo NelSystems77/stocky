@@ -4,8 +4,8 @@ import { hoyCostaRica } from '@/lib/domain/calendario';
 import { CARGAS_CONSUMO, IMPORTACIONES_A_REVISAR, TIPOS_CON_CONSUMO, type ConsumoImportado } from '@/lib/domain/riesgo';
 import { firestore } from '@/lib/firebase';
 
-/** Cargas que se leen para la tendencia (un año de reportes mensuales y el de base) y entre cuántas importaciones se buscan. */
-const CARGAS_HISTORIAL = 18;
+/** Cargas que se leen para la tendencia (dos años de reportes mensuales y los largos) y entre cuántas importaciones se buscan. */
+const CARGAS_HISTORIAL = 36;
 const IMPORTACIONES_HISTORIAL = 300;
 /** Máximo de valores que admite una consulta `in` de Firestore. */
 const POR_CONSULTA = 30;

@@ -1,25 +1,53 @@
 'use client';
 
-import { X } from 'lucide-react';
-import { useDeferredValue, useId, useMemo } from 'react';
-import type { Existencia } from '@/lib/db/existencias';
+import { Plus, X } from 'lucide-react';
+import { useDeferredValue, useId, useMemo, useState } from 'react';
+import { FormularioMedicamento } from '@/components/medicamentos/FormularioMedicamento';
+import { useToast } from '@/components/ui/Toast';
+import { useAuth } from '@/lib/auth/AuthProvider';
+import { guardarProductoPropio, quitarProductoPropio } from '@/lib/db/usuario';
+import { parsearCodigo } from '@/lib/domain/codigos';
 import { coincide } from '@/lib/domain/busqueda';
+import type { ProductoBase } from '@/lib/domain/medicamentos';
 
 interface Props {
-  existencias: readonly Existencia[];
-  producto: Existencia | null;
-  alElegir: (p: Existencia | null) => void;
-  /** Texto del buscador; también sirve para escribir un código que no está en el último reporte. */
+  existencias: readonly ProductoBase[];
+  producto: ProductoBase | null;
+  alElegir: (p: ProductoBase | null) => void;
+  /** Texto del buscador; también sirve para escribir un código que no está en la lista. */
   consulta: string;
   alCambiarConsulta: (texto: string) => void;
 }
 
 const MAX_RESULTADOS = 6;
 
-/** Busca entre los productos del último reporte importado (código o nombre) y permite elegir uno. */
+/** Busca por código o nombre entre el último reporte y lo agregado a mano; permite elegir uno o agregar uno nuevo. */
 export function BuscadorProducto({ existencias, producto, alElegir, consulta, alCambiarConsulta }: Props) {
   const id = useId();
   const buscar = useDeferredValue(consulta);
+  const { estado } = useAuth();
+  const { mostrar } = useToast();
+  const uid = estado.fase === 'listo' ? estado.sesion.uid : null;
+  const [agregando, setAgregando] = useState(false);
+
+  function agregar(p: ProductoBase) {
+    if (!uid) return;
+    const error = () => mostrar('No se pudo guardar el medicamento.', { tono: 'error' });
+    void guardarProductoPropio(uid, p).catch(error);
+    alElegir(p);
+    alCambiarConsulta('');
+    setAgregando(false);
+    mostrar(`${p.codigo} agregado.`, {
+      tono: 'ok',
+      accion: {
+        etiqueta: 'Deshacer',
+        alPulsar: () => {
+          alElegir(null);
+          void quitarProductoPropio(uid, p.codigo).catch(error);
+        },
+      },
+    });
+  }
   const resultados = useMemo(() => {
     if (producto || buscar.trim().length < 2) return [];
     return existencias.filter((p) => coincide(buscar, p.codigo, p.descripcion)).slice(0, MAX_RESULTADOS);
@@ -45,7 +73,7 @@ export function BuscadorProducto({ existencias, producto, alElegir, consulta, al
             value={consulta}
             onChange={(e) => alCambiarConsulta(e.target.value)}
             autoComplete="off"
-            className="min-h-11 rounded-xl bg-surface-2 px-3 text-sm text-text"
+            className="min-h-11 rounded-xl border border-text-muted/30 bg-surface px-3 text-sm text-text"
           />
           {resultados.length > 0 && (
             <ul className="flex flex-col gap-1">
@@ -68,7 +96,16 @@ export function BuscadorProducto({ existencias, producto, alElegir, consulta, al
               ))}
             </ul>
           )}
-          <p>Si no está en el último reporte, escribe el código completo.</p>
+          <button
+            type="button"
+            aria-expanded={agregando}
+            onClick={() => setAgregando((a) => !a)}
+            className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-accent"
+          >
+            <Plus aria-hidden className="size-4" />
+            {agregando ? 'No agregar' : 'Agregar un medicamento que no aparece'}
+          </button>
+          {agregando && <FormularioMedicamento codigoInicial={parsearCodigo(consulta) ?? ''} existentes={existencias} alGuardar={agregar} />}
         </>
       )}
     </div>

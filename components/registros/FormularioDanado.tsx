@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { BuscadorProducto } from './BuscadorProducto';
 import { Button } from '@/components/ui/Button';
 import { Hoja } from '@/components/ui/Hoja';
-import type { Existencia } from '@/lib/db/existencias';
+import type { ProductoBase } from '@/lib/domain/medicamentos';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { normalizarCodigo } from '@/lib/domain/codigos';
 import { ETIQUETA_MOTIVO, MOTIVOS_DANADO, validarDanado, type EntradaDanado, type MotivoDanado, type RegistroDanado } from '@/lib/domain/danados';
@@ -14,7 +14,7 @@ import { formatearEnUD, tieneFactor } from '@/lib/domain/formato';
 interface Props {
   abierta: boolean;
   alCerrar: () => void;
-  existencias: readonly Existencia[];
+  existencias: readonly ProductoBase[];
   alGuardar: (entrada: EntradaDanado, foto: File | null) => void;
   /** Si viene, el formulario edita ese dañado en lugar de crear uno nuevo. */
   inicial?: RegistroDanado;
@@ -24,7 +24,7 @@ export function FormularioDanado({ abierta, alCerrar, existencias, alGuardar, in
   // Al editar, el formulario se monta con los datos del registro (la pantalla le pone `key` por registro).
   const encontrado = inicial ? (existencias.find((e) => e.codigo === inicial.codigo) ?? null) : null;
   const [consulta, setConsulta] = useState(inicial && !encontrado ? inicial.codigo : '');
-  const [producto, setProducto] = useState<Existencia | null>(encontrado);
+  const [producto, setProducto] = useState<ProductoBase | null>(encontrado);
   const [fecha, setFecha] = useState(() => inicial?.fecha ?? hoyCostaRica());
   const [lote, setLote] = useState(inicial?.lote ?? '');
   const [cantidad, setCantidad] = useState(inicial ? String(inicial.cantidad) : '');

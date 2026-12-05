@@ -37,7 +37,7 @@ import { etiquetaArchivo, nombreExistencias, TIPOS_ARCHIVO, type EleccionArchivo
 import { ErrorReporte } from '@/lib/pdf/tipos';
 
 const MAX_BYTES = 25 * 1024 * 1024;
-const MAX_ARCHIVOS = 12;
+const MAX_ARCHIVOS = 30;
 
 type Fase =
   | { tipo: 'inicio' }

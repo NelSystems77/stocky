@@ -281,6 +281,7 @@ const CRITERIO_TEXTO: Record<NonNullable<LineaAldi['criterio']>, string> = {
   limitadaPorCuota: 'limitado por la cuota',
   sinConsumo: 'sin consumo cargado: hasta la cuota',
   sinCuota: 'sin cuota: según consumo',
+  desabasto: 'en desabasto: cuota × factor',
   agotadoSinConsumo: 'en 0 y sin consumo: por revisar',
 };
 
@@ -293,6 +294,7 @@ function lineaPedido(l: LineaAldi): string {
   if (l.enCamino) partes.push(`en camino ${en(l.enCamino)}`);
   if (l.factorPropio) partes.push(`factor propio ${formatearNumero(l.factorPropio)}`);
   if (l.criterio) partes.push(CRITERIO_TEXTO[l.criterio]);
+  if (l.sobreCuota) partes.push('el objetivo pasa la cuota');
   if (l.pasaCuota) partes.push('en 0: se pide 1 aunque pase la cuota');
   if (l.antesDelIngreso) partes.push(textoFaltaAntes(l.antesDelIngreso));
   return `- ${partes.join(' · ')}`;
