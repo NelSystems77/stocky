@@ -585,3 +585,56 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - **Datos:** `usuarios/{uid}.ajustes.codigosMarcados` (código → motivo, reemplazo, nota, fecha); sin cambios en las reglas. Los registros de agotado guardados no se borran: solo se ocultan.
 - **Pruebas:** dominio y contexto de Chango (Vitest); en local con emuladores: marcar desde Agotados, Hoy, inventario, lista, aviso por existencia y Pedido al ALDI. **No se probó en el celular.**
 
+## 2026-12-05 · Medicamentos agregados a mano y categorías (Compras, Tránsito, Almacenable)
+
+**Pedido:** poder registrar en traslados, inventarios y demás un medicamento con el formato de código conocido aunque no venga en ningún reporte; y clasificar los medicamentos en Compras, Tránsito y Almacenable.
+
+- **Agregar medicamento (decisión de la persona usuaria):** código, nombre y UD, guardado para después. Se agrega desde el buscador de traslados, preconteo, dañados, vencidos y agotados, desde Inventario y desde «Producto que no está en SIFA» del conteo. Cuando un reporte lo trae, mandan los datos del reporte.
+- **Categoría inicial (decisión):** `111-…` en Compras y el resto en Almacenable; se cambia a mano en Inventario.
+- **Pedido al ALDI y Cuotas (decisión):** solo Almacenable. Compras sigue avisando en agotados, bajos, riesgo y vencimientos. **Tránsito todavía no entra** al pedido: se maneja como Compras hasta pasarlo a Almacenable. Con esto el aviso «no llega al ingreso» del Pedido al ALDI tampoco incluye Compras ni Tránsito.
+- **Datos:** `usuarios/{uid}.ajustes.productosPropios` y `ajustes.categorias` (solo lo cambiado); sin cambios en las reglas. Son de cada cuenta: **no** se escriben en el catálogo compartido, porque ahí un error de digitación solo lo puede borrar el superadmin.
+- **Fuera de alcance por ahora:** el contexto de Chango en la Function no conoce las categorías ni lo agregado a mano; el conteo «de todos» sigue saliendo del reporte.
+- **Corregido de paso:** en Traslados la casilla para buscar el producto no se veía (mismo color que el fondo).
+- **PRD:** sin editar; falta registrar esta función si la persona usuaria lo pide.
+
+## 2026-12-05 · Pedido al ALDI con el método del libro «Pedido» y control de desabastos (parte 1 de 4)
+
+**Pedido:** tomar lo mejor del libro de Excel «Pedido», usado con buenos resultados. **Reemplaza** el cálculo anterior y sus decisiones sobre la cuota.
+
+- **Fórmula:** a pedir = consumo del período × factor − (existencia − consumo del período) − en camino, hacia arriba a la UD entera. Factor 1,25 por defecto; también 1,5, 2 u otro. Período mensual, 15 días, una semana u otro (el consumo mensual en proporción a días ÷ 30).
+- **Consumo:** promedio de los últimos 3 meses cargados (total ÷ 3). El riesgo de agotamiento y las cuotas siguen con 6 meses.
+- **Cuota:** deja de ser tope; se marca «Pasa la cuota» cuando el objetivo la supera.
+- **Sin consumo:** con existencia no se pide; en 0 y con cuota se propone hasta la cuota, para revisar.
+- **Desabasto:** marca manual con historial (Inventario → Desabastos). Pide cuota × factor (cuota a mano o de SIFA) − existencia − en camino, en proporción al período. Sin cuota no se calcula. Cuando entra producto (reporte posterior con existencia o traslado recibido) se **pregunta** si se levanta.
+- **Se conserva:** traslados en camino, códigos marcados, factor por producto, ajuste a mano, aviso «no llega al ingreso». Compras y Tránsito fuera; los demás grupos entran.
+- **Datos:** `usuarios/{uid}/desabastos/{id}` (regla nueva, solo 771 y superadmin); los pedidos guardados llevan `metodo: 2`.
+- **Verificado:** misma cantidad que el libro en los 456 productos con consumo (libro del 03/12/2026).
+- `CLAUDE.md` §1 y `docs/PRD.md` (M12 a M17) se actualizaron el mismo día, a pedido de la persona usuaria.
+- **Siguientes partes (acordado):** 2) empaques secundario y terciario, redondeo por empaque mostrando la equivalencia (aprovechar el proyecto «Cajas»); 3) pedido de Compras y Tránsito con la misma fórmula; 4) cuotas sugeridas con tendencias y estaciones, cuando haya historia suficiente.
+
+## 2026-12-05 · Empaques, cajas aproximadas y negativos en el pedido (parte 2 de 4)
+
+- **La cuota que manda es la del sistema donde se hace el pedido**, y ahí se limita. Stocky propone lo calculado, **sin tope** (la cuota de SIFA es solo referencia).
+- **No se redondea a cajas.** El pedido muestra «Cajas aprox.» (en cajas grandes si llena al menos una; si no, pequeñas); lo ideal es caja cerrada, pero lo decide la persona.
+- **Como en el libro:** lo que no hay que pedir sale con 0 o en negativo (lista de omitidos y, opcional, en PDF y Excel).
+- **Empaque por producto** (tomado de «Cajas»): unidades sueltas por caja pequeña y por caja grande. `usuarios/{uid}.ajustes.empaques`; sin cambios en las reglas. Se registra en Inventario → Empaques, en el conteo y en el pedido.
+- **Pendiente:** traer los datos de Cajas: sus reglas de prueba habían vencido.
+- **Datos de «Cajas» traídos (2026-12-05):** 46 empaques (todos en existencias, unidades coherentes) en un archivo local `empaques-cajas.json`, fuera del repositorio. Se cargan con Inventario → Empaques → «Importar archivo de empaques»; no pisa lo ya registrado y tiene Deshacer.
+
+## 2026-12-05 · Pedido de Compras y Tránsito (parte 3 de 4)
+
+- Inventario → Pedido de Compras: **misma fórmula** que el ALDI (3 meses, factor, en camino, desabastos, empaques, negativos).
+- Grupo: Compras, Tránsito o ambos; **todo el grupo o los productos que la persona marque**. La selección no se recuerda entre visitas.
+- Sin ventana de fechas ni aviso «no llega al ingreso» (son del calendario del ALDI).
+- Reporte e historial propios: `usuarios/{uid}/pedidosCompras` (regla nueva, igual a la de `pedidosAldi`). Chango solo conoce los del ALDI.
+
+## 2026-12-05 · Cuotas sugeridas (parte 4 de 4)
+
+**Reemplaza** la sugerencia anterior (promedio × margen para un mes) en Inventario → Cuotas.
+
+- Sugiere la cuota **que hace falta según el consumo** para el período elegido (mensual, quincenal, semanal u otro); la de SIFA queda solo como referencia.
+- `cuota = consumo esperado × días ÷ 30 × margen (1,35) + recetas pendientes` (en 0 o en desabasto; por defecto 1 mes, elegible).
+- Consumo esperado, mes a mes: mínimo 3 meses; picos topados en 1,5 × mediana; sin los meses en desabasto; desde 6, la tendencia si cambia 20 % o más; desde 12 meses reales, la época del año.
+- **Temporadas** que escribe la persona (meses, % y productos o todos) reemplazan el ajuste automático. `ajustes.temporadas`.
+- Los umbrales (tope de picos, 20 %, 10 días de desabasto) los fijó Claude: ajustar con el uso.
+- Para tener historia: subir un reporte de consumos por cada mes anterior (hasta 24). Se leen hasta 36 cargas y se aceptan 30 archivos por importación.

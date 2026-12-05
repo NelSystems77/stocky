@@ -13,9 +13,11 @@ Reglas de negocio que nunca se rompen:
 
 - **Solo datos de medicamentos y operativos. Nunca datos de pacientes.**
 - Stocky **lee** reportes y **recuerda** trámites; no escribe en SIFA ni SAP.
-- **Cantidades: Stocky solo propone, la persona decide.** Fuera de estas dos excepciones, pedidas por la persona usuaria, no calcula cantidades de pedido ni cuotas (detalle en `docs/PRD.md` M12):
-  - **Pedido al ALDI** (Inventario, desde 2026-11-21): propuesta de reposición = consumo del período × un factor de seguridad, menos la existencia y lo que viene en camino. **La cuota, cuando existe, es el tope** (única salvedad: un producto en 0 al que no le quepa ni 1 UD pide 1 y se marca). Un producto **sin cuota que registra consumo** también entra, sin tope y marcado. **Sin consumo cargado** se repone hasta la cuota y se marca. La persona revisa y ajusta, y el pedido se tramita en SIFA/SAP.
-  - **Ajustes de cuotas** (Inventario → Cuotas): sugiere la cuota que cubre un mes (consumo mensual × margen, 1,35 por defecto). La cuota se cambia en SIFA.
+- **Cantidades: Stocky solo propone, la persona decide.** Fuera de estas excepciones, pedidas por la persona usuaria, no calcula cantidades de pedido ni cuotas (detalle en `docs/PRD.md` M12 a M17):
+  - **Pedido al ALDI** (Inventario, desde 2026-11-21; método del 2026-12-05): a pedir = consumo del período × factor − (existencia − consumo del período) − en camino. Consumo = promedio de 3 meses. **La cuota no es tope** (el límite lo pone el sistema donde se pide): solo se marca cuando se pasa. Un producto marcado en **desabasto** pide cuota × factor. La persona revisa y ajusta, y el pedido se tramita en SIFA/SAP.
+  - **Pedido de Compras y Tránsito:** la misma fórmula, con todo el grupo o los productos que la persona marque. Solo lo **Almacenable** entra al ALDI.
+  - **Cuotas sugeridas** (Inventario → Cuotas): la cuota que hace falta según el consumo para el período elegido, más recetas pendientes de lo que está en 0. La de SIFA es solo referencia; Stocky no cambia ninguna cuota.
+- **Empaques:** el pedido muestra las cajas aproximadas; **no redondea** a cajas.
 - Cada usuario ve **solo sus datos**; el catálogo de códigos es compartido.
 - El 772 solo ve Tareas, Agotados, Vencimientos y Reportes, salvo módulos que el 771 le habilite.
 
