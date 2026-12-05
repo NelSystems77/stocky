@@ -4,9 +4,9 @@ import type { FechaISO } from './types';
 import { aUnidadesBase, deUnidadesBase } from './unidades';
 
 /**
- * Pedido semanal de la farmacia 772 al 771 (decisión del 5-dic-2026). Se pide el **miércoles** y queda disponible el
- * jueves; los dos grupos se alternan, así que cada uno se pide **cada dos semanas** y lo pedido debe alcanzar
- * **15 días** (hasta el jueves en que llega el siguiente de ese grupo):
+ * Pedido semanal de la farmacia 772 al 771 (decisión del 5-dic-2026). Se pide el **miércoles** y ese mismo día, a más
+ * tardar a las 9 p. m., queda ordenado y aplicado; los dos grupos se alternan, así que cada uno se pide **cada dos semanas** y lo pedido debe alcanzar
+ * **15 días** (hasta que llega el siguiente de ese grupo):
  *
  *   a pedir = consumo de 15 días × factor − existencia − en camino, hacia arriba a la UD entera
  *

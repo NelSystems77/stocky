@@ -665,7 +665,7 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 
 ## 2026-12-05 · Pedido semanal de la 772 al 771 (parte 1)
 
-- Miércoles por la mañana, disponible el jueves. Grupos alternos cada semana (el 09/12, líquidos): cada uno cubre **15 días**.
+- Miércoles por la mañana; ese mismo día, **a más tardar a las 9 p. m.**, queda ordenado y aplicado. Grupos alternos cada semana (el 09/12, líquidos): cada uno cubre **15 días**.
 - A pedir = consumo de 15 días × factor (1,25 por defecto) − existencia. **No** se resta un consumo previo a la llegada como en el 771: aquí llega el mismo día y pediría de más (decisión de la persona usuaria).
 - Grupo propuesto por UD y descripción, corregible (`ajustes.grupos772`); gotas, inhaladores y supositorios en líquidos; suministros en «otros». Cualquier línea se agrega o quita.
 - Aviso si lo que hay podría vencer sin gastarse (lotes cargados, primero lo que antes vence).
@@ -679,3 +679,16 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - **Manda la corrección:** se guarda lo que decía el reporte (`original`) y, al importar otro con ese mismo dato, se conserva lo corregido y se avisa en la revisión.
 - El id del lote sale del número y la fecha: corregir crea el documento nuevo y borra el anterior.
 - Los vencidos ya registrados automáticamente con el dato viejo no se reescriben.
+
+## 2026-12-05 · Tareas de la 772 y eliminar tareas
+
+- La 772 puede cargar tareas sugeridas (reemplaza «para el 772 no se precarga nada»): pedido al 771 en miércoles alternos por grupo, pedido ordenado y aplicado (miércoles 9 p. m.), «Productos en despacho» (martes), existencias por lote (día 1) y productos por vencer (viernes).
+- Toda tarea se edita (también su frecuencia), se pausa o se **elimina** (con Deshacer). Las sugeridas se ofrecen solo mientras no haya ninguna cargada.
+- En «Hoy» las tareas se quedan debajo de las alertas, igual en 771 y 772.
+- Por ahora una sola persona usa Stocky en cada unidad. A futuro podrían coexistir más usuarios: hoy cada cuenta ve solo sus datos y no se registra quién hizo cada cosa; habrá que diseñarlo cuando llegue.
+
+## 2026-12-05 · Chango IA de la 772 con su propia clave de Gemini
+
+- La persona usuaria no quiere que el consumo de la 772 se cargue a su cuenta. La 772 usa Chango solo si el 771 (o el superadmin) le habilita el módulo **y** pone su propia clave en Ajustes. La clave del proyecto nunca la atiende.
+- La clave se guarda en `clavesGemini/{uid}`, sin acceso desde ningún cliente; al navegador solo vuelven los 4 últimos caracteres. Se comprueba contra Google antes de guardarla. No se cifra aparte: quien administra el proyecto de Firebase podría verla en la consola.
+- Reemplaza «una sola API key» (`CLAUDE.md` §9, actualizado). Solo se traslada el costo de Gemini: Functions y Firestore siguen en la cuenta del proyecto.

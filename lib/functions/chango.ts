@@ -14,6 +14,21 @@ export async function preguntarAChango(pregunta: string, historial: readonly Tur
   return r.data;
 }
 
+type PeticionClave = { accion: 'estado' } | { accion: 'guardar'; clave: string } | { accion: 'quitar' };
+
+/** Clave de Gemini propia de la 772. Solo vuelven sus 4 últimos caracteres (`null` si no hay). Requiere conexión. */
+export async function claveChango(p: PeticionClave): Promise<string | null> {
+  const r = await httpsCallable<PeticionClave, { terminacion: string | null }>(firebaseFunctions(), 'claveChango')(p);
+  return r.data.terminacion;
+}
+
+/** El mensaje del servidor al guardar o quitar la clave. */
+export function mensajeErrorClave(e: unknown): string {
+  const codigo = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
+  const delServidor = ['functions/invalid-argument', 'functions/permission-denied', 'functions/unavailable'].includes(codigo);
+  return delServidor && e instanceof Error && e.message ? e.message.replace(/\s*\[\d{3}\]$/, '') : 'No se pudo. Revisa tu conexión e inténtalo de nuevo.';
+}
+
 /** Mensaje para la persona cuando la llamada misma falla (no cuando Chango responde «sin cuota»). */
 export function mensajeErrorChango(e: unknown): string {
   const codigo = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';

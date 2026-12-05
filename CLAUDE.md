@@ -188,7 +188,7 @@ Modo **oscuro inmersivo por defecto**, claro opcional. El color se reserva para 
 
 - Callable `changoPreguntar` → valida auth → arma contexto compacto (alertas, consolidado resumido, tareas, registros del período) → llama a Gemini.
 - Cascada de modelos dentro de la cuota gratuita: Flash → Flash-Lite. Si ambos fallan por cuota, responder "Chango vuelve mañana" sin romper la app.
-- Una sola API key. No rotar varias cuentas para evadir límites.
+- El 771 usa la API key del proyecto; el 772, solo la suya propia (guardada del lado del servidor, `clavesGemini/{uid}`), nunca la del proyecto. No rotar varias cuentas para evadir límites.
 - Prompt de sistema: responder solo con datos de Stocky, citar la fecha del dato, decir "no tengo ese dato" cuando falte, sugerir sin decidir, español de Costa Rica.
 - **Acciones (fase 5, PRD §8):** puede **proponer** crear una tarea, marcarla hecha, registrar un dañado o una entrega de preconteo (*function calling*, solo módulos habilitados). **La Function nunca escribe esos registros:** la persona revisa la propuesta y la app la guarda al confirmar, con las validaciones, `lib/db` y reglas de siempre. Cualquier acción nueva sigue el mismo esquema.
 

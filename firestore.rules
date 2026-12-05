@@ -367,6 +367,7 @@ service cloud.firestore {
     }
 
     // Todo lo demás, denegado.
+    // `clavesGemini/{uid}` (clave de Gemini de la 772) no tiene regla a propósito: solo la usa el servidor.
     match /{document=**} {
       allow read, write: if false;
     }

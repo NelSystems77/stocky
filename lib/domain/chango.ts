@@ -606,3 +606,39 @@ export async function consultarGemini(fetcher: Fetcher, clave: string, peticion:
   }
   return huboCuota ? { estado: 'sin-cuota' } : { estado: 'error' };
 }
+
+/**
+ * Quién usa Chango IA (decisión del 5-dic-2026): el 771 y el superadmin con la clave del proyecto; la farmacia 772 solo
+ * si tiene el módulo habilitado **y** pone su propia clave de Gemini. La clave del proyecto nunca atiende a la 772.
+ */
+export function puedeUsarChango(unidad: string | null, esSuperadmin: boolean, modulos: Iterable<string>): boolean {
+  return esSuperadmin || unidad === '771' || (unidad === '772' && [...modulos].includes('chango'));
+}
+
+export function usaClavePropia(unidad: string | null, esSuperadmin: boolean): boolean {
+  return !esSuperadmin && unidad !== '771';
+}
+
+/** La clave con la que se consulta; `null` si a quien le toca poner la suya no la ha puesto. */
+export function elegirClaveGemini(propia: boolean, delUsuario: string | null, delProyecto: () => string): string | null {
+  return propia ? delUsuario || null : delProyecto();
+}
+
+/** La clave pegada, sin espacios alrededor; `null` si no tiene forma de clave. */
+export function limpiarClaveGemini(texto: string): string | null {
+  const clave = texto.trim();
+  return /^[A-Za-z0-9._-]{20,200}$/.test(clave) ? clave : null;
+}
+
+export type FetcherConsulta = (url: string, init: { method: 'GET'; headers: Record<string, string> }) => Promise<{ status: number }>;
+
+/** Comprueba la clave pidiendo la lista de modelos (no gasta cuota de respuestas). La clave viaja solo en un encabezado. */
+export async function probarClaveGemini(fetcher: FetcherConsulta, clave: string): Promise<'ok' | 'invalida' | 'sin-respuesta'> {
+  try {
+    const { status } = await fetcher(`${URL_GEMINI}?pageSize=1`, { method: 'GET', headers: { 'x-goog-api-key': clave } });
+    if (status === 200 || status === 429) return 'ok';
+    return status === 400 || status === 401 || status === 403 ? 'invalida' : 'sin-respuesta';
+  } catch {
+    return 'sin-respuesta';
+  }
+}

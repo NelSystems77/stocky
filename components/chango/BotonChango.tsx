@@ -2,11 +2,17 @@
 
 import { Bot } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useAuth } from '@/lib/auth/AuthProvider';
+import { useModulosHabilitados } from '@/lib/auth/useModulosHabilitados';
+import { puedeUsarChango } from '@/lib/domain/chango';
 import { PanelChango } from './PanelChango';
 
 /** Botón flotante de Chango IA; abre el panel de chat (hoja inferior en celular, panel lateral en PC). */
 export function BotonChango() {
   const [abierto, setAbierto] = useState(false);
+  const { estado } = useAuth();
+  const modulos = useModulosHabilitados();
+  const permitido = estado.fase === 'listo' && puedeUsarChango(estado.sesion.unidad, estado.sesion.rol === 'superadmin', modulos);
 
   useEffect(() => {
     if (!abierto) return;
@@ -14,6 +20,8 @@ export function BotonChango() {
     window.addEventListener('keydown', alTeclear);
     return () => window.removeEventListener('keydown', alTeclear);
   }, [abierto]);
+
+  if (!permitido) return null;
 
   return (
     <>

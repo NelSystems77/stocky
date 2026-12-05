@@ -8,6 +8,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { z } from 'zod';
 import { PeticionChango, preguntarAChango } from './chango.js';
+import { elegirClaveGemini, limpiarClaveGemini, probarClaveGemini, puedeUsarChango, usaClavePropia } from './dominio/chango.js';
 import { ejecutarTick, type Enviar } from './tick.js';
 
 setGlobalOptions({ region: 'us-central1', maxInstances: 5 });
@@ -185,7 +186,7 @@ const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
 
 /**
  * Chango IA: consulta, analiza y sugiere con los datos de quien pregunta. No ejecuta acciones.
- * El 771 y el superadmin siempre pueden; el 772 solo si el 771 le habilitó el módulo `chango`.
+ * El 771 y el superadmin con la clave del proyecto; el 772 con el módulo habilitado y **su propia** clave.
  */
 export const changoPreguntar = onCall({ secrets: [GEMINI_API_KEY], timeoutSeconds: 90, maxInstances: 5 }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar.');
@@ -200,13 +201,61 @@ export const changoPreguntar = onCall({ secrets: [GEMINI_API_KEY], timeoutSecond
   const doc = await db.doc(`usuarios/${req.auth.uid}`).get();
   const habilitados = doc.get('modulosHabilitados');
   const modulos = new Set<string>(Array.isArray(habilitados) ? habilitados.filter((m): m is string => typeof m === 'string') : []);
-  if (rol === 'usuario' && unidad === '772' && !modulos.has('chango')) {
-    throw new HttpsError('permission-denied', 'El 771 aún no te habilitó Chango IA.');
-  }
+  const esSuper = rol === 'superadmin';
+  if (!puedeUsarChango(unidad, esSuper, modulos)) throw new HttpsError('permission-denied', 'El 771 aún no te habilitó Chango IA.');
+  const propia = usaClavePropia(unidad, esSuper);
+  const guardada: unknown = propia ? (await db.doc(`clavesGemini/${req.auth.uid}`).get()).get('clave') : null;
+  const clave = elegirClaveGemini(propia, typeof guardada === 'string' ? guardada : null, () => GEMINI_API_KEY.value());
+  if (!clave) throw new HttpsError('permission-denied', 'Agrega tu clave de Gemini en Ajustes para usar Chango IA.');
 
-  return preguntarAChango(
-    { db, clave: GEMINI_API_KEY.value(), fetcher: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(25_000) }) },
+  const r = await preguntarAChango(
+    { db, clave, fetcher: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(25_000) }) },
     { uid: req.auth.uid, unidad: rol === 'superadmin' ? '771' : unidad, modulos },
     parsed.data,
   );
+  // Con clave propia, un error suele ser de la clave (borrada o vencida): se dice dónde revisarla.
+  return propia && r.estado === 'error' ? { ...r, respuesta: `${r.respuesta} Si sigue pasando, revisa tu clave en Ajustes.` } : r;
+});
+
+const PeticionClave = z.discriminatedUnion('accion', [
+  z.object({ accion: z.literal('estado') }),
+  z.object({ accion: z.literal('guardar'), clave: z.string().max(300) }),
+  z.object({ accion: z.literal('quitar') }),
+]);
+
+/**
+ * Clave de Gemini de la farmacia 772. Se guarda en `clavesGemini/{uid}`, que ningún cliente puede leer ni escribir
+ * (`firestore.rules`); al navegador solo vuelven sus 4 últimos caracteres. Nunca se escribe en los registros.
+ */
+export const claveChango = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar.');
+  if (req.auth.token['role'] !== 'usuario' || req.auth.token['unidad'] !== '772') {
+    throw new HttpsError('permission-denied', 'La clave propia es solo para la farmacia 772.');
+  }
+  const parsed = PeticionClave.safeParse(req.data);
+  if (!parsed.success) throw new HttpsError('invalid-argument', 'Datos inválidos.');
+  const db = getFirestore();
+  const ref = db.doc(`clavesGemini/${req.auth.uid}`);
+
+  if (parsed.data.accion === 'quitar') {
+    await ref.delete();
+    return { terminacion: null };
+  }
+  if (parsed.data.accion === 'estado') {
+    const terminacion: unknown = (await ref.get()).get('terminacion');
+    return { terminacion: typeof terminacion === 'string' ? terminacion : null };
+  }
+
+  const habilitados: unknown = (await db.doc(`usuarios/${req.auth.uid}`).get()).get('modulosHabilitados');
+  if (!Array.isArray(habilitados) || !habilitados.includes('chango')) {
+    throw new HttpsError('permission-denied', 'El 771 aún no te habilitó Chango IA.');
+  }
+  const clave = limpiarClaveGemini(parsed.data.clave);
+  if (!clave) throw new HttpsError('invalid-argument', 'Eso no parece una clave. Cópiala completa, sin espacios.');
+  const prueba = await probarClaveGemini((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15_000) }), clave);
+  if (prueba === 'invalida') throw new HttpsError('invalid-argument', 'Google no aceptó esa clave. Revisa que esté completa y activa.');
+  if (prueba === 'sin-respuesta') throw new HttpsError('unavailable', 'No se pudo comprobar la clave ahora. Inténtalo en unos minutos.');
+  const terminacion = clave.slice(-4);
+  await ref.set({ clave, terminacion, actualizadaEn: FieldValue.serverTimestamp() });
+  return { terminacion };
 });

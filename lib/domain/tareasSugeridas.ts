@@ -8,12 +8,13 @@ export const ID_CARGAR_EXISTENCIAS = 'sug-cargar-existencias-15';
 /**
  * Tareas precargadas del PRD (RF-7.2) para el 771. IDs fijos para que sembrarlas dos veces no duplique.
  * Las horas no vienen en el PRD (salvo la carga de reportes, 7:00): quedan sin hora y editables.
- * Para el 772 no se precarga nada: el PRD no define sus tareas.
+ * Las del 772 las definió la persona usuaria el 5-dic-2026 (ver `tareas772`).
  *
  * Reportes (RF-1.8): el de existencias con lotes y vencimientos se carga el **tercer jueves del mes**, y **15 días
  * después** (o el siguiente día laborable) el de existencias, que ajusta la proyección por lote (RF-2.6).
  */
 export function tareasSugeridas(unidad: Unidad | null, hoy: FechaISO): Tarea[] {
+  if (unidad === '772') return tareas772(hoy);
   if (unidad !== '771') return [];
   const base = { hora: null, prioridad: 'media', activa: true, desde: hoy } as const;
   return [
@@ -46,7 +47,24 @@ export function tareasSugeridas(unidad: Unidad | null, hoy: FechaISO): Tarea[] {
   ];
 }
 
-/** La tarea semanal de «jueves» con que se sembró antes (todos los jueves a las 7:00). */
+/**
+ * Farmacia 772. El pedido al 771 se hace el miércoles y a más tardar a las 9 p. m. ya está ordenado y aplicado; los dos
+ * grupos se alternan (el 9-dic-2026 tocan líquidos). Todo se puede editar o eliminar.
+ */
+function tareas772(hoy: FechaISO): Tarea[] {
+  const base = { prioridad: 'media', activa: true, desde: hoy } as const;
+  const pedido = { ...base, hora: null, prioridad: 'alta', notas: 'Por la mañana. Inventario → Pedido semanal.' } as const;
+  return [
+    { ...pedido, id: 'sug772-pedido-liquidos', titulo: 'Pedido al 771: Líquidos e inyectables', recurrencia: { tipo: 'quincenal', dia: 3, ancla: '2026-12-09' } },
+    { ...pedido, id: 'sug772-pedido-solidos', titulo: 'Pedido al 771: Comprimidos y cremas', recurrencia: { tipo: 'quincenal', dia: 3, ancla: '2026-12-16' } },
+    { ...base, id: 'sug772-pedido-aplicado', titulo: 'Pedido del 771 ordenado y aplicado', notas: 'A más tardar a las 9 p. m.', hora: '21:00', recurrencia: { tipo: 'diasSemana', dias: [3] } },
+    { ...base, id: 'sug772-importar-despacho', titulo: 'Importar «Productos en despacho»', notas: 'Antes del pedido. Anota desde qué día cuenta el consumo.', hora: null, recurrencia: { tipo: 'diasSemana', dias: [2] } },
+    { ...base, id: 'sug772-importar-lotes', titulo: 'Importar existencias por lote', notas: '', hora: null, recurrencia: { tipo: 'mensual', diaMes: 1 } },
+    { ...base, id: 'sug772-revisar-vencimientos', titulo: 'Revisar productos por vencer', notas: 'Inventario → Vencimientos.', hora: null, recurrencia: { tipo: 'diasSemana', dias: [5] } },
+  ];
+}
+
+/** La tarea semanal de «jueves" con que se sembró antes (todos los jueves a las 7:00). */
 const SEMANAL_ANTERIOR = {
   titulo: 'Cargar reportes (lotes, vencimientos y consumos)',
   hora: '07:00',
