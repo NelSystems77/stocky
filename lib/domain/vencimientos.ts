@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import { diasHabilesEntre, esSegundoSabado, sumarDias } from './calendario';
 import type { LoteGuardado } from './lotes';
 import type { FechaISO } from './types';
@@ -153,7 +154,7 @@ export function analizarVencimientos(p: {
     (a, b) =>
       RANGO[a.nivel ?? 'nada'] - RANGO[b.nivel ?? 'nada'] ||
       a.diasParaVencer - b.diasParaVencer ||
-      a.lote.codigo.localeCompare(b.lote.codigo) ||
+      compararCodigos(a.lote.codigo, b.lote.codigo) ||
       a.lote.id.localeCompare(b.lote.id),
   );
 }

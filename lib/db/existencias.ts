@@ -1,3 +1,4 @@
+import { compararCodigos } from '@/lib/domain/codigos';
 import { collection, getDocs, onSnapshot, Timestamp, type Unsubscribe } from 'firebase/firestore';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
@@ -26,7 +27,7 @@ export function suscribirExistencias(uid: string, alCambiar: (lista: Existencia[
         const r = ExistenciaSchema.safeParse(d.data());
         if (r.success) lista.push(r.data);
       }
-      lista.sort((a, b) => a.codigo.localeCompare(b.codigo));
+      lista.sort((a, b) => compararCodigos(a.codigo, b.codigo));
       alCambiar(lista);
     },
     () => alCambiar([]),

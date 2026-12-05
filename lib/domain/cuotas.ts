@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import { diaDe, DIAS_MES_PROMEDIO, fechaDeDia, armarTramos } from './tramos';
 import type { ConsumoImportado } from './riesgo';
 import type { FechaISO } from './types';
@@ -300,7 +301,7 @@ export interface ParametrosCuota {
 }
 
 function comparar(a: SugerenciaCuota, b: SugerenciaCuota): number {
-  return ORDEN_GRUPOS.indexOf(a.grupo) - ORDEN_GRUPOS.indexOf(b.grupo) || a.codigo.localeCompare(b.codigo);
+  return compararCodigos(a.codigo, b.codigo);
 }
 
 export function sugerirCuotas(

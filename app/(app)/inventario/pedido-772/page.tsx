@@ -254,7 +254,7 @@ export default function Pedido772Pantalla() {
             <p className="font-semibold">
               {enviar.length} {enviar.length === 1 ? 'línea' : 'líneas'} · {ETIQUETA_GRUPO_772[grupo]}
             </p>
-            <p className="text-xs text-text-muted">Primero lo que antes se acaba.</p>
+            <p className="text-xs text-text-muted">En el orden de los códigos de SIFA.</p>
           </Card>
 
           <label className="flex flex-col gap-1 text-xs text-text-muted">

@@ -171,11 +171,8 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
   const resumen = resumenPedidoAldi(lineas);
   // Las líneas por revisar se cuentan sobre lo calculado: ponerlas en 0 no las saca de la lista a revisar.
   const porRevisar = useMemo(() => calculado?.lineas.filter((l) => l.criterio === 'agotadoSinConsumo') ?? [], [calculado]);
-  // Lo que no llega al ingreso, primero lo que antes se acaba.
-  const urgentes = useMemo(
-    () => (calculado?.lineas.filter((l) => l.antesDelIngreso) ?? []).toSorted((a, b) => a.antesDelIngreso!.cobertura - b.antesDelIngreso!.cobertura),
-    [calculado],
-  );
+  // Lo que no llega al ingreso (ya viene en el orden de SIFA).
+  const urgentes = useMemo(() => calculado?.lineas.filter((l) => l.antesDelIngreso) ?? [], [calculado]);
   // Los que no llegan y no van en el pedido: no entraron (cubiertos por su cuota) o se pusieron en 0.
   const urgentesFuera = useMemo(() => {
     const pedidos = new Set(lineas.map((l) => l.codigo));
@@ -381,7 +378,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
                 </p>
                 {urgentes.length > 0 && (
                   <button type="button" aria-pressed={filtroActivo === 'urgentes'} onClick={() => alternarFiltro('urgentes')} className={`self-start ${chip(filtroActivo === 'urgentes')}`}>
-                    {filtroActivo === 'urgentes' ? 'Ver todo el pedido' : `Ver solo estos, por urgencia (${urgentes.length})`}
+                    {filtroActivo === 'urgentes' ? 'Ver todo el pedido' : `Ver solo estos (${urgentes.length})`}
                   </button>
                 )}
                 {urgentesFuera.length > 0 && (

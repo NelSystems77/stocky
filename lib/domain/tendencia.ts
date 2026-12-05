@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import type { ConsumoImportado } from './riesgo';
 import { armarTramos, DIAS_MES_PROMEDIO, type Tramos } from './tramos';
 import { deUnidadesBase, TABLA_UD_INICIAL, type TablaUD } from './unidades';
@@ -72,9 +73,9 @@ export interface ResultadoTendencia extends Tramos {
 function comparar(a: FilaTendencia, b: FilaTendencia): number {
   const grupo = ORDEN_TENDENCIA.indexOf(a.grupo) - ORDEN_TENDENCIA.indexOf(b.grupo);
   if (grupo !== 0) return grupo;
-  if (a.grupo === 'sube') return b.cambio! - a.cambio! || a.codigo.localeCompare(b.codigo);
-  if (a.grupo === 'baja') return a.cambio! - b.cambio! || a.codigo.localeCompare(b.codigo);
-  return a.codigo.localeCompare(b.codigo);
+  if (a.grupo === 'sube') return b.cambio! - a.cambio! || compararCodigos(a.codigo, b.codigo);
+  if (a.grupo === 'baja') return a.cambio! - b.cambio! || compararCodigos(a.codigo, b.codigo);
+  return compararCodigos(a.codigo, b.codigo);
 }
 
 export function calcularTendencia(
@@ -126,7 +127,7 @@ function lineaBase(productos: readonly ProductoTendencia[], tramo: Tramos['tramo
       muyBajo: deUnidadesBase(mensual, p.ud, tabla) < 1,
     });
   }
-  return base.sort((a, b) => a.codigo.localeCompare(b.codigo));
+  return base.sort((a, b) => compararCodigos(a.codigo, b.codigo));
 }
 
 export function notaTendencia(f: Pick<FilaTendencia, 'enCero' | 'muyBajo'>): string {

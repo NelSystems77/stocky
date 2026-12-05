@@ -1,3 +1,4 @@
+import { compararCodigos } from '@/lib/domain/codigos';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cajasAprox, type Empaques } from '@/lib/domain/empaques';
@@ -86,7 +87,7 @@ export function reportePedidoAldi(
   const todas = [
     ...lineas.map((l) => ({ fila: deLinea(l), revisar: l.criterio === 'agotadoSinConsumo' })),
     ...(extra.cubiertos ?? []).map((o) => ({ fila: deCubierto(o), revisar: false })),
-  ].sort((a, b) => String(a.fila[0]).localeCompare(String(b.fila[0])));
+  ].sort((a, b) => compararCodigos(String(a.fila[0]), String(b.fila[0])));
   return {
     titulo: m.tipo === 'compras' ? 'Pedido de Compras y Tránsito' : 'Pedido al ALDI',
     usuario: e.usuario,

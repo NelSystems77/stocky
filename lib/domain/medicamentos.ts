@@ -1,4 +1,4 @@
-import { esCodigoValido, normalizarCodigo } from './codigos';
+import { compararCodigos, esCodigoValido, normalizarCodigo } from './codigos';
 import { normalizarUD } from './unidades';
 
 /**
@@ -74,7 +74,7 @@ export function normalizarPropios(valor: unknown): ProductoBase[] {
     if (typeof descripcion !== 'string' || descripcion.trim() === '' || typeof ud !== 'string' || ud.trim() === '') continue;
     lista.push({ codigo, descripcion: descripcion.slice(0, MAX_DESCRIPCION), ud: ud.slice(0, MAX_UD) });
   }
-  return lista.sort((a, b) => a.codigo.localeCompare(b.codigo));
+  return lista.sort((a, b) => compararCodigos(a.codigo, b.codigo));
 }
 
 /** `existentes` = lo que ya se puede elegir (reporte y agregados): no se duplica un código. */

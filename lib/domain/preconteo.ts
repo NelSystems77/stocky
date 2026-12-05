@@ -1,4 +1,4 @@
-import { esCodigoValido, normalizarCodigo } from './codigos';
+import { compararCodigos, esCodigoValido, normalizarCodigo } from './codigos';
 import type { FechaISO } from './types';
 import { aUnidadesBase, deUnidadesBase, normalizarUD, TABLA_UD_INICIAL, type TablaUD } from './unidades';
 
@@ -86,7 +86,7 @@ export function diferenciaPreconteo(r: Pick<RegistroPreconteo, 'cantidad' | 'rec
 
 /** Más reciente primero; a igual fecha, por código. */
 export function ordenarPreconteos(registros: readonly RegistroPreconteo[]): RegistroPreconteo[] {
-  return [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || a.codigo.localeCompare(b.codigo));
+  return [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || compararCodigos(a.codigo, b.codigo));
 }
 
 /** `mes` es `YYYY-MM`. */
@@ -96,7 +96,7 @@ export function preconteosDelMes(registros: readonly RegistroPreconteo[], mes: s
 
 /** Entregas sin recibir, de la más antigua a la más reciente (las que más urge reclamar primero). */
 export function preconteosPendientes(registros: readonly RegistroPreconteo[]): RegistroPreconteo[] {
-  return registros.filter((r) => r.recibida === null).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.codigo.localeCompare(b.codigo));
+  return registros.filter((r) => r.recibida === null).sort((a, b) => a.fecha.localeCompare(b.fecha) || compararCodigos(a.codigo, b.codigo));
 }
 
 export interface ResumenEntregasPendientes {
@@ -151,7 +151,7 @@ export function totalesPreconteo(registros: readonly RegistroPreconteo[]): Total
     filas.set(llave, f);
   }
   const porProducto = [...filas.values()].sort(
-    (a, b) => b.entregado - a.entregado || a.codigo.localeCompare(b.codigo) || a.presentacion - b.presentacion,
+    (a, b) => b.entregado - a.entregado || compararCodigos(a.codigo, b.codigo) || a.presentacion - b.presentacion,
   );
   return { entregas: registros.length, pendientes, conDiferencia, porProducto };
 }

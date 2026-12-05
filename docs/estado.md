@@ -5,6 +5,8 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 
 ## Dónde estamos
 
+- **Orden de SIFA en reportes y listas, 771 y 772 (2026-12-05):** publicado desde `feat/orden-sifa`, tras recorrido local completo como 771 y 772 con reportes reales. Sin probar: Excel exportado, vencimientos con lotes y el celular. Incluye el gris de urgentes en el extra pedido y la línea de la fórmula del PDF.
+- **Cierre del 2026-12-05:** PR 51 y 52 publicados. En producción (771) ya están existencias y consumos del 03/12, la sincronización celular ↔ computador se comprobó y el pedido de diciembre se recalculó (69 para valorar extra pedido). Pendiente: probar en el celular las tareas y Chango de la 772 (con clave real); en el PDF de extra pedido, el signo «−» de la línea de la fórmula sale mal; ese PDF no marca los que se acaban antes de la entrega; «Sincronizado» no comprueba que los datos sean los del servidor (mejora propuesta, sin decidir).
 - **Existencias antiguas bloqueadas y «Sin lote» (2026-12-05):** publicado desde `fix/existencias-antiguas`.
 - **Chango IA de la 772 con clave propia (2026-12-05):** publicado desde `feat/tareas-772`. Falta que la persona de la 772 pruebe con una clave real. Al publicar se despliega la Function `claveChango`.
 - **Tareas de la 772 y eliminar tareas (2026-12-05):** publicado desde `feat/tareas-772`. En Hoy las tareas se quedan debajo de las alertas (771 y 772). Hoy usa Stocky una sola persona por unidad; a futuro podrían coexistir más usuarios.

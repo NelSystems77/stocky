@@ -12,7 +12,7 @@ const { lineas } = calcularPedidoAldi(
   [
     { codigo: '110-16-0010', descripcion: 'PARACETAMOL 500 MG', ud: 'CN', cuota: 10000, existencia: 4000, consumoMensual: 4000 },
     { codigo: '110-16-0020', descripcion: 'AMOXICILINA 500 MG', ud: 'CN', cuota: 10000, existencia: 4000, consumoMensual: 8000 },
-    { codigo: '110-20-0001', descripcion: 'JERINGA 5 ML', ud: 'FC', cuota: 10, existencia: 0, consumoMensual: null },
+    { codigo: '110-20-0100', descripcion: 'JERINGA 5 ML', ud: 'FC', cuota: 10, existencia: 0, consumoMensual: null },
   ],
   { factor: 1.5, dias: 30 },
 );

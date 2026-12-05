@@ -9,6 +9,9 @@ const GRIS_CLARO: [number, number, number] = [243, 244, 246];
 /** Gris de las filas resaltadas (con diferencia): se distingue del rayado y no gasta los colores de lo urgente. */
 const GRIS_RESALTE: [number, number, number] = [209, 213, 219];
 
+/** La fuente del PDF no tiene estos signos: salían como comillas y desarmaban la línea. */
+export const textoPdf = (texto: string) => texto.replaceAll('−', '-').replaceAll('≈', '~').replaceAll('→', '->').replaceAll('≥', '>=').replaceAll('≤', '<=');
+
 /** Genera el PDF en el dispositivo (jspdf se carga solo cuando se pide un reporte). */
 export async function generarPdf(d: DatosReporte): Promise<Uint8Array> {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
@@ -30,7 +33,7 @@ export async function generarPdf(d: DatosReporte): Promise<Uint8Array> {
   doc.setTextColor(75, 85, 99);
   let y = 36;
   for (const linea of d.detalle) {
-    doc.text(linea, margen, y);
+    doc.text(textoPdf(linea), margen, y);
     y += 5;
   }
 
@@ -43,7 +46,7 @@ export async function generarPdf(d: DatosReporte): Promise<Uint8Array> {
   autoTable(doc, {
     startY: y + 1,
     head: [d.columnas],
-    body: d.filas.map((f) => f.map((c) => String(c))),
+    body: d.filas.map((f) => f.map((c) => textoPdf(String(c)))),
     margin: { left: margen, right: margen, bottom: 16 },
     styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2, textColor: AZUL_NOCHE, overflow: 'linebreak' },
     headStyles: { fillColor: AZUL_NOCHE, textColor: 255, fontStyle: 'bold' },
@@ -74,7 +77,7 @@ export async function generarPdf(d: DatosReporte): Promise<Uint8Array> {
   doc.setFontSize(9);
   for (const linea of d.resumen) {
     yResumen += 5.5;
-    doc.text(linea, margen, yResumen);
+    doc.text(textoPdf(linea), margen, yResumen);
   }
 
   pieDePagina(doc, ancho, alto, margen);
@@ -100,7 +103,7 @@ export async function generarPdfResumen(d: DatosResumen): Promise<Uint8Array> {
   doc.setTextColor(75, 85, 99);
   let y = 36;
   for (const linea of d.detalle) {
-    doc.text(linea, margen, y);
+    doc.text(textoPdf(linea), margen, y);
     y += 5;
   }
   y += 4;
@@ -132,7 +135,7 @@ export async function generarPdfResumen(d: DatosResumen): Promise<Uint8Array> {
     autoTable(doc, {
       startY: y,
       head: [s.columnas],
-      body: s.filas.map((f) => f.map((c) => String(c))),
+      body: s.filas.map((f) => f.map((c) => textoPdf(String(c)))),
       margin: { left: margen, right: margen, bottom: 16 },
       styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2, textColor: AZUL_NOCHE, overflow: 'linebreak' },
       headStyles: { fillColor: AZUL_NOCHE, textColor: 255, fontStyle: 'bold' },
@@ -150,7 +153,7 @@ export async function generarPdfResumen(d: DatosResumen): Promise<Uint8Array> {
         doc.addPage();
         y = 18;
       }
-      doc.text(linea, margen, y);
+      doc.text(textoPdf(linea), margen, y);
       y += 5;
     }
     y += 6;

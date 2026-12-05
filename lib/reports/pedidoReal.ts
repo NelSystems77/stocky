@@ -12,6 +12,8 @@ export function reportePedidoReal(
   m: { titulo: string; periodo: string; fechaReporteSifa: FechaISO | null; hoy: FechaISO; empaques: Empaques; siguiente?: FechaISO },
   e: Emisor,
 ): DatosReporte {
+  // Lo urgente se ve en gris sin sacarlo del orden de SIFA.
+  const urgentes = filas.flatMap((f, i) => (f.antesDelIngreso && f.faltaReal > 0 ? [i] : []));
   return {
     titulo: m.titulo,
     usuario: e.usuario,
@@ -31,7 +33,8 @@ export function reportePedidoReal(
       cajasAprox(aUnidadesBase(f.faltaReal, f.ud), m.empaques.get(f.codigo)),
     ]),
     columnasNumericas: [4, 5, 6, 7, 8],
-    resumen: [`Productos en la lista: ${filas.length}`, 'Stocky solo avisa: tú decides si va en un extra pedido.'],
+    ...(urgentes.length > 0 ? { filasResaltadas: urgentes, columnasNegrita: [7] } : {}),
+    resumen: [`Productos en la lista: ${filas.length}`, ...(urgentes.length > 0 ? [`En gris (${urgentes.length}): se acaban antes de que llegue este pedido.`] : []), 'Stocky solo avisa: tú decides si va en un extra pedido.'],
     nombreArchivo: `pedido_enviado_${m.periodo}_${m.hoy.replaceAll('-', '')}`,
   };
 }

@@ -1,3 +1,4 @@
+import { compararCodigos } from './codigos';
 import { diasAgotado, type RegistroAgotado } from './agotados';
 import { normalizarBusqueda } from './busqueda';
 import { danadosDelMes, ETIQUETA_MOTIVO, ordenarDanados, totalesDanados, type RegistroDanado } from './danados';
@@ -166,7 +167,7 @@ export function seleccionarProductos(pregunta: string, productos: readonly Produ
     for (const w of palabras) if (pajar.includes(w)) puntos += 1;
     if (puntos > 0) puntuados.push({ p, puntos });
   }
-  return puntuados.sort((a, b) => b.puntos - a.puntos || a.p.codigo.localeCompare(b.p.codigo)).slice(0, max).map((x) => x.p);
+  return puntuados.sort((a, b) => b.puntos - a.puntos || compararCodigos(a.p.codigo, b.p.codigo)).slice(0, max).map((x) => x.p);
 }
 
 const cant = (p: Pick<ProductoChango, 'ud'>, base: number | undefined) => (base === undefined ? 'sin dato' : formatearEnUD(base, p.ud));
@@ -367,11 +368,11 @@ export function armarContexto(d: DatosChango, pregunta = ''): string {
   const bajos = conEstado
     .filter((x) => x.estado === 'bajo')
     .map((x) => x.p)
-    .sort((a, b) => (a.existencia ?? 0) / (a.cuotaMinima || 1) - (b.existencia ?? 0) / (b.cuotaMinima || 1) || a.codigo.localeCompare(b.codigo));
+    .sort((a, b) => (a.existencia ?? 0) / (a.cuotaMinima || 1) - (b.existencia ?? 0) / (b.cuotaMinima || 1) || compararCodigos(a.codigo, b.codigo));
   const porCobertura = (nivel: NivelRiesgo) =>
     activos
       .filter((p) => p.riesgo?.nivel === nivel)
-      .sort((a, b) => (a.riesgo?.cobertura ?? Infinity) - (b.riesgo?.cobertura ?? Infinity) || a.codigo.localeCompare(b.codigo));
+      .sort((a, b) => (a.riesgo?.cobertura ?? Infinity) - (b.riesgo?.cobertura ?? Infinity) || compararCodigos(a.codigo, b.codigo));
   const criticos = porCobertura('critico');
   const enRiesgo = porCobertura('riesgo');
 

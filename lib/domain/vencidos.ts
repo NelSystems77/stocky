@@ -1,4 +1,4 @@
-import { esCodigoValido, normalizarCodigo } from './codigos';
+import { compararCodigos, esCodigoValido, normalizarCodigo } from './codigos';
 import type { FechaISO } from './types';
 
 export type OrigenVencido = 'manual' | 'reporte';
@@ -58,7 +58,7 @@ export function validarVencido(entrada: EntradaVencido): ResultadoVencido {
 
 /** Más reciente primero; a igual fecha, por código. */
 export function ordenarVencidos(registros: readonly RegistroVencido[]): RegistroVencido[] {
-  return [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || a.codigo.localeCompare(b.codigo) || a.lote.localeCompare(b.lote));
+  return [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || compararCodigos(a.codigo, b.codigo) || a.lote.localeCompare(b.lote));
 }
 
 /** `mes` es `YYYY-MM`, por fecha de registro. */

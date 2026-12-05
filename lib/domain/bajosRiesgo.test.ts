@@ -42,13 +42,13 @@ describe('bajosYRiesgo (A3, A4 y A5)', () => {
   it('incluye solo A3, A4 y A5; los agotados, los sin consumo no bajos y los ok quedan fuera', () => {
     expect(filas.map((f) => f.producto.codigo).sort()).toEqual(['110-00-0002', '110-00-0003', '110-00-0004', '110-00-0005', '110-00-0007']);
   });
-  it('ordena crítico (menos días primero), luego en riesgo, luego bajos (el más lejos de su mínima primero)', () => {
+  it('sale en el orden de SIFA y cada uno con su prioridad', () => {
     expect(filas.map((f) => [f.producto.codigo, f.prioridad])).toEqual([
-      ['110-00-0005', 'critico'],
-      ['110-00-0003', 'critico'],
       ['110-00-0002', 'riesgo'],
-      ['110-00-0007', 'bajo'],
+      ['110-00-0003', 'critico'],
       ['110-00-0004', 'bajo'],
+      ['110-00-0005', 'critico'],
+      ['110-00-0007', 'bajo'],
     ]);
   });
   it('un producto crítico y bajo sale una sola vez, con la prioridad más urgente y la marca de bajo', () => {
@@ -59,7 +59,7 @@ describe('bajosYRiesgo (A3, A4 y A5)', () => {
   it('sin consumos cargados solo hay bajos', () => {
     const solo = bajosYRiesgo(productos, new Map());
     expect(solo.map((f) => f.prioridad)).toEqual(['bajo', 'bajo', 'bajo']);
-    expect(solo.map((f) => f.producto.codigo)).toEqual(['110-00-0007', '110-00-0004', '110-00-0005']);
+    expect(solo.map((f) => f.producto.codigo)).toEqual(['110-00-0004', '110-00-0005', '110-00-0007']);
   });
   it('un producto sin existencia importada no entra', () => {
     expect(bajosYRiesgo([prod('110-00-0009', undefined)], new Map())).toEqual([]);

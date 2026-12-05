@@ -1,4 +1,4 @@
-import { esCodigoValido, normalizarCodigo } from './codigos';
+import { compararCodigos, esCodigoValido, normalizarCodigo } from './codigos';
 import { estadoStock } from './stock';
 import type { FechaISO } from './types';
 
@@ -67,10 +67,10 @@ export function diasAgotado(r: Pick<RegistroAgotado, 'fechaAgotado' | 'fechaIngr
 /** Registros activos (más antiguos primero) y cerrados (más recientes primero). */
 export function separarRegistros(registros: readonly RegistroAgotado[]): { activos: RegistroAgotado[]; cerrados: RegistroAgotado[] } {
   return {
-    activos: registros.filter(esAbierto).sort((a, b) => a.fechaAgotado.localeCompare(b.fechaAgotado) || a.codigo.localeCompare(b.codigo)),
+    activos: registros.filter(esAbierto).sort((a, b) => compararCodigos(a.codigo, b.codigo)),
     cerrados: registros
       .filter((r) => !esAbierto(r))
-      .sort((a, b) => (b.fechaIngreso ?? '').localeCompare(a.fechaIngreso ?? '') || a.codigo.localeCompare(b.codigo)),
+      .sort((a, b) => (b.fechaIngreso ?? '').localeCompare(a.fechaIngreso ?? '') || compararCodigos(a.codigo, b.codigo)),
   };
 }
 

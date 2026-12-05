@@ -56,11 +56,11 @@ describe('comparación con lo propuesto', () => {
   it('el próximo ingreso es el segundo sábado del mes siguiente', () => {
     expect(horizonteDe('2026-12', '2026-12-03')).toEqual({ desde: '2026-12-03', ingreso: '2026-12-12', siguiente: '2027-01-09' });
   });
-  it('al extra solo entra lo que faltará antes del pedido siguiente, primero lo que antes se acaba', () => {
+  it('al extra solo entra lo que faltará antes del pedido siguiente, en el orden de SIFA', () => {
     // 0002: hay 10 + pidió 40 → faltan 72. 0001: hay 100 → 22. 0003, 0004 y 0005 alcanzan con lo pedido.
     expect(paraExtraPedido(filas).map((f) => [f.codigo, f.faltaReal, f.antesDelIngreso])).toEqual([
-      ['110-00-0002', 72, true],
       ['110-00-0001', 22, false],
+      ['110-00-0002', 72, true],
     ]);
   });
   it('un topado por poco entra si de verdad no alcanza, y lo que viene en camino cuenta', () => {

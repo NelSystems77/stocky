@@ -1,4 +1,4 @@
-import { esCodigoValido, normalizarCodigo } from './codigos';
+import { compararCodigos, esCodigoValido, normalizarCodigo } from './codigos';
 import type { RegistroTraslado } from './traslados';
 import type { FechaISO } from './types';
 
@@ -67,5 +67,5 @@ export function entradasPorRevisar(
     if (fechas.length === 0) continue;
     salida.push({ desabasto: d, fecha: fechas.sort().at(-1)!, existencia: enReporte?.existencia ?? null });
   }
-  return salida.sort((a, b) => a.desabasto.codigo.localeCompare(b.desabasto.codigo));
+  return salida.sort((a, b) => compararCodigos(a.desabasto.codigo, b.desabasto.codigo));
 }
