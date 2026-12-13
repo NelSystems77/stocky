@@ -279,6 +279,7 @@ function seccionesVencimientos(d: DatosChango, pregunta: string, enUD: (codigo: 
 
 const CRITERIO_TEXTO: Record<NonNullable<LineaAldi['criterio']>, string> = {
   consumo: 'según consumo × factor',
+  cobertura: 'según cobertura hasta el ingreso siguiente + colchón',
   limitadaPorCuota: 'limitado por la cuota',
   sinConsumo: 'sin consumo cargado: hasta la cuota',
   sinCuota: 'sin cuota: según consumo',

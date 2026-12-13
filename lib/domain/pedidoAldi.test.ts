@@ -3,6 +3,9 @@ import {
   aplicarAjustes,
   calcularPedidoAldi,
   cantidadAPedir,
+  diasCoberturaCompras,
+  diasHastaIngresoSiguiente,
+  etiquetaPedidoGuardado,
   etiquetaPeriodo,
   enCaminoPorCodigo,
   faltaAntesDelIngreso,
@@ -199,5 +202,86 @@ describe('parámetros del pedido', () => {
     expect(etiquetaPeriodo(30)).toBe('mensual');
     expect(etiquetaPeriodo(15)).toBe('15 días');
     expect(etiquetaPeriodo(1)).toBe('1 día');
+  });
+});
+
+describe('por cobertura: consumo diario × (días hasta el ingreso siguiente + colchón) − existencia', () => {
+  // 30 CN al mes = 1 CN al día; existencia 40 CN (los productos de prueba parten de 4 000 unidades).
+  const C = { factor: 1.25, dias: 30, cobertura: { diasHastaIngreso: 43, colchon: 7 } };
+
+  it('pide hasta cubrir 43 + 7 días sin restar el consumo del período', () => {
+    expect(calcularPedidoAldi([producto(30)], C).lineas[0]).toMatchObject({ criterio: 'cobertura', objetivo: 5000, calculada: 10, colchon: 7 });
+  });
+  it('descuenta lo que viene en camino y no pide si ya alcanza', () => {
+    expect(calcularPedidoAldi([producto(30, { enCamino: 600 })], C).lineas[0]?.calculada).toBe(4);
+    expect(calcularPedidoAldi([producto(30, { existencia: 6000 })], C)).toMatchObject({ lineas: [], cuentas: { yaCubierto: 1 } });
+  });
+  it('todos llevan la misma fórmula: un factor propio guardado no se usa', () => {
+    const l = calcularPedidoAldi([producto(30, { factor: 2 })], C).lineas[0]!;
+    expect(l).toMatchObject({ criterio: 'cobertura', calculada: 10 });
+    expect(l.factorPropio).toBeUndefined();
+  });
+  it('un colchón de 3, 5 o 7 días cambia lo pedido', () => {
+    const pedir = (colchon: number) => calcularPedidoAldi([producto(30)], { ...C, cobertura: { diasHastaIngreso: 43, colchon } }).lineas[0]?.calculada;
+    expect([pedir(3), pedir(5), pedir(7)]).toEqual([6, 8, 10]);
+  });
+  it('el pedido doble cubre más días con el mismo colchón', () => {
+    const doble = { ...C, cobertura: { diasHastaIngreso: 75, colchon: 7, doble: true } };
+    expect(calcularPedidoAldi([producto(30)], doble).lineas[0]).toMatchObject({ objetivo: 8200, calculada: 42 });
+  });
+  it('un producto en desabasto usa la cuota como consumo mensual con la misma cobertura', () => {
+    // Cuota 20 000 (200 CN): 200 ÷ 30 × (43 + 7) = 333,3 CN − 1 000 de existencia (10 CN) − 20 CN en camino = 303,3 → 304.
+    const x = producto(null, { existencia: 1000, enCamino: 2000, desabasto: { cuota: 20000 } });
+    expect(calcularPedidoAldi([x], C).lineas[0]).toMatchObject({ criterio: 'desabasto', calculada: 304 });
+  });
+  it('queda en 1,4 a 1,7 meses de consumo y bastante por debajo de los 2,25 del libro', () => {
+    const l = calcularPedidoAldi([producto(30, { existencia: 0 })], C).lineas[0]!;
+    expect(l.calculada / 30).toBeGreaterThan(1.4);
+    expect(l.calculada / 30).toBeLessThan(1.7);
+  });
+  it('marca la cuota que pasa y no redondea a empaque', () => {
+    expect(calcularPedidoAldi([producto(30, { cuota: 3000 })], C).lineas[0]?.sobreCuota).toBe(true);
+    expect(calcularPedidoAldi([producto(31)], C).lineas[0]?.calculada).toBe(12);
+  });
+  it('el desabasto y el producto en 0 sin consumo no cambian', () => {
+    expect(calcularPedidoAldi([producto(null, { existencia: 0 })], C).lineas[0]).toMatchObject({ criterio: 'agotadoSinConsumo', calculada: 100 });
+  });
+  it('valida días y colchón', () => {
+    expect(validarParametrosAldi(C)).toEqual({ ok: true, valor: C });
+    expect(validarParametrosAldi({ ...C, cobertura: { diasHastaIngreso: 0, colchon: 7 } }).ok).toBe(false);
+    expect(validarParametrosAldi({ ...C, cobertura: { diasHastaIngreso: 43, colchon: -1 } }).ok).toBe(false);
+    expect(validarParametrosAldi({ ...C, cobertura: { diasHastaIngreso: 43, colchon: 61 } }).ok).toBe(false);
+  });
+  it('días hasta el ingreso del mes siguiente', () => {
+    expect(diasHastaIngresoSiguiente('2026-11-30')).toBe(40); // recibe el 12/12; siguiente 9/01
+    expect(diasHastaIngresoSiguiente('2026-12-03')).toBe(37);
+    expect(diasHastaIngresoSiguiente('2026-12-28')).toBe(47); // recibe el 9/01; siguiente 13/02
+    expect(diasHastaIngresoSiguiente('2026-12-28', [], true)).toBe(75); // doble: hasta el 13/03
+    expect(diasHastaIngresoSiguiente('2026-11-30', [], true)).toBe(75); // recibe el 12/12; hasta el 13/02
+  });
+});
+
+describe('Compras y Tránsito: días de entrega y de cobertura por proveedor', () => {
+  it('cubre hasta que llegue más los días que se escriban', () => {
+    expect(diasCoberturaCompras(15, 30)).toBe(45);
+    expect(diasCoberturaCompras(45, 20)).toBe(65);
+  });
+  it('un plazo de entrega o de cobertura más largo pide más', () => {
+    const pedir = (entrega: number, ciclo: number) =>
+      calcularPedidoAldi([producto(30)], { factor: 1.25, dias: 30, cobertura: { diasHastaIngreso: diasCoberturaCompras(entrega, ciclo), colchon: 7, diasEntrega: entrega, diasCiclo: ciclo } }).lineas[0]?.calculada;
+    expect(pedir(15, 30)).toBe(12);
+    expect(pedir(45, 30)).toBe(42);
+    expect(pedir(15, 60)).toBe(42);
+  });
+  it('valida los días de entrega (1 a 90) y de cobertura (1 a 180)', () => {
+    const v = (diasEntrega: number, diasCiclo: number) => validarParametrosAldi({ factor: 1.25, dias: 30, cobertura: { diasHastaIngreso: 45, colchon: 7, diasEntrega, diasCiclo } }).ok;
+    expect([v(1, 1), v(90, 180)]).toEqual([true, true]);
+    for (const x of [0, -3, 1.5, 91, Number.NaN]) expect(v(x, 30)).toBe(false);
+    for (const x of [0, 1.5, 181, Number.NaN]) expect(v(15, x)).toBe(false);
+  });
+  it('la etiqueta del pedido guardado dice el plazo y el colchón', () => {
+    expect(etiquetaPedidoGuardado({ dias: 30, factor: 1.25, cobertura: { colchon: 5, diasEntrega: 20, diasCiclo: 45 } })).toBe('Llega en 20 días · cubre 45 · colchón 5 días');
+    expect(etiquetaPedidoGuardado({ dias: 30, factor: 1.25, cobertura: { colchon: 7, doble: true } })).toBe('Doble · colchón 7 días');
+    expect(etiquetaPedidoGuardado({ dias: 15, factor: 1.5 })).toBe('15 días · × 1,5');
   });
 });

@@ -15,12 +15,13 @@ const LineaSchema = z.object({
   objetivo: z.number().finite().nonnegative(),
   /** Consumo esperado del período (unidades base); `null` sin consumo. Ausente en pedidos de la primera versión. */
   consumo: z.number().finite().nonnegative().nullable().optional(),
-  criterio: z.enum(['consumo', 'limitadaPorCuota', 'sinConsumo', 'sinCuota', 'agotadoSinConsumo', 'desabasto']).optional(),
+  criterio: z.enum(['consumo', 'limitadaPorCuota', 'sinConsumo', 'sinCuota', 'agotadoSinConsumo', 'desabasto', 'cobertura']).optional(),
   calculada: z.number().int().positive(),
   cantidad: z.number().int().positive(),
   antesDelIngreso: z.object({ cobertura: z.number().finite().nonnegative(), diasAlIngreso: z.number().int().positive() }).optional(),
   enCamino: z.number().finite().positive().optional(),
   factorPropio: z.number().finite().positive().optional(),
+  colchon: z.number().int().nonnegative().optional(),
   pasaCuota: z.boolean().optional(),
   sobreCuota: z.boolean().optional(),
 });
@@ -31,8 +32,9 @@ export const PedidoAldiSchema = z.object({
   fechaReporteSifa: Fecha.nullable(),
   factor: z.number().finite().positive(),
   dias: z.number().int().positive(),
-  /** `2` = método del libro; sin dato, el método anterior. */
+  /** `3` = por cobertura (días hasta el ingreso siguiente + colchón); `2` = método del libro; sin dato, el método anterior. */
   metodo: z.number().int().optional(),
+  cobertura: z.object({ diasHastaIngreso: z.number().int().positive(), colchon: z.number().int().nonnegative(), doble: z.boolean().optional(), diasEntrega: z.number().int().positive().optional(), diasCiclo: z.number().int().positive().optional() }).optional(),
   lineas: z.array(LineaSchema),
 });
 
@@ -46,6 +48,7 @@ export interface NuevoPedidoAldi {
   factor: number;
   dias: number;
   metodo: number;
+  cobertura?: { diasHastaIngreso: number; colchon: number; doble?: boolean | undefined; diasEntrega?: number | undefined; diasCiclo?: number | undefined };
   lineas: LineaAldi[];
 }
 

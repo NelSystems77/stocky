@@ -14,6 +14,15 @@ import { deUnidadesBase, TABLA_UD_INICIAL, type TablaUD } from './unidades';
  *   objetivo            = consumo del período × factor
  *   a pedir             = objetivo − proyección − lo que viene en camino, hacia arriba a la UD entera
  *
+ * **Por cobertura** (decisión del 13-dic-2026, pedido ordinario): como el pedido llega unos 9 días después y el siguiente
+ * ingreso es el del mes que viene, se pide hasta cubrir desde hoy hasta ese ingreso más un colchón, sin restar el consumo
+ * del período:
+ *
+ *   a pedir = consumo diario × (días hasta el ingreso del mes siguiente + colchón) − existencia − en camino
+ *
+ * Todos los productos llevan la misma fórmula (también el de desabasto, con la cuota como consumo mensual). Un pedido
+ * **doble** cubre hasta el ingreso de dos meses adelante. No redondea a empaque: el ALDI lo hace.
+ *
  * La cuota **no es tope** (muchas están desactualizadas): solo se marca la línea cuyo objetivo la pasa.
  *
  * Un producto marcado en **desabasto** no se calcula con su consumo (estuvo en 0): objetivo = cuota × factor (la cuota
@@ -43,10 +52,41 @@ export const DIAS_VENTANA_PEDIDO = 92;
 export const MESES_VENTANA_PEDIDO = 3;
 export const DIAS_MAXIMOS = 90;
 
+/** Colchones que la persona puede elegir (días) y el predeterminado. */
+export const COLCHONES_ALDI = [3, 5, 7] as const;
+export const COLCHON_ALDI = 7;
+export const COLCHON_MAXIMO = 60;
+
+export interface CoberturaAldi {
+  /** Días naturales desde hoy hasta el ingreso que cubre el pedido (el del mes siguiente, o dos meses adelante si es doble). */
+  diasHastaIngreso: number;
+  /** Días de colchón que se suman. */
+  colchon: number;
+  /** Pedido doble: cubre hasta el ingreso de dos meses adelante. */
+  doble?: boolean | undefined;
+  /** Solo en Compras y Tránsito: días que la persona estima que tarda en llegar el producto. */
+  diasEntrega?: number | undefined;
+  /** Solo en Compras y Tránsito: días que debe cubrir el pedido después de llegar (cada proveedor es distinto). */
+  diasCiclo?: number | undefined;
+}
+
+/** Plazos que se aceptan en Compras y Tránsito (días) y sus valores iniciales. */
+export const DIAS_ENTREGA_MAXIMOS = 90;
+export const DIAS_CICLO_MAXIMOS = 180;
+export const DIAS_ENTREGA_COMPRAS = 15;
+export const DIAS_CICLO_COMPRAS = 30;
+
+/** Compras: hasta que llegue el producto (`diasEntrega`) y de ahí los días que debe cubrir (`diasCiclo`). */
+export function diasCoberturaCompras(diasEntrega: number, diasCiclo: number): number {
+  return diasEntrega + diasCiclo;
+}
+
 export interface ParametrosAldi {
   factor: number;
   /** Días calendario que cubre el pedido. */
   dias: number;
+  /** Si está, los productos con consumo se piden por cobertura (días hasta el ingreso + colchón) en vez de por factor. */
+  cobertura?: CoberturaAldi | undefined;
 }
 
 export type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string };
@@ -58,7 +98,43 @@ export function validarParametrosAldi(p: ParametrosAldi): Resultado<ParametrosAl
   if (!Number.isInteger(p.dias) || p.dias < 1 || p.dias > DIAS_MAXIMOS) {
     return { ok: false, error: `El período debe ser un número entero de días, de 1 a ${DIAS_MAXIMOS}.` };
   }
-  return { ok: true, valor: { factor: Math.round(p.factor * 1e6) / 1e6, dias: p.dias } };
+  const c = p.cobertura;
+  if (c !== undefined) {
+    if (!Number.isInteger(c.diasHastaIngreso) || c.diasHastaIngreso < 1 || c.diasHastaIngreso > 300) {
+      return { ok: false, error: 'Los días hasta el ingreso deben ser un entero de 1 a 300.' };
+    }
+    if (c.diasEntrega !== undefined && (!Number.isInteger(c.diasEntrega) || c.diasEntrega < 1 || c.diasEntrega > DIAS_ENTREGA_MAXIMOS)) {
+      return { ok: false, error: `Los días que tarda en llegar deben ser un entero de 1 a ${DIAS_ENTREGA_MAXIMOS}.` };
+    }
+    if (c.diasCiclo !== undefined && (!Number.isInteger(c.diasCiclo) || c.diasCiclo < 1 || c.diasCiclo > DIAS_CICLO_MAXIMOS)) {
+      return { ok: false, error: `Los días que debe cubrir después de llegar deben ser un entero de 1 a ${DIAS_CICLO_MAXIMOS}.` };
+    }
+    if (!Number.isInteger(c.colchon) || c.colchon < 0 || c.colchon > COLCHON_MAXIMO) {
+      return { ok: false, error: `El colchón debe ser un entero de 0 a ${COLCHON_MAXIMO} días.` };
+    }
+  }
+  return { ok: true, valor: { factor: Math.round(p.factor * 1e6) / 1e6, dias: p.dias, ...(c ? { cobertura: c } : {}) } };
+}
+
+const MS_DIA = 86_400_000;
+const aMs = (f: FechaISO) => Date.parse(`${f}T00:00:00Z`);
+
+/**
+ * Días naturales desde `hoy` hasta el ingreso del mes siguiente al que recibirá este pedido (el segundo sábado después del
+ * ingreso de la ventana actual). Ej.: el 28/12/2026 recibe el 9/01 y el siguiente ingreso es el 13/02: 47 días.
+ * Con `doble`, hasta el ingreso de un mes más adelante (el 13/03: 75 días).
+ */
+export function diasHastaIngresoSiguiente(hoy: FechaISO, feriados: readonly FechaISO[] = [], doble = false): number {
+  let [anio, mes] = ventanaPedidoAldi(hoy, feriados).ingreso.split('-').map(Number) as [number, number];
+  for (let i = 0; i < (doble ? 2 : 1); i++) [anio, mes] = mes === 12 ? [anio + 1, 1] : [anio, mes + 1];
+  return Math.round((aMs(segundoSabado(anio, mes)) - aMs(hoy)) / MS_DIA);
+}
+
+/** Cómo se hizo un pedido guardado: «Mensual · colchón 7 días», «Doble · colchón 5 días» o, en los antiguos, «mensual · × 1,25». */
+export function etiquetaPedidoGuardado(p: { dias: number; factor: number; cobertura?: { colchon: number; doble?: boolean | undefined; diasEntrega?: number | undefined; diasCiclo?: number | undefined } | undefined }): string {
+  if (p.cobertura?.diasEntrega) return `Llega en ${p.cobertura.diasEntrega} días · cubre ${p.cobertura.diasCiclo ?? DIAS_MES} · colchón ${p.cobertura.colchon} días`;
+  if (p.cobertura) return `${p.cobertura.doble ? 'Doble' : 'Mensual'} · colchón ${p.cobertura.colchon} días`;
+  return `${etiquetaPeriodo(p.dias)} · × ${String(Math.round(p.factor * 100) / 100).replace('.', ',')}`;
 }
 
 /** Texto del período: «mensual», «15 días»… */
@@ -116,7 +192,9 @@ export type CriterioAldi =
   | 'consumo'
   /** Igual, en un producto sin cuota en SIFA. */
   | 'sinCuota'
-  /** Marcado en desabasto: cuota × factor. */
+  /** Por cobertura: consumo diario × (días hasta el ingreso del mes siguiente + colchón) − existencia. */
+  | 'cobertura'
+  /** Marcado en desabasto: cuota × factor (por cobertura, la cuota hace de consumo mensual). */
   | 'desabasto'
   /** En 0, con cuota y sin consumo: se propone hasta la cuota para que la persona lo revise. */
   | 'agotadoSinConsumo'
@@ -147,6 +225,8 @@ export interface LineaAldi {
   enCamino?: number;
   /** Factor propio usado en esta línea. */
   factorPropio?: number;
+  /** Colchón (días) usado en una línea calculada por cobertura. */
+  colchon?: number;
   /** El objetivo pasa la cuota de SIFA (solo avisa). */
   sobreCuota?: boolean;
   /** Solo en pedidos guardados con el método anterior. */
@@ -290,9 +370,11 @@ export function calcularPedidoAldi(productos: readonly ProductoAldi[], p: Parame
       omitir(x, 'sinExistencia');
       continue;
     }
-    const propio = factorPropio(x.factor);
+    // Por cobertura todos los productos llevan la misma fórmula: no hay factor propio.
+    const propio = p.cobertura ? null : factorPropio(x.factor);
     const factor = propio ?? p.factor;
-    const consumo = mensual === null ? null : redondear(mensual * meses);
+    let consumo = mensual === null ? null : redondear(mensual * meses);
+    let colchonUsado: number | null = null;
     let objetivo: number;
     /** Lo que habrá cuando llegue el pedido, sin contar lo que viene en camino. */
     let disponible = x.existencia;
@@ -302,8 +384,15 @@ export function calcularPedidoAldi(productos: readonly ProductoAldi[], p: Parame
         omitir(x, 'desabastoSinCuota');
         continue;
       }
-      objetivo = cuotaDesabasto * factor * meses;
+      // Por cobertura, la cuota hace de consumo mensual: cuota ÷ 30 × (días + colchón).
+      objetivo = p.cobertura ? (cuotaDesabasto / DIAS_MES) * (p.cobertura.diasHastaIngreso + p.cobertura.colchon) : cuotaDesabasto * factor * meses;
       criterio = 'desabasto';
+    } else if (mensual !== null && mensual > 0 && p.cobertura) {
+      colchonUsado = p.cobertura.colchon;
+      objetivo = (mensual / DIAS_MES) * (p.cobertura.diasHastaIngreso + colchonUsado);
+      // El consumo que se muestra es el de hoy hasta el ingreso, sin el colchón.
+      consumo = redondear((mensual / DIAS_MES) * p.cobertura.diasHastaIngreso);
+      criterio = cuota === null ? 'sinCuota' : 'cobertura';
     } else if (consumo !== null && consumo > 0) {
       objetivo = consumo * factor;
       disponible = x.existencia - consumo;
@@ -322,7 +411,7 @@ export function calcularPedidoAldi(productos: readonly ProductoAldi[], p: Parame
       omitir(x, 'yaCubierto', { aPedir: sobra, consumo, objetivo });
       continue;
     }
-    const sobreCuota = criterio === 'consumo' && cuota !== null && objetivo > cuota;
+    const sobreCuota = (criterio === 'consumo' || criterio === 'cobertura') && cuota !== null && objetivo > cuota;
     r.lineas.push({
       codigo: x.codigo,
       descripcion: x.descripcion,
@@ -338,6 +427,7 @@ export function calcularPedidoAldi(productos: readonly ProductoAldi[], p: Parame
       ...camino(x),
       ...(sobreCuota ? { sobreCuota } : {}),
       ...(propio === null || criterio === 'agotadoSinConsumo' ? {} : { factorPropio: propio }),
+      ...(colchonUsado === null ? {} : { colchon: colchonUsado }),
     });
   }
   r.lineas.sort((a, b) => compararCodigos(a.codigo, b.codigo));
