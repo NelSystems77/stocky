@@ -24,7 +24,8 @@ import {
   armarPedido772,
   DIAS_COBERTURA_772,
   ETIQUETA_GRUPO_772,
-  FACTORES_772,
+  COLCHONES_772,
+  COLCHON_772,
   grupoDe,
   grupoDeSemana,
   GRUPOS_772,
@@ -58,8 +59,7 @@ export default function Pedido772Pantalla() {
   const { consumos, hayConsumos } = useRiesgo(es772 ? existencias : undefined);
   const [fecha, setFecha] = useState(() => proximoMiercoles(hoyCostaRica()));
   const [grupoElegido, setGrupoElegido] = useState<Grupo772 | null>(null);
-  const [factor, setFactor] = useState<number>(1.25);
-  const [factorOtro, setFactorOtro] = useState<string | null>(null);
+  const [colchon, setColchon] = useState<number>(COLCHON_772);
   const [cantidades, setCantidades] = useState<Record<string, string>>({});
   const [quitadas, setQuitadas] = useState<ReadonlySet<string>>(new Set());
   const [agregadas, setAgregadas] = useState<string[]>([]);
@@ -81,8 +81,6 @@ export default function Pedido772Pantalla() {
   }, [uid, es772]);
 
   const grupo = grupoElegido ?? grupoDeSemana(fecha);
-  const factorUsado = factorOtro === null ? factor : Number(factorOtro.replace(',', '.'));
-  const factorValido = Number.isFinite(factorUsado) && factorUsado > 0 && factorUsado <= 10;
 
   const productos = useMemo<Producto772[]>(() => {
     if (!existencias || !datos) return [];
@@ -93,8 +91,8 @@ export default function Pedido772Pantalla() {
   const grupos = useMemo(() => datos?.grupos772 ?? new Map<string, Grupo772>(), [datos]);
 
   const propuesta = useMemo(
-    () => (factorValido ? proponer772(productos.filter((p) => grupoDe(p, grupos) === grupo), factorUsado) : []),
-    [productos, grupos, grupo, factorUsado, factorValido],
+    () => proponer772(productos.filter((p) => grupoDe(p, grupos) === grupo), colchon),
+    [productos, grupos, grupo, colchon],
   );
   const lineas = useMemo(
     () =>
@@ -103,10 +101,10 @@ export default function Pedido772Pantalla() {
         quitadas,
         agregadas: agregadas.flatMap((c) => {
           const p = porCodigo.get(c);
-          return p ? [lineaDe(p, factorValido ? factorUsado : 1)] : [];
+          return p ? [lineaDe(p, colchon)] : [];
         }),
       }),
-    [propuesta, cantidades, quitadas, agregadas, porCodigo, factorUsado, factorValido],
+    [propuesta, cantidades, quitadas, agregadas, porCodigo, colchon],
   );
   const enviar = paraEnviar(lineas);
   const enLista = useMemo(() => new Set(lineas.map((l) => l.codigo)), [lineas]);
@@ -164,7 +162,7 @@ export default function Pedido772Pantalla() {
 
   function guardar() {
     if (!uid || enviar.length === 0) return;
-    const pedido: Pedido772 = { id: crypto.randomUUID(), fecha, grupo, factor: factorUsado, lineas: lineasPedido() };
+    const pedido: Pedido772 = { id: crypto.randomUUID(), fecha, grupo, colchon, lineas: lineasPedido() };
     const fallo = () => mostrar('No se pudo guardar el pedido.', { tono: 'error' });
     void guardarPedido772(uid, pedido).catch(fallo);
     mostrar('Pedido guardado.', { tono: 'ok', accion: { etiqueta: 'Deshacer', alPulsar: () => void borrarPedido772(uid, pedido.id).catch(fallo) } });
@@ -187,7 +185,7 @@ export default function Pedido772Pantalla() {
         Inventario
       </Link>
       <p className="text-sm text-text-muted">
-        A pedir = consumo de {DIAS_COBERTURA_772} días × factor − existencia. Cada grupo se pide cada dos semanas. Tú agregas, quitas y cambias lo que quieras.
+        A pedir = consumo diario × ({DIAS_COBERTURA_772} días + colchón) − existencia. Cada grupo se pide cada dos semanas. Tú agregas, quitas y cambias lo que quieras.
       </p>
 
       <section aria-label="Parámetros" className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
@@ -223,16 +221,13 @@ export default function Pedido772Pantalla() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Factor">
-          {FACTORES_772.map((f) => (
-            <button key={f} type="button" aria-pressed={factorOtro === null && factor === f} onClick={() => { setFactor(f); setFactorOtro(null); setCantidades({}); }} className={chip(factorOtro === null && factor === f)}>
-              × {formatearNumero(f)}
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Colchón">
+          <span className="text-xs text-text-muted">Colchón</span>
+          {COLCHONES_772.map((c) => (
+            <button key={c} type="button" aria-pressed={colchon === c} onClick={() => { setColchon(c); setCantidades({}); }} className={chip(colchon === c)}>
+              {c} {c === 1 ? 'día' : 'días'}
             </button>
           ))}
-          <button type="button" aria-pressed={factorOtro !== null} onClick={() => setFactorOtro('')} className={chip(factorOtro !== null)}>
-            Otro
-          </button>
-          {factorOtro !== null && <input inputMode="decimal" aria-label="Factor" value={factorOtro} onChange={(e) => { setFactorOtro(e.target.value); setCantidades({}); }} className="min-h-11 w-24 rounded-xl bg-surface-2 px-3 text-sm text-text" />}
         </div>
       </section>
 

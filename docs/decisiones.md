@@ -725,3 +725,9 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - «Pedidos» son los productos de la factura (lo solicitado ya viene en ella, no se cruza con un pedido guardado); «en 0» es despachada = 0, con su condición (`6-0` cero abastecimiento…). Un despacho con menos de lo solicitado cuenta como recibido y no entra al memorando.
 - Se lee en el dispositivo y no se guarda (sin colecciones nuevas ni reglas). No cambia existencias, lotes ni vencimientos. El cruce de lotes contra SIFA (memorando `SP09RE08`) queda para después.
 
+## Pedido semanal de la 772 con colchón (2026-12-13)
+
+- Se quita el factor (1,25 / 1,5 / 2 / otro). A pedir = consumo diario × (15 días + colchón) − existencia − en camino, a la UD entera; el colchón es de **1, 2 o 3 días** (1 por defecto), igual que el 771 usa 3, 5 o 7.
+- Con el consumo de 15 días de ejemplo (100) y existencia 40: colchón 1 → 67, 2 → 74, 3 → 80. Sigue sin restarse un consumo previo a la llegada (llega el mismo día) y la cuota no es tope.
+- Los pedidos guardados antes conservan su factor (`factor` queda opcional); los nuevos guardan `colchon`.
+
