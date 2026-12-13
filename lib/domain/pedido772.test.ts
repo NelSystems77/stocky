@@ -20,21 +20,24 @@ describe('grupos', () => {
 const p = (extra: Partial<Producto772> = {}): Producto772 => ({ codigo: '110-16-0010', descripcion: 'X', ud: 'FC', cuota: 500, existencia: 40, consumoMensual: (100 * 30.4) / 15, ...extra });
 
 describe('pedido de 15 días', () => {
-  it('consumo × factor − existencia, sin restar el consumo previo a la llegada', () => {
-    expect(lineaDe(p(), 1.25)).toMatchObject({ consumo: 100, calculada: 85, alcanza: 6 });
+  it('consumo diario × (15 días + colchón) − existencia, sin restar el consumo previo a la llegada', () => {
+    // 100 en 15 días = 6,667 por día; existencia 40.
+    expect(lineaDe(p(), 1)).toMatchObject({ consumo: 100, calculada: 67, alcanza: 6 }); // 16 días = 106,67 − 40
+    expect(lineaDe(p(), 2).calculada).toBe(74); // 113,33 − 40 = 73,33, hacia arriba
+    expect(lineaDe(p(), 3).calculada).toBe(80); // 120 − 40
   });
   it('lo que ya alcanza no se propone; en 0 sin consumo va a revisar hasta la cuota', () => {
-    expect(proponer772([p({ existencia: 200 })], 1.25)).toEqual([]);
-    expect(proponer772([p({ existencia: 0, consumoMensual: null })], 1.25)[0]).toMatchObject({ calculada: 500, revisar: true });
-    expect(proponer772([p({ existencia: 10, consumoMensual: null })], 1.25)).toEqual([]);
+    expect(proponer772([p({ existencia: 200 })], 1)).toEqual([]);
+    expect(proponer772([p({ existencia: 0, consumoMensual: null })], 1)[0]).toMatchObject({ calculada: 500, revisar: true });
+    expect(proponer772([p({ existencia: 10, consumoMensual: null })], 1)).toEqual([]);
   });
   it('ordena por lo que antes se acaba y la cuota no es tope', () => {
-    const r = proponer772([p(), p({ codigo: '110-00-0002', existencia: 0, cuota: 10 })], 1.25);
-    expect(r.map((l) => [l.codigo, l.calculada])).toEqual([['110-00-0002', 125], ['110-16-0010', 85]]);
+    const r = proponer772([p(), p({ codigo: '110-00-0002', existencia: 0, cuota: 10 })], 1);
+    expect(r.map((l) => [l.codigo, l.calculada])).toEqual([['110-00-0002', 107], ['110-16-0010', 67]]);
   });
   it('la persona cambia, quita y agrega lo que quiera', () => {
-    const propuesta = proponer772([p(), p({ codigo: '110-00-0002' })], 1.25);
-    const extra = lineaDe(p({ codigo: '110-00-0009', existencia: 900 }), 1.25);
+    const propuesta = proponer772([p(), p({ codigo: '110-00-0002' })], 1);
+    const extra = lineaDe(p({ codigo: '110-00-0009', existencia: 900 }), 1);
     const r = armarPedido772(propuesta, { cantidades: { '110-16-0010': '90', '110-00-0009': '3' }, quitadas: new Set(['110-00-0002']), agregadas: [extra] });
     expect(r.map((l) => [l.codigo, l.cantidad, l.manual ?? false])).toEqual([['110-00-0009', 3, true], ['110-16-0010', 90, false]]);
     expect(paraEnviar(armarPedido772(propuesta, { cantidades: { '110-16-0010': '0' }, quitadas: new Set(), agregadas: [] }))).toHaveLength(1);

@@ -8,10 +8,11 @@ import { aUnidadesBase, deUnidadesBase } from './unidades';
  * tardar a las 9 p. m., queda ordenado y aplicado; los dos grupos se alternan, así que cada uno se pide **cada dos semanas** y lo pedido debe alcanzar
  * **15 días** (hasta que llega el siguiente de ese grupo):
  *
- *   a pedir = consumo de 15 días × factor − existencia − en camino, hacia arriba a la UD entera
+ *   a pedir = consumo diario × (15 días + colchón) − existencia − en camino, hacia arriba a la UD entera
  *
- * A diferencia del 771 no se resta un período de consumo previo a la llegada: aquí llega el mismo día y sumarlo pediría
- * de más (vencimientos). La cuota no es tope. Stocky propone; la persona agrega, quita y cambia lo que quiera.
+ * El colchón es de **1, 2 o 3 días** (desde 2026-12-13; antes se multiplicaba por un factor). A diferencia del 771 no se
+ * resta un período de consumo previo a la llegada: aquí llega el mismo día y sumarlo pediría de más (vencimientos). La
+ * cuota no es tope. Stocky propone; la persona agrega, quita y cambia lo que quiera.
  */
 
 export const GRUPOS_772 = ['solidos', 'liquidos', 'otros'] as const;
@@ -24,7 +25,9 @@ export const ETIQUETA_GRUPO_772: Record<Grupo772, string> = {
 };
 
 export const DIAS_COBERTURA_772 = 15;
-export const FACTORES_772 = [1.25, 1.5, 2] as const;
+/** Días de más sobre los 15 que se piden. */
+export const COLCHONES_772 = [1, 2, 3] as const;
+export const COLCHON_772 = 1;
 const DIAS_MES = 30.4;
 /** Miércoles de referencia: ese día se pidieron líquidos. */
 const ANCLA_LIQUIDOS: FechaISO = '2026-12-09';
@@ -134,15 +137,15 @@ export interface Linea772 {
   manual?: boolean;
 }
 
-/** La línea de un producto, aunque no haga falta pedirlo (para agregarlo a mano). */
-export function lineaDe(x: Producto772, factor: number): Linea772 {
+/** La línea de un producto, aunque no haga falta pedirlo (para agregarlo a mano). `colchon`: días sobre los 15. */
+export function lineaDe(x: Producto772, colchon: number): Linea772 {
   const cuota = x.cuota !== undefined && x.cuota > 0 ? x.cuota : 0;
   const existencia = x.existencia ?? 0;
   const mensual = x.consumoMensual ?? null;
   const consumo = mensual === null ? null : Math.round(((mensual * DIAS_COBERTURA_772) / DIAS_MES) * 1e6) / 1e6;
   let falta = 0;
   let revisar = false;
-  if (consumo !== null && consumo > 0) falta = consumo * factor - existencia - (x.enCamino ?? 0);
+  if (consumo !== null && consumo > 0) falta = (consumo * (DIAS_COBERTURA_772 + colchon)) / DIAS_COBERTURA_772 - existencia - (x.enCamino ?? 0);
   else if (cuota > 0 && existencia <= 0) {
     falta = cuota - (x.enCamino ?? 0);
     revisar = true;
@@ -163,10 +166,10 @@ export function lineaDe(x: Producto772, factor: number): Linea772 {
 }
 
 /** La propuesta de un grupo: solo lo que hay que pedir, en el orden de SIFA. */
-export function proponer772(productos: readonly Producto772[], factor: number): Linea772[] {
+export function proponer772(productos: readonly Producto772[], colchon: number): Linea772[] {
   return productos
     .filter((x) => x.existencia !== undefined)
-    .map((x) => lineaDe(x, factor))
+    .map((x) => lineaDe(x, colchon))
     .filter((l) => l.calculada > 0)
     .sort((a, b) => compararCodigos(a.codigo, b.codigo));
 }

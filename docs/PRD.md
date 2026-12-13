@@ -306,7 +306,7 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 ### M19. Pedido semanal de la 772 (2026-12-05)
 
 - **RF-19.1** Grupos alternos por semana (comprimidos y cremas; líquidos e inyectables), día miércoles; con feriado la persona mueve la fecha.
-- **RF-19.2** A pedir = consumo de 15 días × factor − existencia, hacia arriba a la UD entera. La cuota no es tope.
+- **RF-19.2** A pedir = consumo diario × (15 días + colchón) − existencia − en camino, hacia arriba a la UD entera. El colchón es de **1, 2 o 3 días** a elegir (desde 2026-12-13; antes, un factor). La cuota no es tope.
 - **RF-19.3** 100 % personalizable: agregar, quitar y cambiar cualquier línea; corregir el grupo de un producto.
 - **RF-19.4** Avisar si lo que hay podría vencer sin gastarse. Historial y PDF/Excel.
 - **RF-19.5** Al importar «Productos en despacho» se pide desde qué día cuenta el consumo.
