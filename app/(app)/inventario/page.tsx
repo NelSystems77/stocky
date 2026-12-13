@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Ban, CalendarClock, ClipboardCheck, Boxes, PackagePlus, PackageX, Plus, Search, FileCheck, ShoppingCart, SlidersHorizontal, TrendingUp, Upload } from 'lucide-react';
+import { Ban, CalendarClock, ClipboardCheck, Boxes, PackagePlus, PackageX, Plus, Search, FileCheck, ShoppingCart, SlidersHorizontal, TrendingUp, Truck, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { FilaProducto } from '@/components/inventario/FilaProducto';
@@ -117,6 +117,12 @@ export default function Inventario() {
           <Link href="/inventario/pedido-enviado/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
             <FileCheck aria-hidden className="size-4" />
             Pedido enviado
+          </Link>
+        )}
+        {estado.fase === 'listo' && estado.sesion.unidad !== '772' && (
+          <Link href="/inventario/factura-aldi/" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+            <Truck aria-hidden className="size-4" />
+            Factura del ALDI
           </Link>
         )}
         {estado.fase === 'listo' && estado.sesion.unidad !== '772' && (
