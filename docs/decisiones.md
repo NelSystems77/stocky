@@ -706,3 +706,15 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - Reemplaza los órdenes por urgencia o prioridad en inventario en riesgo, bajos, bajos y riesgo, pedido al ALDI (urgentes), pedido de la 772, cuotas, pedido enviado y extra pedido, y por fecha en agotados activos.
 - Siguen por fecha: vencimientos y los registros (traslados, dañados, preconteo, vencidos, historial de agotados). Tendencia sigue agrupada por cuánto sube o baja.
 - Extra pedido en PDF y Excel: en gris y con «Faltará» en negrita lo que se acaba antes de que llegue el pedido.
+
+## Pedido por cobertura (2026-12-13)
+
+- **Problema:** `2,25 × promedio − existencia` supone un mes hasta recibir, pero el pedido llega en unos 9 días; al recibir quedan cerca de 2 meses de cobertura (2,11 medido el 12/12) y la meta es 1,25. El método manual `(consumo − existencia) × factor` deja sin existencia antes del siguiente ingreso a la mayoría (270 de 456 con los datos del 3/12).
+- **Fórmula única** (Inventario → Pedido al ALDI y Pedido de Compras): a pedir = máx(0, consumo diario × (días hasta el ingreso + colchón) − existencia − en camino), a la UD entera. Consumo diario = promedio mensual de 3 meses ÷ 30. Todos los productos llevan la misma fórmula.
+- **Colchón a elegir: 3, 5 o 7 días** (7 por defecto). Con los datos del 3/12 el de 7 deja la mediana de cobertura al recibir en 1,17 meses y ningún producto sin existencia antes del 9/01.
+- **Mensual o doble:** mensual cubre hasta el ingreso del mes siguiente; doble, hasta el de dos meses adelante (segundo sábado, por calendario), con el mismo colchón. El doble se aplica a **todos** los productos y avisa de los de vida corta.
+- **Desabasto:** la cuota hace de consumo mensual en la misma fórmula (cuota ÷ 30 × (días + colchón)). El producto en 0, con cuota y sin consumo, sigue yendo hasta la cuota y para revisar.
+- **Sin redondeo a empaque** (se mantiene lo del 2026-12-05): el ALDI redondea; Stocky solo muestra «Cajas aprox.». La cuota sigue sin ser tope.
+- **Se quitan de la pantalla** el factor, el período y el factor propio por producto. Los pedidos guardados con el método anterior (`metodo` 2 o sin dato) se siguen viendo y exportando. Pedido enviado conserva su propio cálculo.
+- Pedidos nuevos se guardan con `metodo: 3` y su cobertura (`diasHastaIngreso`, `colchon`, `doble`). Antes de guardar, una hoja recuerda cargar el reporte de existencias de hoy (el pedido usa la existencia total de SIFA).
+- **Compras y Tránsito** no sigue el calendario del ALDI ni el botón mensual/doble: cada proveedor tiene sus plazos, así que la persona escribe los **días que tarda en llegar** (1 a 90, 15 por defecto) y los **días que debe cubrir después de llegar** (1 a 180, 30 por defecto). El pedido cubre la suma más el colchón. Se guardan como `diasEntrega` y `diasCiclo` en la cobertura.

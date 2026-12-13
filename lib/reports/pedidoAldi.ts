@@ -11,7 +11,8 @@ import type { DatosReporte } from './tipos';
 
 const NOTA: Record<CriterioAldi, string> = {
   consumo: '',
-  desabasto: 'Desabasto: cuota × factor',
+  cobertura: '',
+  desabasto: 'Desabasto: según su cuota',
   limitadaPorCuota: 'Limitada por la cuota',
   sinConsumo: 'Sin consumo: hasta la cuota',
   sinCuota: 'Sin cuota en SIFA',
@@ -29,6 +30,8 @@ export interface MetaPedidoAldi {
   dias: number;
   /** `2` = método del libro; sin dato, un pedido guardado con el método anterior. */
   metodo?: number | undefined;
+  /** Solo en pedidos por cobertura (método 3). */
+  cobertura?: { diasHastaIngreso: number; colchon: number; doble?: boolean | undefined; diasEntrega?: number | undefined; diasCiclo?: number | undefined } | undefined;
   /** Cambia el título y el nombre del archivo. */
   tipo?: 'aldi' | 'compras' | undefined;
   /** Códigos que no llegan al ingreso y no van en el pedido (cubiertos por su cuota o puestos en 0). */
@@ -94,9 +97,18 @@ export function reportePedidoAldi(
     unidad: e.unidad,
     generadoEn: e.generadoEn,
     detalle: [
-      `Pedido del ${fechaLarga(m.fecha)} · ${etiquetaPeriodo(m.dias)} · factor ${formatearNumero(m.factor)}`,
+      m.metodo === 3 && m.cobertura
+        ? `Pedido del ${fechaLarga(m.fecha)} · ${m.cobertura.doble ? 'PEDIDO DOBLE · ' : ''}cobertura de ${m.cobertura.diasHastaIngreso} días ${m.cobertura.diasEntrega ? `(llega en ${m.cobertura.diasEntrega} días y cubre ${m.cobertura.diasCiclo ?? 30} días más)` : `hasta el ingreso ${m.cobertura.doble ? 'de dos meses adelante' : 'del mes siguiente'}`} + colchón de ${m.cobertura.colchon} días`
+        : `Pedido del ${fechaLarga(m.fecha)} · ${etiquetaPeriodo(m.dias)} · factor ${formatearNumero(m.factor)}`,
       m.fechaReporteSifa ? `Existencias según el reporte de SIFA del ${fechaLarga(m.fechaReporteSifa)}` : 'Existencias según el último reporte de SIFA',
-      ...(m.metodo === 2
+      ...(m.metodo === 3
+        ? [
+            'A pedir = consumo diario × (días hasta el ingreso + colchón) − existencia − en camino, en la UD entera (sin redondear a empaque)',
+            'Consumo diario: promedio mensual de los últimos 3 meses ÷ 30. La cuota no es tope',
+            'Desabasto: la cuota hace de consumo mensual, con la misma fórmula',
+            ...(m.cobertura?.doble ? ['Pedido doble: lo pedido queda casi dos meses en el almacén; revisa los productos de vida corta'] : []),
+          ]
+        : m.metodo === 2
         ? [
             'A pedir = consumo del período × factor − (existencia − consumo del período) − en camino, hacia arriba a la UD entera',
             'Consumo mensual: promedio de los últimos 3 meses cargados. La cuota no es tope',
@@ -114,7 +126,7 @@ export function reportePedidoAldi(
       `Productos a pedir: ${r.productos}`,
       ...(r.antesDelIngreso > 0 ? [`URGENTE: ${r.antesDelIngreso} no llegan al próximo ingreso. Esta compra no llega a tiempo: gestiona un pedido extraordinario o un traslado`] : []),
       ...(m.urgentesFuera && m.urgentesFuera.length > 0 ? [`Tampoco llegan al ingreso y NO van en este pedido: ${m.urgentesFuera.join(', ')}`] : []),
-      ...(r.desabasto > 0 ? [`En desabasto: ${r.desabasto} (cuota × factor)`] : []),
+      ...(r.desabasto > 0 ? [`En desabasto: ${r.desabasto} (según su cuota)`] : []),
       ...(r.sobreCuota > 0 ? [`Pasan la cuota: ${r.sobreCuota} (revisa si su cuota está actualizada)`] : []),
       ...(r.sinCuota > 0 ? [`Sin cuota en SIFA: ${r.sinCuota}`] : []),
       ...(r.porRevisar > 0 ? [`Para revisar: ${r.porRevisar} en 0 y sin consumo (filas en gris; se propone hasta la cuota)`] : []),

@@ -6,17 +6,17 @@ import { ArrowLeft, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Pantalla } from '@/components/layout/Pantalla';
-import { FactorProducto } from '@/components/pedidos/FactorProducto';
 import { OmitidosAldi } from '@/components/pedidos/OmitidosAldi';
 import { VentanaAldi } from '@/components/pedidos/VentanaAldi';
 import { BotonesExportar } from '@/components/reportes/BotonesExportar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Hoja } from '@/components/ui/Hoja';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
 import { suscribirTraslados } from '@/lib/db/traslados';
-import { guardarFactorAldi, suscribirUsuario } from '@/lib/db/usuario';
+import { suscribirUsuario } from '@/lib/db/usuario';
 import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { borrarPedidoAldi, guardarPedidoAldi, restaurarPedidoAldi, suscribirPedidosAldi, type PedidoAldi } from '@/lib/db/pedidosAldi';
 import { hoyCostaRica, proximoIngreso } from '@/lib/domain/calendario';
@@ -24,12 +24,18 @@ import { formatearNumero } from '@/lib/domain/formato';
 import {
   aplicarAjustes,
   calcularPedidoAldi,
+  COLCHON_ALDI,
+  DIAS_CICLO_COMPRAS,
+  DIAS_CICLO_MAXIMOS,
+  DIAS_ENTREGA_COMPRAS,
+  DIAS_ENTREGA_MAXIMOS,
+  diasCoberturaCompras,
+  COLCHONES_ALDI,
+  diasHastaIngresoSiguiente,
   enCaminoPorCodigo,
+  etiquetaPedidoGuardado,
   DIAS_VENTANA_PEDIDO,
-  etiquetaPeriodo,
   MESES_VENTANA_PEDIDO,
-  FACTORES_ALDI,
-  PERIODOS_ALDI,
   resumenPedidoAldi,
   textoFaltaAntes,
   validarParametrosAldi,
@@ -51,9 +57,6 @@ import { SeleccionCompras, type GrupoCompras } from '@/components/pedidos/Selecc
 const PAGINA = 50;
 const fecha = (f: string) => format(parseISO(f), "d 'de' MMM yyyy", { locale: es });
 
-/** `'otro'` = el valor lo escribe la persona. */
-type Eleccion<T> = T | 'otro';
-
 const TIPOS = {
   aldi: { titulo: 'Pedido al ALDI', ajeno: 'El pedido al ALDI es del Almacén Local 771.', coleccion: 'pedidosAldi' },
   compras: { titulo: 'Pedido de Compras', ajeno: 'El pedido de Compras es del Almacén Local 771.', coleccion: 'pedidosCompras' },
@@ -73,17 +76,22 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
   // `undefined` = cargando.
   const [existencias, setExistencias] = useState<Existencia[] | undefined>(undefined);
   const [guardados, setGuardados] = useState<PedidoAldi[] | undefined>(undefined);
-  const [factorElegido, setFactorElegido] = useState<Eleccion<number>>(1.25);
-  const [factorOtro, setFactorOtro] = useState('');
-  const [diasElegidos, setDiasElegidos] = useState<Eleccion<number>>(30);
-  const [diasOtro, setDiasOtro] = useState('');
+  // Todo se calcula por cobertura: días hasta el ingreso (del mes siguiente, o dos meses adelante si es doble) + colchón.
+  // Recordatorio de cargar el reporte de existencias de hoy antes de guardar el pedido.
+  const [recordando, setRecordando] = useState(false);
+  const [colchon, setColchon] = useState<number>(COLCHON_ALDI);
+  const [doble, setDoble] = useState(false);
+  // Solo Compras y Tránsito: días que se estima que tarda en llegar el producto (texto, para poder escribirlo).
+  const [entregaTexto, setEntregaTexto] = useState(String(DIAS_ENTREGA_COMPRAS));
+  // Compras: días que debe cubrir el pedido después de llegar (cada proveedor es distinto).
+  const [cicloTexto, setCicloTexto] = useState(String(DIAS_CICLO_COMPRAS));
   // Ajustes a mano: código → texto escrito (en la UD del producto).
   const [ajustes, setAjustes] = useState<Record<string, string>>({});
   const [visibles, setVisibles] = useState(PAGINA);
   // Ver todo el pedido, solo lo que no llega al ingreso o solo lo que hay que revisar.
   const [filtro, setFiltro] = useState<'todo' | 'urgentes' | 'revisar'>('todo');
-  // Feriados (los días hábiles del período salen del calendario laboral) y factores propios; `undefined` = cargando.
-  const [datosUsuario, setDatosUsuario] = useState<{ feriados: readonly string[]; factores: Record<string, number>; marcas: Marcas; categorias: Categorias } | undefined>(undefined);
+  // Feriados (los días hábiles del período salen del calendario laboral); `undefined` = cargando.
+  const [datosUsuario, setDatosUsuario] = useState<{ feriados: readonly string[]; marcas: Marcas; categorias: Categorias } | undefined>(undefined);
   const feriados = useMemo(() => datosUsuario?.feriados ?? [], [datosUsuario]);
   // Traslados: las recepciones por recibir son lo que viene en camino. `undefined` = cargando.
   const [traslados, setTraslados] = useState<RegistroTraslado[] | undefined>(undefined);
@@ -98,7 +106,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
     const bajas = [
       suscribirExistencias(uid, setExistencias),
       suscribirPedidosAldi(uid, setGuardados, coleccion),
-      suscribirUsuario(uid, (d) => setDatosUsuario({ feriados: d.feriados, factores: d.factoresAldi, marcas: d.codigosMarcados, categorias: d.categorias })),
+      suscribirUsuario(uid, (d) => setDatosUsuario({ feriados: d.feriados, marcas: d.codigosMarcados, categorias: d.categorias })),
       suscribirTraslados(uid, setTraslados),
     ];
     return () => bajas.forEach((b) => b());
@@ -106,11 +114,21 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
 
   const parametros = useMemo(
     () =>
+      // El factor y el período solo existen para el método anterior (pedidos guardados y Pedido enviado): aquí no se usan.
       validarParametrosAldi({
-        factor: factorElegido === 'otro' ? Number(factorOtro.replace(',', '.')) : factorElegido,
-        dias: diasElegidos === 'otro' ? Number(diasOtro) : diasElegidos,
+        factor: 1.25,
+        dias: 30,
+        cobertura: esAldi
+          ? { diasHastaIngreso: diasHastaIngresoSiguiente(hoyCostaRica(), feriados, doble), colchon, doble }
+          : (() => {
+              // Compras: el calendario del ALDI no aplica; la persona estima cuántos días tarda en llegar.
+              const entero = (t: string) => (/^\d+$/.test(t.trim()) ? Number(t) : Number.NaN);
+              const entrega = entero(entregaTexto);
+              const ciclo = entero(cicloTexto);
+              return { diasHastaIngreso: diasCoberturaCompras(Number.isFinite(entrega) ? entrega : 0, Number.isFinite(ciclo) ? ciclo : 0), colchon, diasEntrega: entrega, diasCiclo: ciclo };
+            })(),
       }),
-    [factorElegido, factorOtro, diasElegidos, diasOtro],
+    [colchon, doble, feriados, esAldi, entregaTexto, cicloTexto],
   );
 
   // Consumo mensual de los últimos 3 meses, como en el libro (total ÷ 3).
@@ -132,7 +150,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
   }, [existencias, datosUsuario, esAldi, grupo]);
   const calculado = useMemo(
     () =>
-      // Sin los consumos, desabastos, traslados y factores la propuesta saldría distinta: se espera a tenerlos.
+      // Sin los consumos, desabastos, traslados la propuesta saldría distinta: se espera a tenerlos.
       parametros.ok && existencias && hayConsumos !== undefined && datosUsuario && traslados && desabastos
         ? calcularPedidoAldi(
             delGrupo.filter((e) => esAldi || elegidos === null || elegidos.has(e.codigo)).map((e) => {
@@ -144,7 +162,6 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
                 consumoDiario: esAldi ? (riesgos.get(e.codigo)?.consumoDiario ?? null) : null,
                 diasAlIngreso: esAldi ? riesgos.get(e.codigo)?.diasAlIngreso : undefined,
                 enCamino: enCamino.get(e.codigo)?.cantidad,
-                factor: datosUsuario.factores[e.codigo],
                 desabasto: d ? { cuota: d.cuota } : undefined,
               };
             }),
@@ -198,34 +215,19 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
     );
   }
   const sesion = estado.sesion;
-  const factores = datosUsuario?.factores ?? {};
 
-  function cambiarFactor(codigo: string, factor: number | null, anterior: number | null) {
-    if (!uid) return;
-    const fallo = () => mostrar('No se pudo guardar el factor.', { tono: 'error' });
-    void guardarFactorAldi(uid, codigo, factor).catch(fallo);
-    // Con otro factor cambia lo calculado: el ajuste a mano de ese producto ya no vale.
-    setAjustes((a) => {
-      const resto = { ...a };
-      delete resto[codigo];
-      return resto;
-    });
-    mostrar(factor === null ? `Factor propio quitado de ${codigo}.` : `Factor propio de ${codigo}: × ${formatearNumero(factor)}.`, {
-      accion: { etiqueta: 'Deshacer', alPulsar: () => void guardarFactorAldi(uid, codigo, anterior).catch(fallo) },
-    });
-  }
   const emisor = () => ({ usuario: sesion.nombre, unidad: sesion.unidad ?? '', generadoEn: new Date() });
 
   function cambiarParametro(fn: () => void) {
     fn();
-    // Otro factor u otro período cambia todo lo calculado: los ajustes a mano ya no valdrían.
+    // Otro colchón o pedido doble cambia todo lo calculado: los ajustes a mano ya no valdrían.
     setAjustes({});
     setVisibles(PAGINA);
   }
 
   function guardar() {
     if (!uid || !parametros.ok || lineas.length === 0) return;
-    void guardarPedidoAldi(uid, { fecha: hoyCostaRica(), fechaReporteSifa: fechaReporte, factor: parametros.valor.factor, dias: parametros.valor.dias, metodo: 2, lineas }, coleccion).catch(() =>
+    void guardarPedidoAldi(uid, { fecha: hoyCostaRica(), fechaReporteSifa: fechaReporte, factor: parametros.valor.factor, dias: parametros.valor.dias, metodo: parametros.valor.cobertura ? 3 : 2, ...(parametros.valor.cobertura ? { cobertura: parametros.valor.cobertura } : {}), lineas }, coleccion).catch(() =>
       mostrar('No se pudo guardar el pedido.', { tono: 'error' }),
     );
     mostrar('Pedido guardado en el historial.', { tono: 'ok' });
@@ -241,8 +243,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
 
   const chip = (activo: boolean) =>
     `min-h-11 shrink-0 rounded-full px-4 text-sm transition duration-200 ${activo ? 'bg-accent font-semibold text-bg' : 'bg-surface-2 text-text-muted'}`;
-  const campo = 'min-h-11 w-28 rounded-xl bg-surface-2 px-3 text-sm text-text';
-
+  
   return (
     <Pantalla titulo={titulo}>
       <Link href="/inventario/" className="-mt-2 inline-flex min-h-11 items-center gap-2 self-start text-sm text-text-muted">
@@ -251,7 +252,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
       </Link>
 
       <p className="text-sm text-text-muted">
-        A pedir = consumo × factor − (existencia − consumo) − lo que viene en camino, hacia arriba a la UD entera. El consumo es el promedio de los últimos 3 meses y la cuota no es tope. Lo marcado en desabasto pide cuota × factor. Tú la revisas y ajustas; el pedido se tramita en SIFA/SAP.
+        A pedir = consumo diario × (días hasta el ingreso + colchón) − existencia − lo que viene en camino, a la UD entera y sin redondear a caja. El consumo es el promedio de los últimos 3 meses y la cuota no es tope. Lo marcado en desabasto usa su cuota como consumo mensual. Tú la revisas y ajustas; el pedido se tramita en SIFA/SAP.
       </p>
 
       {esAldi ? (
@@ -270,55 +271,65 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
       )}
 
       <section aria-label="Parámetros del pedido" className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+        {esAldi && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Factor</h2>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Factor">
-            {FACTORES_ALDI.map((f) => (
-              <button key={f} type="button" aria-pressed={factorElegido === f} onClick={() => cambiarParametro(() => setFactorElegido(f))} className={chip(factorElegido === f)}>
-                × {formatearNumero(f)}
-              </button>
-            ))}
-            <button type="button" aria-pressed={factorElegido === 'otro'} onClick={() => cambiarParametro(() => setFactorElegido('otro'))} className={chip(factorElegido === 'otro')}>
-              Otro
+          <h2 className="text-sm font-semibold">Pedido</h2>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Pedido mensual o doble">
+            <button type="button" aria-pressed={!doble} onClick={() => cambiarParametro(() => setDoble(false))} className={chip(!doble)}>
+              Mensual
             </button>
-            {factorElegido === 'otro' && (
-              <input
-                inputMode="decimal"
-                aria-label="Factor (ej. 1.75)"
-                placeholder="ej. 1.75"
-                value={factorOtro}
-                onChange={(e) => cambiarParametro(() => setFactorOtro(e.target.value))}
-                className={campo}
-              />
-            )}
+            <button type="button" aria-pressed={doble} onClick={() => cambiarParametro(() => setDoble(true))} className={chip(doble)}>
+              Doble (2 meses)
+            </button>
           </div>
         </div>
-
+        )}
+        {!esAldi && (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-text-muted">Compras no sigue el calendario del ALDI: cada proveedor tiene sus plazos. El pedido cubre hasta que llegue el producto y los días que escribas después.</p>
+            <div className="flex flex-wrap gap-4">
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="font-semibold">Días que tarda en llegar</span>
+                <input
+                  inputMode="numeric"
+                  aria-label={`Días estimados hasta que llegue el producto (1 a ${DIAS_ENTREGA_MAXIMOS})`}
+                  placeholder="ej. 15"
+                  value={entregaTexto}
+                  onChange={(e) => cambiarParametro(() => setEntregaTexto(e.target.value))}
+                  className="min-h-11 w-28 rounded-xl bg-surface-2 px-3 text-sm text-text"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="font-semibold">Días que debe cubrir después</span>
+                <input
+                  inputMode="numeric"
+                  aria-label={`Días que debe cubrir el pedido después de llegar (1 a ${DIAS_CICLO_MAXIMOS})`}
+                  placeholder="ej. 30"
+                  value={cicloTexto}
+                  onChange={(e) => cambiarParametro(() => setCicloTexto(e.target.value))}
+                  className="min-h-11 w-28 rounded-xl bg-surface-2 px-3 text-sm text-text"
+                />
+              </label>
+            </div>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Período que cubre el pedido</h2>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Período">
-            {PERIODOS_ALDI.map((p) => (
-              <button key={p.dias} type="button" aria-pressed={diasElegidos === p.dias} onClick={() => cambiarParametro(() => setDiasElegidos(p.dias))} className={chip(diasElegidos === p.dias)}>
-                {p.etiqueta}
+          <h2 className="text-sm font-semibold">Colchón</h2>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Colchón">
+            {COLCHONES_ALDI.map((d) => (
+              <button key={d} type="button" aria-pressed={colchon === d} onClick={() => cambiarParametro(() => setColchon(d))} className={chip(colchon === d)}>
+                {d} días
               </button>
             ))}
-            <button type="button" aria-pressed={diasElegidos === 'otro'} onClick={() => cambiarParametro(() => setDiasElegidos('otro'))} className={chip(diasElegidos === 'otro')}>
-              Otro
-            </button>
-            {diasElegidos === 'otro' && (
-              <input
-                inputMode="numeric"
-                aria-label="Días del período"
-                placeholder="días"
-                value={diasOtro}
-                onChange={(e) => cambiarParametro(() => setDiasOtro(e.target.value))}
-                className={campo}
-              />
-            )}
           </div>
-          <p className="text-xs text-text-muted">El consumo del período es el mensual en proporción a los días. El factor es lo que quieres tener al llegar, en períodos de consumo.</p>
         </div>
-
+        {parametros.ok && parametros.valor.cobertura && (
+          <p className="text-xs text-text-muted">
+            {esAldi ? `Faltan ${parametros.valor.cobertura.diasHastaIngreso} días hasta el ingreso ${doble ? 'de dos meses adelante' : 'del mes siguiente'}` : `Llega en ${parametros.valor.cobertura.diasEntrega} días y cubre ${parametros.valor.cobertura.diasCiclo} días más (${parametros.valor.cobertura.diasHastaIngreso} en total)`}; con {parametros.valor.cobertura.colchon} de colchón se cubren {parametros.valor.cobertura.diasHastaIngreso + parametros.valor.cobertura.colchon} días (
+            {formatearNumero(Math.round(((parametros.valor.cobertura.diasHastaIngreso + parametros.valor.cobertura.colchon) / 30) * 100) / 100)} meses de consumo).
+          </p>
+        )}
+        {doble && <p className="rounded-xl bg-warning/10 p-3 text-xs text-warning">Pedido doble: lo pedido queda casi dos meses en el almacén. Revisa los productos de vida corta antes de tramitar.</p>}
         {!parametros.ok && (
           <p role="alert" className="text-sm text-critical">
             {parametros.error}
@@ -359,7 +370,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
           <>
             <Card className="flex flex-col gap-1 text-sm">
               <p className="font-semibold">
-                {resumen.productos} {resumen.productos === 1 ? 'producto' : 'productos'} a pedir · {etiquetaPeriodo(parametros.valor.dias)} · × {formatearNumero(parametros.valor.factor)}
+                {resumen.productos} {resumen.productos === 1 ? 'producto' : 'productos'} a pedir · {etiquetaPedidoGuardado(parametros.valor)}
               </p>
               <p className="text-xs text-text-muted">
                 {datosUsuario && datosUsuario.marcas.size > 0 && `${datosUsuario.marcas.size} código(s) marcado(s) no entran. `}
@@ -413,33 +424,12 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
               </section>
             )}
 
-            {Object.keys(factores).length > 0 && (
-              <details className="rounded-2xl bg-surface p-3 text-sm">
-                <summary className="min-h-11 cursor-pointer content-center font-semibold">Productos con factor propio ({Object.keys(factores).length})</summary>
-                <ul className="flex flex-col gap-1">
-                  {Object.entries(factores)
-                    .toSorted(([a], [b]) => a.localeCompare(b))
-                    .map(([codigo, f]) => (
-                      <li key={codigo} className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2">
-                        <span className="min-w-0">
-                          <span className="font-mono text-xs">{codigo}</span> · × {formatearNumero(f)}
-                          <span className="block truncate text-xs text-text-muted">{existencias.find((e) => e.codigo === codigo)?.descripcion ?? ''}</span>
-                        </span>
-                        <button type="button" onClick={() => cambiarFactor(codigo, null, f)} className="min-h-11 shrink-0 rounded-xl px-3 text-xs font-semibold text-accent">
-                          Quitar
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </details>
-            )}
-
             <OmitidosAldi omitidos={calculado.omitidos} empaques={empaques} />
 
             {(resumen.sobreCuota > 0 || resumen.desabasto > 0 || resumen.sinCuota > 0 || calculado.cuentas.desabastoSinCuota > 0 || hayConsumos === false) && (
               <Card className="flex flex-col gap-1 text-xs text-text-muted">
                 {hayConsumos === false && <p className="text-warning">No hay consumos cargados: importa el reporte de consumos de bodega; sin él no se puede calcular.</p>}
-                {resumen.desabasto > 0 && <p>{resumen.desabasto} en desabasto: cuota × factor.</p>}
+                {resumen.desabasto > 0 && <p>{resumen.desabasto} en desabasto: la cuota hace de consumo mensual.</p>}
                 {calculado.cuentas.desabastoSinCuota > 0 && <p className="text-warning">{calculado.cuentas.desabastoSinCuota} en desabasto sin cuota: no entran hasta que la escribas en Desabastos.</p>}
                 {resumen.sobreCuota > 0 && (
                   <p>
@@ -463,13 +453,13 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
 
             <section aria-label="Guardar y exportar" className="flex flex-col gap-2 rounded-2xl bg-surface p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={guardar} disabled={lineas.length === 0}>
+                <Button onClick={() => setRecordando(true)} disabled={lineas.length === 0}>
                   <Save aria-hidden className="size-4" />
                   Guardar pedido
                 </Button>
                 <BotonesExportar
                   deshabilitado={lineas.length === 0}
-                  armar={() => reportePedidoAldi(lineas, { fecha: hoyCostaRica(), fechaReporteSifa: fechaReporte, ...parametros.valor, metodo: 2, tipo, urgentesFuera: urgentesFuera.map((x) => x.codigo) }, emisor(), { empaques, cubiertos: conCubiertos ? calculado.omitidos.filter((o) => o.motivo === 'yaCubierto') : [] })}
+                  armar={() => reportePedidoAldi(lineas, { fecha: hoyCostaRica(), fechaReporteSifa: fechaReporte, ...parametros.valor, metodo: parametros.valor.cobertura ? 3 : 2, tipo, urgentesFuera: urgentesFuera.map((x) => x.codigo) }, emisor(), { empaques, cubiertos: conCubiertos ? calculado.omitidos.filter((o) => o.motivo === 'yaCubierto') : [] })}
                 />
               </div>
               <label className="flex min-h-11 items-center gap-3 text-sm">
@@ -514,15 +504,6 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
                           className="min-h-11 w-28 rounded-xl bg-surface-2 px-3 text-right tabular-nums text-text"
                         />
                       </label>
-                      {l.criterio !== 'agotadoSinConsumo' && (
-                        <FactorProducto
-                          codigo={l.codigo}
-                          propio={factores[l.codigo]}
-                          general={parametros.valor.factor}
-                          alGuardar={(f) => cambiarFactor(l.codigo, f, factores[l.codigo] ?? null)}
-                          alFallar={(mensaje) => mostrar(mensaje, { tono: 'error' })}
-                        />
-                      )}
                       <span className="text-sm tabular-nums">
                         {empaques.get(l.codigo) && <span className="text-xs text-text-muted">Cajas aprox. </span>}
                         {empaques.get(l.codigo) && <strong>{cajasAprox(aUnidadesBase(cantidad, l.ud), empaques.get(l.codigo))}</strong>}
@@ -567,7 +548,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">{fecha(p.fecha)}</span>
                     <span className="block text-xs text-text-muted">
-                      {p.lineas.length} productos · {etiquetaPeriodo(p.dias)} · × {formatearNumero(p.factor)}
+                      {p.lineas.length} productos · {etiquetaPedidoGuardado(p)}
                       {p.fechaReporteSifa ? ` · SIFA del ${fecha(p.fechaReporteSifa)}` : ''}
                     </span>
                   </span>
@@ -575,7 +556,7 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
                     <Trash2 aria-hidden className="size-4" />
                   </button>
                 </div>
-                <BotonesExportar armar={() => reportePedidoAldi(p.lineas, { fecha: p.fecha, fechaReporteSifa: p.fechaReporteSifa, factor: p.factor, dias: p.dias, metodo: p.metodo, tipo }, emisor(), { empaques })} />
+                <BotonesExportar armar={() => reportePedidoAldi(p.lineas, { fecha: p.fecha, fechaReporteSifa: p.fechaReporteSifa, factor: p.factor, dias: p.dias, metodo: p.metodo, cobertura: p.cobertura, tipo }, emisor(), { empaques })} />
               </li>
             ))}
           </ul>
@@ -583,6 +564,29 @@ export function PantallaPedido({ tipo }: { tipo: keyof typeof TIPOS }) {
       </section>
       {hojaDesabasto}
       {hojaEmpaque}
+      <Hoja abierta={recordando} alCerrar={() => setRecordando(false)} titulo="Antes de guardar el pedido">
+        <p className="text-sm">¿Ya cargaste el reporte de existencias de hoy? El pedido se calcula con la existencia de ese reporte.</p>
+        <p className={`rounded-xl p-3 text-sm ${fechaReporte === hoyCostaRica() ? 'bg-ok/10 text-ok' : 'bg-warning/10 text-warning'}`}>
+          {fechaReporte === null
+            ? 'No hay reporte de existencias cargado.'
+            : fechaReporte === hoyCostaRica()
+              ? `El último reporte cargado es de hoy (${fecha(fechaReporte)}).`
+              : `El último reporte cargado es del ${fecha(fechaReporte)}, no de hoy.`}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => {
+              setRecordando(false);
+              guardar();
+            }}
+          >
+            {fechaReporte === hoyCostaRica() ? 'Sí, guardar pedido' : 'Guardar de todos modos'}
+          </Button>
+          <Link href="/importar/" className="inline-flex min-h-11 items-center rounded-2xl bg-surface-2 px-4 text-sm font-semibold text-accent">
+            Ir a importar
+          </Link>
+        </div>
+      </Hoja>
     </Pantalla>
   );
 }
