@@ -244,16 +244,16 @@ La persona cuenta físicamente los productos y Stocky compara lo contado con la 
 
 Propuesta para reponer las existencias del 771 con el ALDI, cada mes o cada tantos días. **Es una propuesta:** la persona la revisa y ajusta, y el pedido se tramita en SIFA/SAP (Stocky no escribe en ellos). Se llega desde Inventario.
 
-- **RF-12.1** Parámetros: **factor** (1,25 por defecto; 1,5, 2 u otro, entre 0 y 10) y **período** (mensual = 30 días, 15 días, una semana u otro, de 1 a 90).
-- **RF-12.2** **Método del libro «Pedido»** (2026-12-05, reemplaza al anterior): consumo del período = consumo mensual × días ÷ 30; **a pedir = consumo × factor − (existencia − consumo) − en camino**, hacia arriba a la UD entera. El consumo mensual es el promedio de los **últimos 3 meses** cargados. **La cuota no es tope:** la línea se marca «pasa la cuota» cuando el objetivo la supera. Un producto sin cuota que se consume también entra.
+- **RF-12.1** Parámetros (2026-12-13): **colchón** de **3, 5 o 7 días** (7 por defecto) y pedido **mensual** o **doble**. Ya no hay factor, período ni factor por producto en la pantalla.
+- **RF-12.2** **Por cobertura** (2026-12-13, reemplaza al método del libro «Pedido» del 2026-12-05): **a pedir = consumo diario × (días hasta el ingreso + colchón) − existencia − en camino**, hacia arriba a la UD entera y **sin redondear a caja** (el ALDI lo hace). El consumo diario es el promedio mensual de los **últimos 3 meses** cargados ÷ 30. Los días hasta el ingreso son los naturales desde hoy hasta el segundo sábado del mes siguiente al ingreso que recibirá el pedido (**doble:** un mes más adelante). Todos los productos llevan la misma fórmula. Con los datos del 3/12 deja la cobertura al recibir cerca de 1,2 meses (el método anterior, cerca de 2). **La cuota no es tope:** la línea se marca «pasa la cuota» cuando el objetivo la supera. Un producto sin cuota que se consume también entra.
 - **RF-12.3** Sin consumo y con existencia: no se pide. **En 0, con cuota y sin consumo:** hasta la cuota, **marcado para revisar**. En desabasto: M15.
 - **RF-12.4** Una **lista desplegable** muestra lo que no entró y por qué (desabasto sin cuota, ya cubierto con su cantidad en 0 o negativa, sin consumo, sin cuota ni consumo, sin movimiento, sin existencia en el reporte). En PDF y Excel se puede incluir lo que no hay que pedir.
-- **RF-12.5** Cada cantidad se puede **ajustar a mano** (entero; 0 saca la línea) conservando lo sugerido; cambiar el factor o el período descarta los ajustes.
+- **RF-12.5** Cada cantidad se puede **ajustar a mano** (entero; 0 saca la línea) conservando lo sugerido; cambiar el colchón o pasar de mensual a doble descarta los ajustes.
 - **RF-12.6** **Historial** de pedidos guardados; no se editan, se exportan o se borran con Deshacer. Exporta a PDF y Excel.
 - **RF-12.7** *(Reemplazado por M17.)*
 - **RF-12.8** **No llega al próximo ingreso:** se avisa, por urgencia, cada producto cuya existencia no cubre el consumo hasta el ingreso, también si no va en el pedido. El aviso no cambia cantidades.
 - **RF-12.9** **En camino:** se restan los traslados de recepción pendientes; la pantalla muestra qué órdenes se descontaron.
-- **RF-12.10** **Factor por producto:** opcional, reemplaza al del pedido y se recuerda.
+- **RF-12.10** *(Retirado el 2026-12-13.)* El factor por producto desaparece: todos los productos llevan la misma fórmula, y el pedido doble se aplica a todos.
 - **RF-12.11** **Cuándo se hace:** de 15 a 9 días naturales antes del segundo sábado del ingreso, con recordatorio opcional en la agenda.
 - **RF-12.12** Solo entran los productos **Almacenables** y no marcados.
 
@@ -269,14 +269,14 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 
 ### M14. Pedido de Compras y Tránsito (solo 771; 2026-12-05)
 
-- **RF-14.1** La misma fórmula, desabastos, en camino y empaques que M12.
+- **RF-14.1** La misma fórmula por cobertura, desabastos, en camino y empaques que M12, con el colchón de 3, 5 o 7 días. En lugar de mensual/doble y del calendario del ALDI, la persona escribe los **días que tarda en llegar** el producto (1 a 90) y los **días que debe cubrir después** (1 a 180), porque cada proveedor es distinto.
 - **RF-14.2** Grupo Compras, Tránsito o ambos; todo el grupo o los productos que la persona marque (la selección no se guarda).
 - **RF-14.3** Reporte e historial propios. Sin ventana de fechas ni aviso de ingreso, que son del ALDI.
 
 ### M15. Control de desabastos (solo 771; 2026-12-05)
 
 - **RF-15.1** La persona marca el producto que no se está surtiendo (con cuota a mano opcional y nota); queda historial.
-- **RF-15.2** Mientras esté marcado, el pedido calcula **cuota × factor** (a mano o la de SIFA) − existencia − en camino, en proporción al período. Sin cuota no se calcula.
+- **RF-15.2** Mientras esté marcado, el pedido usa la **cuota** (a mano o la de SIFA) como consumo mensual en la fórmula por cobertura: cuota ÷ 30 × (días + colchón) − existencia − en camino. Sin cuota no se calcula.
 - **RF-15.3** La marca no se quita sola: ante una entrada (reporte posterior con existencia o traslado recibido) se **pregunta** si se levanta; hay aviso en Hoy.
 - **RF-15.4** Desde ahí se puede marcar el código como fuera de rotación (RF-3.6).
 
@@ -447,7 +447,7 @@ Firestore con un catálogo compartido y todo lo demás colgando de cada usuario,
 | Chango IA | `usuarios/{uid}/changoIA/{id}` | pregunta, respuesta, modelo, fecha, expiraEn (la escribe solo la Function) |
 | Conteos físicos | `usuarios/{uid}/conteos/{id}` y `.../lineas/{codigo}` | fecha, fechaReporteSifa, alcance, modo (producto o lote), fechaReporteLotes, **foto** de SIFA congelada (código o id de lote → descripcion, ud, sifa y, por lote, codigo, lote, vence); cada línea: contado (unidades base), observacion, fueraDeSifa y, por lote, lote y vence. Solo 771; la foto no se edita |
 | Estado de avisos | `usuarios/{uid}/avisosEstado/diferenciasLotes` | codigos ya avisados, actualizadoEn (solo la Function) |
-| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad; opcionales: antesDelIngreso, enCamino, factorPropio, sobreCuota], metodo (2 = el actual). Solo 771; no se edita |
+| Pedidos al ALDI | `usuarios/{uid}/pedidosAldi/{id}` | fecha, fechaReporteSifa, factor, dias, lineas [codigo, descripcion, ud, cuota, existencia, consumo, objetivo, criterio, calculada, cantidad; opcionales: antesDelIngreso, enCamino, factorPropio, colchon, sobreCuota], metodo (3 = por cobertura, el actual; 2 = método del libro, solo pedidos antiguos), cobertura {diasHastaIngreso, colchon, doble?; en Compras: diasEntrega, diasCiclo}. Solo 771; no se edita |
 | Pedidos de Compras | `usuarios/{uid}/pedidosCompras/{id}` | igual que los pedidos al ALDI |
 | Desabastos | `usuarios/{uid}/desabastos/{id}` | codigo, desde, hasta (vacío = marcado), cuota (a mano), nota, revisado. Solo 771 |
 
