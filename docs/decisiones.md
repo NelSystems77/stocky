@@ -718,3 +718,10 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - **Se quitan de la pantalla** el factor, el período y el factor propio por producto. Los pedidos guardados con el método anterior (`metodo` 2 o sin dato) se siguen viendo y exportando. Pedido enviado conserva su propio cálculo.
 - Pedidos nuevos se guardan con `metodo: 3` y su cobertura (`diasHastaIngreso`, `colchon`, `doble`). Antes de guardar, una hoja recuerda cargar el reporte de existencias de hoy (el pedido usa la existencia total de SIFA).
 - **Compras y Tránsito** no sigue el calendario del ALDI ni el botón mensual/doble: cada proveedor tiene sus plazos, así que la persona escribe los **días que tarda en llegar** (1 a 90, 15 por defecto) y los **días que debe cubrir después de llegar** (1 a 180, 30 por defecto). El pedido cubre la suma más el colchón. Se guardan como `diasEntrega` y `diasCiclo` en la cobertura.
+
+## Factura del ALDI y memorando (2026-12-13)
+
+- La persona entrega la factura de despacho del ALDI (varias facturas por bodega en un PDF). Stocky la lee para ver **qué ingresa, su cantidad y su vencimiento**, y genera el **memorando** de lo detectado: totales de productos pedidos, recibidos e ingresados en 0, con el detalle **solo de los que ingresaron en 0**.
+- «Pedidos» son los productos de la factura (lo solicitado ya viene en ella, no se cruza con un pedido guardado); «en 0» es despachada = 0, con su condición (`6-0` cero abastecimiento…). Un despacho con menos de lo solicitado cuenta como recibido y no entra al memorando.
+- Se lee en el dispositivo y no se guarda (sin colecciones nuevas ni reglas). No cambia existencias, lotes ni vencimientos. El cruce de lotes contra SIFA (memorando `SP09RE08`) queda para después.
+

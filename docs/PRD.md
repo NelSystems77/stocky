@@ -301,7 +301,7 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 - **RF-18.5** Al **extra pedido** solo va lo que faltará antes de que llegue el pedido siguiente: consumo hasta ese ingreso − existencia − en camino − pedido. Por urgencia, con PDF y Excel.
 - **RF-18.6** Avisar si las existencias son anteriores al pedido o el consumo sale de un reporte de más de 120 días.
 - **RF-18.3** No se guarda la cuota de ese sistema; solo si la cantidad quedó topada.
-- **RF-18.4** *(Pendiente)* Importar la factura de lo que sí se enviará y alertar lo que no viene.
+- **RF-18.4** *(Hecho como M20, 2026-12-13)* Importar la factura de lo que sí se envió y alertar lo que no viene.
 
 ### M19. Pedido semanal de la 772 (2026-12-05)
 
@@ -310,6 +310,15 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 - **RF-19.3** 100 % personalizable: agregar, quitar y cambiar cualquier línea; corregir el grupo de un producto.
 - **RF-19.4** Avisar si lo que hay podría vencer sin gastarse. Historial y PDF/Excel.
 - **RF-19.5** Al importar «Productos en despacho» se pide desde qué día cuenta el consumo.
+
+### M20. Factura del ALDI y memorando (solo 771; 2026-12-13)
+
+- **RF-20.1** Inventario → Factura del ALDI: se importa el PDF de la factura de despacho (varias facturas por archivo, también varios archivos). Se lee en el dispositivo y **no se guarda**.
+- **RF-20.2** Por producto: código, UD, **cantidad solicitada y despachada**, condición de despacho (`6-0` cero abastecimiento, `2` empaque del fabricante…) y sus **lotes con cantidad y fecha de vencimiento**. Un producto repetido en dos facturas suma.
+- **RF-20.3** Pantalla: **Pedidos** (productos de la factura), **Recibidos** (con cantidad) e **Ingresaron en 0**; lista de lo que ingresó (buscable, con lotes y vencimientos) y lista de lo que ingresó en 0. Avisa de líneas que no pudo leer, de productos con cantidad sin lotes y de lotes que no suman lo despachado.
+- **RF-20.4** **Memorando** (PDF y Excel): totales de productos pedidos, recibidos e ingresados en 0, y el detalle **solo de los que ingresaron en 0** (código, descripción, UD, solicitada, despachada y causa). Lo elabora Stocky; se verifica contra el reporte de SIFA (`SP09RE08`).
+- **RF-20.5** No cambia existencias, lotes ni vencimientos: es lectura y reporte (Stocky no escribe en SIFA).
+
 - **RF-19.6** La 772 corrige número de lote y vencimiento; la corrección se conserva al reimportar y se avisa la diferencia.
 
 ## 6. Reglas de alertas y notificaciones
