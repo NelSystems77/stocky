@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import type { Existencia } from '@/lib/db/existencias';
-import { coincide } from '@/lib/domain/busqueda';
+import { mejoresCoincidencias } from '@/lib/domain/busqueda';
 import type { ModoConteo } from '@/lib/domain/conteo';
 
 interface Props {
@@ -36,7 +36,7 @@ export function NuevoConteo({ existencias, fechaExistencias, fechaLotes, alInici
   const resultados = useMemo(() => {
     if (buscar.trim().length < 2) return [];
     const ya = new Set(elegidos.map((e) => e.codigo));
-    return existencias.filter((p) => !ya.has(p.codigo) && coincide(buscar, p.codigo, p.descripcion)).slice(0, MAX_RESULTADOS);
+    return mejoresCoincidencias(buscar, existencias.filter((p) => !ya.has(p.codigo)), (p) => p, MAX_RESULTADOS);
   }, [existencias, buscar, elegidos]);
 
   const puedeIniciar = alcance === 'todos' ? existencias.length > 0 : elegidos.length > 0;

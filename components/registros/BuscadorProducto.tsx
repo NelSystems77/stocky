@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { guardarProductoPropio, quitarProductoPropio } from '@/lib/db/usuario';
 import { parsearCodigo } from '@/lib/domain/codigos';
-import { coincide } from '@/lib/domain/busqueda';
+import { mejoresCoincidencias } from '@/lib/domain/busqueda';
 import type { ProductoBase } from '@/lib/domain/medicamentos';
 
 interface Props {
@@ -50,7 +50,7 @@ export function BuscadorProducto({ existencias, producto, alElegir, consulta, al
   }
   const resultados = useMemo(() => {
     if (producto || buscar.trim().length < 2) return [];
-    return existencias.filter((p) => coincide(buscar, p.codigo, p.descripcion)).slice(0, MAX_RESULTADOS);
+    return mejoresCoincidencias(buscar, existencias, (p) => p, MAX_RESULTADOS);
   }, [existencias, buscar, producto]);
 
   return (

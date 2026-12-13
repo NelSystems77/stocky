@@ -11,7 +11,7 @@ import { Pantalla } from '@/components/layout/Pantalla';
 import { Card } from '@/components/ui/Card';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
-import { coincide } from '@/lib/domain/busqueda';
+import { mejoresCoincidencias } from '@/lib/domain/busqueda';
 import { formatearEnUD } from '@/lib/domain/formato';
 import { avisosDeMarcas, textoMarca } from '@/lib/domain/marcados';
 import { useMarcas } from '@/lib/marcados/useMarcas';
@@ -44,7 +44,7 @@ export default function CodigosMarcados() {
   );
   const resultados = useMemo(() => {
     if (buscar.trim().length < 2) return [];
-    return (existencias ?? []).filter((p) => !marcas.has(p.codigo) && coincide(buscar, p.codigo, p.descripcion)).slice(0, MAX_RESULTADOS);
+    return mejoresCoincidencias(buscar, (existencias ?? []).filter((p) => !marcas.has(p.codigo)), (p) => p, MAX_RESULTADOS);
   }, [existencias, marcas, buscar]);
 
   if (!uid) return null;
