@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { guardarTemporadas } from '@/lib/db/usuario';
-import { coincide } from '@/lib/domain/busqueda';
+import { mejoresCoincidencias } from '@/lib/domain/busqueda';
 import { NOMBRES_TEMPORADA, validarTemporada, type Temporada } from '@/lib/domain/cuotas';
 import type { ProductoBase } from '@/lib/domain/medicamentos';
 
@@ -26,7 +26,7 @@ export function Temporadas({ temporadas, productos }: { temporadas: readonly Tem
   const [error, setError] = useState('');
 
   const guardar = (lista: readonly Temporada[]) => uid && void guardarTemporadas(uid, lista).catch(() => mostrar('No se pudo guardar la temporada.', { tono: 'error' }));
-  const resultados = consulta.trim().length < 2 ? [] : productos.filter((p) => !codigos.includes(p.codigo) && coincide(consulta, p.codigo, p.descripcion)).slice(0, MAX_RESULTADOS);
+  const resultados = consulta.trim().length < 2 ? [] : mejoresCoincidencias(consulta, productos.filter((p) => !codigos.includes(p.codigo)), (p) => p, MAX_RESULTADOS);
   const campo = 'min-h-11 rounded-xl bg-surface-2 px-3 text-sm text-text';
 
   function agregar(e: React.FormEvent) {

@@ -19,7 +19,7 @@ import { gestionarLote, guardarCorreccionLote, reabrirLote } from '@/lib/db/lote
 import { HojaEditarLote } from '@/components/vencimientos/HojaEditarLote';
 import { corregirLote } from '@/lib/domain/correccionLotes';
 import type { LoteGuardado } from '@/lib/domain/lotes';
-import { coincide } from '@/lib/domain/busqueda';
+import { coincide, normalizarBusqueda } from '@/lib/domain/busqueda';
 import { contarUrgentes, type AlertaLote, type LoteVista } from '@/lib/domain/vencimientos';
 import { reporteVencimientos } from '@/lib/reports/construir';
 import { useVencimientos } from '@/lib/vencimientos/useVencimientos';
@@ -64,7 +64,9 @@ export default function Vencimientos() {
     else if (activo === 'urgentes') lista = v.alertas.filter((a) => a.nivel === 'vencido' || a.nivel === 'alta').map(aFila);
     else if (activo === 'medias') lista = v.alertas.filter((a) => a.nivel === 'media').map(aFila);
     else lista = v.alertas.map(aFila);
-    return lista.filter((f) => coincide(buscar, f.lote.codigo, `${f.lote.descripcion} ${f.lote.lote}`));
+    const lote = normalizarBusqueda(buscar);
+    // Un número de lote largo se busca aparte: en `coincide` un número largo solo se busca en el código.
+    return lista.filter((f) => coincide(buscar, f.lote.codigo, `${f.lote.descripcion} ${f.lote.lote}`) || (lote.length >= 3 && normalizarBusqueda(f.lote.lote).includes(lote)));
   }, [activo, v.alertas, gestionados, buscar]);
 
   if (!v.uid) return null;

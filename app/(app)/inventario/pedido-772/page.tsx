@@ -15,7 +15,7 @@ import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
 import { leerLotes } from '@/lib/db/lotes';
 import { borrarPedido772, guardarPedido772, suscribirPedidos772, type Pedido772 } from '@/lib/db/pedidos772';
 import { guardarGrupo772, suscribirUsuario, type DatosUsuario } from '@/lib/db/usuario';
-import { coincide } from '@/lib/domain/busqueda';
+import { mejoresCoincidencias } from '@/lib/domain/busqueda';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { formatearNumero } from '@/lib/domain/formato';
 import type { LoteGuardado } from '@/lib/domain/lotes';
@@ -110,7 +110,7 @@ export default function Pedido772Pantalla() {
   );
   const enviar = paraEnviar(lineas);
   const enLista = useMemo(() => new Set(lineas.map((l) => l.codigo)), [lineas]);
-  const resultados = consulta.trim().length < 2 ? [] : productos.filter((p) => !enLista.has(p.codigo) && coincide(consulta, p.codigo, p.descripcion)).slice(0, 8);
+  const resultados = consulta.trim().length < 2 ? [] : mejoresCoincidencias(consulta, productos.filter((p) => !enLista.has(p.codigo)), (p) => p, 8);
   const vencen = useMemo(() => {
     const hoy = hoyCostaRica();
     const porProducto = new Map<string, LoteGuardado[]>();

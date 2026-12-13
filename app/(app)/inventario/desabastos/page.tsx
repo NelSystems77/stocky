@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
 import { suscribirTraslados } from '@/lib/db/traslados';
 import { useDesabastos } from '@/lib/desabastos/useDesabastos';
-import { coincide } from '@/lib/domain/busqueda';
+import { mejoresCoincidencias } from '@/lib/domain/busqueda';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { desabastosAbiertos, entradasPorRevisar, type Desabasto } from '@/lib/domain/desabastos';
 import { formatearEnUD } from '@/lib/domain/formato';
@@ -54,7 +54,7 @@ export default function Desabastos() {
     [registros, existencias, traslados],
   );
   const resultados = useMemo(
-    () => (consulta.trim().length < 2 ? [] : productos.filter((p) => !abiertos.has(p.codigo) && coincide(consulta, p.codigo, p.descripcion)).slice(0, MAX_RESULTADOS)),
+    () => (consulta.trim().length < 2 ? [] : mejoresCoincidencias(consulta, productos.filter((p) => !abiertos.has(p.codigo)), (p) => p, MAX_RESULTADOS)),
     [productos, abiertos, consulta],
   );
 
