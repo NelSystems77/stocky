@@ -225,7 +225,7 @@ export default function Pedido772Pantalla() {
           <span className="text-xs text-text-muted">Colchón</span>
           {COLCHONES_772.map((c) => (
             <button key={c} type="button" aria-pressed={colchon === c} onClick={() => { setColchon(c); setCantidades({}); }} className={chip(colchon === c)}>
-              {c} {c === 1 ? 'día' : 'días'}
+              {c === 0 ? 'Sin colchón' : `${c} ${c === 1 ? 'día' : 'días'}`}
             </button>
           ))}
         </div>

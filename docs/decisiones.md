@@ -727,7 +727,7 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 
 ## Pedido semanal de la 772 con colchón (2026-12-13)
 
-- Se quita el factor (1,25 / 1,5 / 2 / otro). A pedir = consumo diario × (15 días + colchón) − existencia − en camino, a la UD entera; el colchón es de **1, 2 o 3 días** (1 por defecto), igual que el 771 usa 3, 5 o 7.
+- Se quita el factor (1,25 / 1,5 / 2 / otro). A pedir = consumo diario × (15 días + colchón) − existencia − en camino, a la UD entera; el colchón es de **0 (sin colchón), 1, 2 o 3 días** (1 por defecto; 0 pide exactamente 15 días de consumo), igual que el 771 usa 3, 5 o 7.
 - Con el consumo de 15 días de ejemplo (100) y existencia 40: colchón 1 → 67, 2 → 74, 3 → 80. Sigue sin restarse un consumo previo a la llegada (llega el mismo día) y la cuota no es tope.
 - Los pedidos guardados antes conservan su factor (`factor` queda opcional); los nuevos guardan `colchon`.
 

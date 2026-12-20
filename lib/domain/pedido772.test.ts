@@ -22,6 +22,7 @@ const p = (extra: Partial<Producto772> = {}): Producto772 => ({ codigo: '110-16-
 describe('pedido de 15 días', () => {
   it('consumo diario × (15 días + colchón) − existencia, sin restar el consumo previo a la llegada', () => {
     // 100 en 15 días = 6,667 por día; existencia 40.
+    expect(lineaDe(p(), 0).calculada).toBe(60); // sin colchón: 15 días = 100 − 40
     expect(lineaDe(p(), 1)).toMatchObject({ consumo: 100, calculada: 67, alcanza: 6 }); // 16 días = 106,67 − 40
     expect(lineaDe(p(), 2).calculada).toBe(74); // 113,33 − 40 = 73,33, hacia arriba
     expect(lineaDe(p(), 3).calculada).toBe(80); // 120 − 40
