@@ -8,8 +8,8 @@ const Pedido772Schema = z.object({
   /** Día del pedido. */
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   grupo: z.enum(GRUPOS_772),
-  /** Días de colchón sobre los 15 (desde 2026-12-13). */
-  colchon: z.number().int().min(1).max(3).optional(),
+  /** Días de colchón sobre los 15, de 0 (sin colchón) a 3 (desde 2026-12-13). */
+  colchon: z.number().int().min(0).max(3).optional(),
   /** Pedidos anteriores al colchón: el factor con que se calcularon. */
   factor: z.number().finite().positive().optional(),
   /** Cantidades en la UD de cada producto. */

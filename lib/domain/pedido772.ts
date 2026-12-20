@@ -10,7 +10,7 @@ import { aUnidadesBase, deUnidadesBase } from './unidades';
  *
  *   a pedir = consumo diario × (15 días + colchón) − existencia − en camino, hacia arriba a la UD entera
  *
- * El colchón es de **1, 2 o 3 días** (desde 2026-12-13; antes se multiplicaba por un factor). A diferencia del 771 no se
+ * El colchón es de **0 (sin colchón), 1, 2 o 3 días** (desde 2026-12-13; antes se multiplicaba por un factor). A diferencia del 771 no se
  * resta un período de consumo previo a la llegada: aquí llega el mismo día y sumarlo pediría de más (vencimientos). La
  * cuota no es tope. Stocky propone; la persona agrega, quita y cambia lo que quiera.
  */
@@ -26,7 +26,7 @@ export const ETIQUETA_GRUPO_772: Record<Grupo772, string> = {
 
 export const DIAS_COBERTURA_772 = 15;
 /** Días de más sobre los 15 que se piden. */
-export const COLCHONES_772 = [1, 2, 3] as const;
+export const COLCHONES_772 = [0, 1, 2, 3] as const;
 export const COLCHON_772 = 1;
 const DIAS_MES = 30.4;
 /** Miércoles de referencia: ese día se pidieron líquidos. */
