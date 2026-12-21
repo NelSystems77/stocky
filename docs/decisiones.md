@@ -738,3 +738,9 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - La tendencia sale de una foto compacta guardada en cada importación de existencias (sin colección ni regla nuevas). No se rellena hacia atrás.
 - Es solo referencia: no es una cuota ni cambia pedidos. La «capacidad física» (estantes, tarimas) no está en ningún reporte y queda fuera.
 
+## Agotados que rotan primero (2026-12-20)
+
+- «Rota» = tiene consumo mensual promedio mayor que 0 (el promedio de los últimos 6 meses cargados que ya usa Stocky). Un agotado que rota es el que más falta hace; uno sin consumo puede no rotar nunca.
+- Orden: los que rotan primero y de mayor a menor consumo; el resto conserva el orden de antes. Con 6 meses de promedio también cuentan los que se agotaron hace poco y antes rotaban, que es justo lo que interesa.
+- No cambia qué es un agotado ni la confirmación: solo el orden, la etiqueta y un filtro.
+
