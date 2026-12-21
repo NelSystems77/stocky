@@ -18,6 +18,7 @@ import { cerrarAgotados, confirmarAgotados, crearAgotadoManual, guardarNotas, su
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
 import {
   diasAgotado,
+  ordenarPorRotacion,
   proponerAgotados,
   registrosACerrar,
   separarRegistros,
@@ -26,6 +27,9 @@ import {
   type RegistroAgotado,
 } from '@/lib/domain/agotados';
 import { hoyCostaRica } from '@/lib/domain/calendario';
+import { formatearEnUD } from '@/lib/domain/formato';
+import { promediosDeConsumo } from '@/lib/domain/promedioConsumo';
+import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { rangoPeriodo, type TipoPeriodo } from '@/lib/domain/periodos';
 import { reporteAgotados } from '@/lib/reports/construir';
 import type { FechaISO } from '@/lib/domain/types';
@@ -75,6 +79,17 @@ export default function Agotados() {
   const reales = useMemo(() => sinMarcados(registros ?? [], marcas), [registros, marcas]);
   const { activos, cerrados } = useMemo(() => separarRegistros(reales), [reales]);
   const reaparecidos = useMemo(() => avisosDeMarcas(marcas, existencias ?? []), [marcas, existencias]);
+
+  // Lo que rota al mes (promedio de los últimos 6 meses cargados): los agotados que sí rotan van primero.
+  const { consumos } = useRiesgo(existencias);
+  const mensuales = useMemo(() => new Map([...promediosDeConsumo(consumos ?? new Map())].map(([codigo, p]) => [codigo, p.mensual])), [consumos]);
+  const udDe = useMemo(() => new Map((existencias ?? []).map((e) => [e.codigo, e.ud])), [existencias]);
+  const [soloRotan, setSoloRotan] = useState(false);
+  const porConfirmar = useMemo(() => ordenarPorRotacion(propuestos, mensuales), [propuestos, mensuales]);
+  const queRotan = porConfirmar.filter((x) => x.mensual !== null).length;
+  const listaPorConfirmar = soloRotan ? porConfirmar.filter((x) => x.mensual !== null) : porConfirmar;
+  const activosOrdenados = useMemo(() => ordenarPorRotacion(activos, mensuales), [activos, mensuales]);
+  const rotacion = (codigo: string, mensual: number | null) => (mensual === null ? null : `Rota ${formatearEnUD(mensual, udDe.get(codigo) ?? 'UD')} al mes`);
 
   // Los registros abiertos se cierran solos cuando un reporte posterior trae existencia (idempotente).
   useEffect(() => {
@@ -149,12 +164,30 @@ export default function Agotados() {
               <p className="text-xs text-text-muted">
                 Productos con cuota y existencia 0 en el último reporte. Si uno ya no rota o se reemplazó, márcalo con el círculo tachado y dejará de contar.
               </p>
+              {consumos !== undefined && (
+                <>
+                  <p className="text-xs">
+                    {queRotan === 0 ? 'Ninguno tiene consumo cargado.' : `${queRotan} de ${propuestos.length} sí rotan (tienen consumo): van primero.`}
+                  </p>
+                  {queRotan > 0 && queRotan < propuestos.length && (
+                    <div className="flex gap-2" role="group" aria-label="Qué ver">
+                      <button type="button" aria-pressed={!soloRotan} onClick={() => setSoloRotan(false)} className={`min-h-11 rounded-full px-4 text-sm transition duration-200 ${!soloRotan ? 'bg-accent font-semibold text-bg' : 'bg-surface-2 text-text-muted'}`}>
+                        Todos ({propuestos.length})
+                      </button>
+                      <button type="button" aria-pressed={soloRotan} onClick={() => setSoloRotan(true)} className={`min-h-11 rounded-full px-4 text-sm transition duration-200 ${soloRotan ? 'bg-accent font-semibold text-bg' : 'bg-surface-2 text-text-muted'}`}>
+                        Que rotan ({queRotan})
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
               <ul className="flex flex-col gap-2">
-                {propuestos.map((p) => (
+                {listaPorConfirmar.map(({ item: p, mensual }) => (
                   <li key={p.codigo} className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-3">
                     <span className="min-w-0">
                       <span className="block font-mono text-xs text-text-muted">{p.codigo}</span>
                       <span className="block truncate text-sm">{nombre(p.codigo)}</span>
+                      {rotacion(p.codigo, mensual) && <span className="block text-xs font-semibold text-accent">{rotacion(p.codigo, mensual)}</span>}
                       <span className="block text-xs text-text-muted">Reporte del {fecha(p.fechaReporte)}</span>
                     </span>
                     <span className="flex shrink-0 gap-1">
@@ -193,11 +226,12 @@ export default function Agotados() {
               <p className="text-sm text-text-muted">No hay agotados registrados.</p>
             ) : (
               <ul className="flex flex-col gap-2">
-                {activos.map((r) => (
+                {activosOrdenados.map(({ item: r, mensual }) => (
                   <FilaRegistro
                     key={r.id}
                     r={r}
                     nombre={nombre(r.codigo)}
+                    rotacion={rotacion(r.codigo, mensual)}
                     hoy={hoy}
                     alGuardar={(t) => guardar(r.id, t)}
                     alMarcar={() => marcar({ codigo: r.codigo, descripcion: nombre(r.codigo) })}
@@ -278,12 +312,13 @@ export default function Agotados() {
   );
 }
 
-function FilaRegistro({ r, nombre, hoy, alGuardar, alMarcar }: { r: RegistroAgotado; nombre: string; hoy: FechaISO; alGuardar: (notas: string) => void; alMarcar?: () => void }) {
+function FilaRegistro({ r, nombre, hoy, alGuardar, alMarcar, rotacion }: { r: RegistroAgotado; nombre: string; hoy: FechaISO; alGuardar: (notas: string) => void; alMarcar?: () => void; rotacion?: string | null }) {
   const [notas, setNotas] = useState(r.notas);
   return (
     <li className="flex flex-col gap-2 rounded-2xl bg-surface p-3">
       <span className="block font-mono text-xs text-text-muted">{r.codigo}</span>
       <span className="block text-sm">{nombre}</span>
+      {rotacion && <span className="block text-xs font-semibold text-accent">{rotacion}</span>}
       <p className="text-xs text-text-muted">
         Agotado desde el {fecha(r.fechaAgotado)}
         {r.fechaIngreso === null ? (
