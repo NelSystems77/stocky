@@ -754,7 +754,7 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 
 ## Consistencia entre reportes (2026-12-20)
 
-- Caso que lo motivó: rosuvastatina bajó 529 CN en 6 días mientras su consumo es de unos 11 CN al mes. Stocky no puede saber la causa (unidad mal leída, salida sin registrar, traslado, daño), pero sí avisar.
+- Motivo: detectar bajas que el consumo no explica (unidad mal leída, salida sin registrar, traslado, daño). Ojo: el caso que lo inspiró (rosuvastatina, −529 CN en 6 días) resultó ser 1,7 × lo esperado con su consumo real (≈1 545 CN al mes), así que con el factor 3 no se marcaría; el factor se ajusta con uso real.
 - Regla: baja > 3 × (consumo mensual × días ÷ 30,4). El 3 deja pasar las bajas normales (los pedidos a los EBAIS no son parejos) y destapa las claramente raras. Si da demasiados avisos, se sube el factor.
 - Solo con consumo y existencia en ambos reportes; las subidas no cuentan. Es un aviso en la vista previa: no bloquea, no cambia lo guardado.
 

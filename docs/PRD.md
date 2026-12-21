@@ -328,7 +328,7 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 
 ### M23. Consistencia entre reportes (2026-12-20)
 
-- **RF-23.1** Al importar existencias del 771, la vista previa avisa de los productos que **bajaron más de 3 veces** lo que explica su consumo mensual en los días transcurridos desde las existencias guardadas (ej. una baja de 529 CN con un consumo de 11 CN al mes). Muestra antes, ahora, lo bajado y lo esperado, en la UD del producto.
+- **RF-23.1** Al importar existencias del 771, la vista previa avisa de los productos que **bajaron más de 3 veces** lo que explica su consumo mensual en los días transcurridos desde las existencias guardadas (ej. una baja de 600 CN en 6 días con un consumo de 300 CN al mes). Muestra antes, ahora, lo bajado y lo esperado, en la UD del producto.
 - **RF-23.2** Solo se evalúan los productos con consumo y con existencia en ambos reportes; las subidas (ingresos) no cuentan. Es un **aviso**: no bloquea ni cambia lo que se guarda. Puede ser una salida sin registrar, un traslado, un daño o un error de unidad.
 
 ### M22. Exceso de existencia (solo 771; 2026-12-20)
