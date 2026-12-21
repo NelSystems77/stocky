@@ -106,3 +106,21 @@ export function validarAgotadoManual(
   }
   return { ok: true, valor: { codigo, fechaAgotado: entrada.fechaAgotado, notas: entrada.notas.trim().slice(0, 500) } };
 }
+
+/** Un agotado con lo que rota al mes (unidades base); `null` si no tiene consumo cargado o es 0: no rota. */
+export interface AgotadoConRotacion<T> {
+  item: T;
+  mensual: number | null;
+}
+
+/**
+ * Pone primero los agotados que sí rotan (los que más rotan arriba): son los que le faltan a la gente. Los que no tienen
+ * consumo conservan el orden en que venían. `mensual` es el consumo mensual promedio por código (unidades base).
+ */
+export function ordenarPorRotacion<T extends { codigo: string }>(items: readonly T[], mensual: ReadonlyMap<string, number>): AgotadoConRotacion<T>[] {
+  const con = items.map((item, i) => ({ item, i, mensual: (mensual.get(item.codigo) ?? 0) > 0 ? (mensual.get(item.codigo) as number) : null }));
+  return con
+    .sort((a, b) => (a.mensual !== null && b.mensual !== null ? b.mensual - a.mensual || a.i - b.i : a.mensual !== null ? -1 : b.mensual !== null ? 1 : a.i - b.i))
+    .map(({ item, mensual: m }) => ({ item, mensual: m }));
+}
+

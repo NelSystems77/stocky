@@ -165,7 +165,7 @@ Los módulos, alimentados por un mismo consolidado por código; cada requisito l
 
 - **RF-3.1** Semáforo de riesgo por producto: crítico, riesgo, bajo (reglas A3 a A5).
 - **RF-3.2** Lista de bajos (existencia menor que cuota mínima) como apoyo al pedido de bajos, exportable.
-- **RF-3.3** Agotados detectados: cuota mayor que 0 y existencia 0 se proponen como agotados; el usuario confirma con un toque.
+- **RF-3.3** Agotados detectados: cuota mayor que 0 y existencia 0 se proponen como agotados; el usuario confirma con un toque. Desde 2026-12-20 los que **sí rotan** (consumo mensual promedio mayor que 0, el de los últimos 6 meses cargados) van **primero**, de mayor a menor rotación y con «Rota X al mes»; hay un filtro «Que rotan». Vale para «Por confirmar» y «Activos»; sin consumos cargados el orden no cambia.
 - **RF-3.4** Registro de agotado: fecha de agotamiento, fecha de ingreso (al reabastecerse se cierra solo con el siguiente reporte), observaciones. Además de confirmar los detectados, se puede **dar de alta a mano** (producto, fecha de agotamiento no futura y observación; no se permite si el producto ya tiene un agotado abierto).
 - **RF-3.5** Reporte de agotados por semana, mes o período personalizado.
 - **RF-3.6** **Códigos marcados** (2026-12-01): cualquier código se puede marcar como **reemplazado** (anotando, si se quiere, por cuál), **sin rotación** u **otro motivo** (con nota), desde Agotados, Inventario o la lista «Códigos marcados»; se edita y se quita, con Deshacer. Marcar no borra nada.

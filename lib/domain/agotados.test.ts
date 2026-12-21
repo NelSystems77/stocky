@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diasAgotado, proponerAgotados, registrosACerrar, separarRegistros, validarAgotadoManual, type ProductoStock, type RegistroAgotado } from './agotados';
+import { diasAgotado, ordenarPorRotacion, proponerAgotados, registrosACerrar, separarRegistros, validarAgotadoManual, type ProductoStock, type RegistroAgotado } from './agotados';
 
 const p = (codigo: string, existencia: number | undefined, fechaReporte = '2026-11-12', extra: Partial<ProductoStock> = {}): ProductoStock => ({
   codigo,
@@ -96,5 +96,27 @@ describe('validarAgotadoManual (alta manual, RF-3.4)', () => {
   it('las observaciones tienen un tope de 500 caracteres', () => {
     const r = validarAgotadoManual({ codigo: '110-16-0030', fechaAgotado: '2026-11-20', notas: 'x'.repeat(700) }, [], '2026-11-21');
     expect(r.ok && r.valor.notas.length).toBe(500);
+  });
+});
+
+describe('agotados que rotan', () => {
+  const items = [{ codigo: 'a' }, { codigo: 'b' }, { codigo: 'c' }, { codigo: 'd' }, { codigo: 'e' }];
+  it('primero los que más rotan; el resto conserva su orden', () => {
+    const r = ordenarPorRotacion(items, new Map([['c', 50], ['e', 900], ['b', 50]]));
+    expect(r.map((x) => [x.item.codigo, x.mensual])).toEqual([['e', 900], ['b', 50], ['c', 50], ['a', null], ['d', null]]);
+  });
+  it('consumo 0 o ausente es «no rota»', () => {
+    const r = ordenarPorRotacion(items, new Map([['a', 0]]));
+    expect(r.every((x) => x.mensual === null)).toBe(true);
+    expect(r.map((x) => x.item.codigo)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+  it('sin consumos no cambia el orden ni pierde elementos', () => {
+    expect(ordenarPorRotacion(items, new Map()).map((x) => x.item.codigo)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(ordenarPorRotacion([], new Map([['a', 1]]))).toEqual([]);
+  });
+  it('no modifica la lista original', () => {
+    const copia = [...items];
+    ordenarPorRotacion(items, new Map([['e', 9]]));
+    expect(items).toEqual(copia);
   });
 });
