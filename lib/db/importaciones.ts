@@ -11,6 +11,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { z } from 'zod';
+import { fotoAbastecimiento, normalizarFotoAbastecimiento } from '@/lib/domain/abastecimiento';
 import type { ProductoConsolidado } from '@/lib/domain/consolidado';
 import type { FechaISO } from '@/lib/domain/types';
 import type { TipoReporte } from '@/lib/pdf/tipos';
@@ -25,6 +26,8 @@ export const ImportacionSchema = z.object({
   archivo: z.string(),
   filas: z.number().int(),
   codigosNuevos: z.number().int(),
+  /** Foto del abastecimiento contra la cuota (solo reportes de existencias, desde 2026-12-20). */
+  abastecimiento: z.unknown().transform(normalizarFotoAbastecimiento),
 });
 export type Importacion = z.infer<typeof ImportacionSchema> & { id: string };
 
@@ -67,6 +70,7 @@ export function guardarImportacion(d: DatosImportacion): { id: string; confirmad
         archivo: d.archivo,
         filas: d.productos.length,
         codigosNuevos: d.codigosNuevos,
+        ...(d.tipo === 'existenciasDespacho' && !d.soloConsumo ? { abastecimiento: fotoAbastecimiento(d.productos) } : {}),
         creadoEn: serverTimestamp(),
       });
     }
@@ -146,5 +150,25 @@ export function suscribirUltimaImportacion(
       alCambiar(r.success ? { ...r.data, id: d.id } : null);
     },
     () => alCambiar(null),
+  );
+}
+
+/**
+ * Las últimas importaciones (de cualquier tipo), de la más reciente a la más antigua. Sin filtrar en el servidor para no
+ * necesitar un índice compuesto: quien llama se queda con las de existencias.
+ */
+export function suscribirImportacionesRecientes(uid: string, cuantas: number, alCambiar: (lista: Importacion[]) => void): Unsubscribe {
+  const q = query(collection(firestore(), `usuarios/${uid}/importaciones`), orderBy('fechaReporte', 'desc'), limit(cuantas));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const lista: Importacion[] = [];
+      for (const d of snap.docs) {
+        const r = ImportacionSchema.safeParse(d.data());
+        if (r.success) lista.push({ ...r.data, id: d.id });
+      }
+      alCambiar(lista);
+    },
+    () => alCambiar([]),
   );
 }

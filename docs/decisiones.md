@@ -731,3 +731,10 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - Con el consumo de 15 días de ejemplo (100) y existencia 40: colchón 1 → 67, 2 → 74, 3 → 80. Sigue sin restarse un consumo previo a la llegada (llega el mismo día) y la cuota no es tope.
 - Los pedidos guardados antes conservan su factor (`factor` queda opcional); los nuevos guardan `colchon`.
 
+## Indicador de abastecimiento en Hoy (2026-12-20)
+
+- «Abastecimiento» = promedio de `min(1, existencia ÷ cuota)` de los productos con cuota. El tope por producto evita que un exceso tape la falta de otro, y el promedio simple hace que todos pesen igual sin importar la UD (CN, FC, TU…). Los productos sin cuota (más de la mitad del catálogo) y los marcados no cuentan; la tarjeta lo dice.
+- Con los reportes reales: 12/12 → 62,0 %; 18/12 → 60,4 %.
+- La tendencia sale de una foto compacta guardada en cada importación de existencias (sin colección ni regla nuevas). No se rellena hacia atrás.
+- Es solo referencia: no es una cuota ni cambia pedidos. La «capacidad física» (estantes, tarimas) no está en ningún reporte y queda fuera.
+
