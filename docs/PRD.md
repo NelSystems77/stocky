@@ -326,6 +326,11 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 - **RF-21.3** Cambio en puntos contra el reporte de existencias anterior. Cada importación de existencias guarda una foto compacta (código → porcentaje y nivel) en su documento de `importaciones`; los reportes cargados antes del indicador no la traen y la comparación aparece desde la segunda carga.
 - **RF-21.4** Es una referencia de gestión: no cambia cuotas ni calcula pedidos.
 
+### M23. Consistencia entre reportes (2026-12-20)
+
+- **RF-23.1** Al importar existencias del 771, la vista previa avisa de los productos que **bajaron más de 3 veces** lo que explica su consumo mensual en los días transcurridos desde las existencias guardadas (ej. una baja de 529 CN con un consumo de 11 CN al mes). Muestra antes, ahora, lo bajado y lo esperado, en la UD del producto.
+- **RF-23.2** Solo se evalúan los productos con consumo y con existencia en ambos reportes; las subidas (ingresos) no cuentan. Es un **aviso**: no bloquea ni cambia lo que se guarda. Puede ser una salida sin registrar, un traslado, un daño o un error de unidad.
+
 ### M22. Exceso de existencia (solo 771; 2026-12-20)
 
 - **RF-22.1** Inventario → Exceso de existencia: productos con **3, 6 o 12 meses o más** de existencia (existencia ÷ consumo mensual promedio, el de los últimos 6 meses cargados), de más a menos meses, con cuántos hay en cada umbral y búsqueda por código o nombre.

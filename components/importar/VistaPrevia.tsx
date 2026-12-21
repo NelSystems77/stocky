@@ -1,5 +1,7 @@
 import { AlertTriangle, FileCheck2, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
+import { FACTOR_BAJA, type BajaInusual } from '@/lib/domain/consistencia';
+import { formatearEnUD } from '@/lib/domain/formato';
 import { etiquetaArchivo } from '@/lib/pdf/tipoArchivo';
 import type { Columna, ResultadoReporte } from '@/lib/pdf/tipos';
 
@@ -10,6 +12,7 @@ const ETIQUETA_COLUMNA: Record<Columna, string> = {
   consumo: 'Consumo',
 };
 
+const BAJAS_MUESTRA = 10;
 const FILAS_MUESTRA = 10;
 const NUEVOS_MUESTRA = 15;
 
@@ -21,9 +24,11 @@ interface Props {
   nuevos: string[];
   sembrar: boolean;
   catalogoDisponible: boolean;
+  /** Productos que bajaron mucho más de lo que explica su consumo (aviso, no bloquea). */
+  bajas?: readonly BajaInusual[];
 }
 
-export function VistaPrevia({ resultado, archivo, nuevos, sembrar, catalogoDisponible }: Props) {
+export function VistaPrevia({ resultado, archivo, nuevos, sembrar, catalogoDisponible, bajas = [] }: Props) {
   const dudosas = resultado.filas.filter((f) => f.dudosa);
   const despacho = [resultado.despacho.codigo, resultado.despacho.nombre].filter(Boolean).join(' ');
 
@@ -53,6 +58,29 @@ export function VistaPrevia({ resultado, archivo, nuevos, sembrar, catalogoDispo
           No pude revisar el catálogo (sin conexión y sin copia local). Tus existencias se guardan igual; los códigos nuevos
           se registran en la próxima importación.
         </p>
+      )}
+
+      {bajas.length > 0 && (
+        <Card className="flex flex-col gap-2 border border-warning/30">
+          <p className="flex items-center gap-2 font-semibold text-warning">
+            <AlertTriangle aria-hidden className="size-5" />
+            {bajas.length} {bajas.length === 1 ? 'producto bajó' : 'productos bajaron'} mucho más de lo que se consume
+          </p>
+          <p className="text-xs text-text-muted">
+            Desde las existencias guardadas bajaron más de {FACTOR_BAJA} veces lo que dice su consumo. Puede ser una salida sin registrar, un traslado, un daño o un error de unidad. Se guarda igual.
+          </p>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {bajas.slice(0, BAJAS_MUESTRA).map((b) => (
+              <li key={b.codigo}>
+                <span className="font-mono text-xs text-text-muted">{b.codigo}</span> {b.descripcion}
+                <span className="block text-xs text-text-muted">
+                  Bajó {formatearEnUD(b.baja, b.ud)} en {b.dias} días ({formatearEnUD(b.antes, b.ud)} → {formatearEnUD(b.ahora, b.ud)}); por su consumo se esperaban unos {formatearEnUD(b.esperado, b.ud)}.
+                </span>
+              </li>
+            ))}
+          </ul>
+          {bajas.length > BAJAS_MUESTRA && <p className="text-xs text-text-muted">y {bajas.length - BAJAS_MUESTRA} más.</p>}
+        </Card>
       )}
 
       {resultado.advertencias.length > 0 && (

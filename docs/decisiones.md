@@ -752,3 +752,9 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - Complementa a la alerta A1 de Vencimientos (lotes que no se gastarán antes de vencer) en vez de repetirla: A1 es por lote y por fecha; esto es por producto y por cantidad. Si un producto tiene A1, se señala.
 - Referencia de gestión: no cambia cuotas ni pedidos.
 
+## Consistencia entre reportes (2026-12-20)
+
+- Caso que lo motivó: rosuvastatina bajó 529 CN en 6 días mientras su consumo es de unos 11 CN al mes. Stocky no puede saber la causa (unidad mal leída, salida sin registrar, traslado, daño), pero sí avisar.
+- Regla: baja > 3 × (consumo mensual × días ÷ 30,4). El 3 deja pasar las bajas normales (los pedidos a los EBAIS no son parejos) y destapa las claramente raras. Si da demasiados avisos, se sube el factor.
+- Solo con consumo y existencia en ambos reportes; las subidas no cuentan. Es un aviso en la vista previa: no bloquea, no cambia lo guardado.
+
