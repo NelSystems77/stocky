@@ -3,7 +3,7 @@
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ArrowLeft, Plus, Search, Trash2 } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { BotonesExportar } from '@/components/reportes/BotonesExportar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -58,6 +58,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
   const porLote = conteo.modo === 'lote';
   const { empaques, abrir: editarEmpaque, hoja: hojaEmpaque } = useEmpaques();
   const buscar = useDeferredValue(consulta);
+  const buscador = useRef<HTMLInputElement>(null);
 
   useEffect(() => suscribirLineas(uid, conteo.id, setLineas), [uid, conteo.id]);
 
@@ -91,6 +92,13 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
     };
     void guardarLinea(uid, conteo.id, linea).catch(() => error('No se pudo guardar lo contado.'));
     if (!previa || previa.contado !== contado) {
+      // Listo para el siguiente producto: se limpia la búsqueda y el cursor vuelve al buscador. Si la persona pasó a
+      // otro campo (no quedó nada enfocado), no se le quita el foco.
+      if (consulta !== '') {
+        setConsulta('');
+        setVisibles(PAGINA);
+        if (document.activeElement === document.body || document.activeElement === null) setTimeout(() => buscador.current?.focus(), 0);
+      }
       mostrar('Contado guardado.', {
         tono: 'ok',
         accion: {
@@ -183,6 +191,7 @@ export function DetalleConteo({ uid, conteo, usuario, unidad, alVolver }: Props)
           <span className="sr-only">Buscar por código o nombre</span>
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-text-muted" />
           <input
+            ref={buscador}
             type="search"
             inputMode="search"
             value={consulta}
