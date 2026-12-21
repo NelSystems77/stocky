@@ -237,6 +237,7 @@ La persona cuenta físicamente los productos y Stocky compara lo contado con la 
 - **RF-11.5** Un producto contado que **no está en SIFA** se agrega con código, nombre y UD, con SIFA = 0 (todo lo contado sobra) y queda marcado.
 - **RF-11.6** Las filas con diferencia van en **gris** (pantalla, PDF y Excel) con la diferencia en negrita; filtros «con diferencias» y «sin contar»; observación por producto.
 - **RF-11.7** Funciona sin conexión. Exporta a PDF y Excel con Código, Descripción, UD, SIFA, Contado, Diferencia y Observación, encabezado con usuario, unidad, fecha del conteo y fecha del reporte de SIFA, y resumen al pie (contados, con diferencia, faltantes, sobrantes). Por lote se agregan las columnas Lote y Vence.
+- **RF-11.10** Al guardar una cantidad contada nueva con una búsqueda escrita, el **buscador se limpia** y el cursor vuelve a él (si no se pasó a otro campo), listo para el siguiente producto (2026-12-20).
 - **RF-11.9** Desde el conteo se puede registrar el empaque del producto (M16).
 - **RF-11.8** **Por lote** (2026-12-01): la foto congela cada lote con existencia de la última carga de lotes (también vencidos y gestionados) y la fecha de esa carga; un producto sin lotes se cuenta en un renglón con su existencia total. La diferencia es por renglón; el total del producto se muestra cuando todos sus renglones están contados. Un lote hallado que no está en SIFA se agrega con número y vencimiento, con SIFA = 0, y queda marcado. Si las existencias y los lotes son de fechas distintas, se avisa al iniciar.
 
