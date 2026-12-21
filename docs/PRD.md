@@ -326,6 +326,13 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 - **RF-21.3** Cambio en puntos contra el reporte de existencias anterior. Cada importación de existencias guarda una foto compacta (código → porcentaje y nivel) en su documento de `importaciones`; los reportes cargados antes del indicador no la traen y la comparación aparece desde la segunda carga.
 - **RF-21.4** Es una referencia de gestión: no cambia cuotas ni calcula pedidos.
 
+### M22. Exceso de existencia (solo 771; 2026-12-20)
+
+- **RF-22.1** Inventario → Exceso de existencia: productos con **3, 6 o 12 meses o más** de existencia (existencia ÷ consumo mensual promedio, el de los últimos 6 meses cargados), de más a menos meses, con cuántos hay en cada umbral y búsqueda por código o nombre.
+- **RF-22.2** Cada producto muestra lo que hay, lo que gasta al mes, los meses de existencia y **cuánto pasa** del umbral elegido (por defecto 6 meses).
+- **RF-22.3** Si el producto tiene un lote que no se gastará antes de vencer (alerta A1), se señala con enlace a Vencimientos.
+- **RF-22.4** No cuentan los códigos marcados ni los productos sin consumo (sin consumo no se puede saber si sobra). Es una referencia para decidir qué dejar de pedir o mover: no cambia cuotas ni pedidos.
+
 - **RF-19.6** La 772 corrige número de lote y vencimiento; la corrección se conserva al reimportar y se avisa la diferencia.
 
 ## 6. Reglas de alertas y notificaciones
