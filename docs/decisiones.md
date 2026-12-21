@@ -738,3 +738,11 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - La tendencia sale de una foto compacta guardada en cada importación de existencias (sin colección ni regla nuevas). No se rellena hacia atrás.
 - Es solo referencia: no es una cuota ni cambia pedidos. La «capacidad física» (estantes, tarimas) no está en ningún reporte y queda fuera.
 
+## Exceso de existencia (2026-12-20)
+
+- Se mide en **meses de existencia** (existencia ÷ consumo mensual promedio) y no contra la cuota: así productos de UD distintas se comparan, y no depende de que la cuota esté al día (55 % del catálogo no tiene cuota).
+- Umbrales 3, 6 y 12 meses a elegir (6 por defecto). «Pasa X del umbral» = existencia − meses × consumo mensual, en la UD del producto.
+- Sin consumo no entra: no se puede saber si sobra. Los marcados tampoco, igual que en agotados, bajos y pedido.
+- Complementa a la alerta A1 de Vencimientos (lotes que no se gastarán antes de vencer) en vez de repetirla: A1 es por lote y por fecha; esto es por producto y por cantidad. Si un producto tiene A1, se señala.
+- Referencia de gestión: no cambia cuotas ni pedidos.
+
