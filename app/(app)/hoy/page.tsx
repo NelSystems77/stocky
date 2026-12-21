@@ -14,7 +14,9 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { suscribirUltimaCargaConsumos } from '@/lib/db/consumos';
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
-import { suscribirUltimaImportacion, type Importacion } from '@/lib/db/importaciones';
+import { suscribirImportacionesRecientes, suscribirUltimaImportacion, type Importacion } from '@/lib/db/importaciones';
+import { cambioAbastecimiento, fotoAbastecimiento, fotoPrevia, resumirAbastecimiento } from '@/lib/domain/abastecimiento';
+import { TarjetaAbastecimiento } from '@/components/hoy/TarjetaAbastecimiento';
 import { suscribirPreconteos } from '@/lib/db/preconteos';
 import { resumenEntregasPendientes, type RegistroPreconteo } from '@/lib/domain/preconteo';
 import { suscribirTraslados } from '@/lib/db/traslados';
@@ -53,6 +55,7 @@ export default function Hoy() {
   // `undefined` = todavía cargando; `null` = no hay importaciones.
   const [ultima, setUltima] = useState<Importacion | null | undefined>(undefined);
   const [existencias, setExistencias] = useState<Existencia[] | undefined>(undefined);
+  const [recientes, setRecientes] = useState<Importacion[]>([]);
   const [traslados, setTraslados] = useState<RegistroTraslado[] | undefined>(undefined);
   const [entregas, setEntregas] = useState<RegistroPreconteo[] | undefined>(undefined);
   // `undefined` = cargando; `null` = nunca se cargó un reporte de consumos.
@@ -62,7 +65,7 @@ export default function Hoy() {
 
   useEffect(() => {
     if (!uid) return;
-    const bajas = [suscribirUltimaImportacion(uid, setUltima), suscribirExistencias(uid, setExistencias)];
+    const bajas = [suscribirUltimaImportacion(uid, setUltima), suscribirExistencias(uid, setExistencias), suscribirImportacionesRecientes(uid, 12, setRecientes)];
     if (es771) bajas.push(suscribirTraslados(uid, setTraslados), suscribirPreconteos(uid, setEntregas), suscribirUltimaCargaConsumos(uid, setUltimaCargaConsumos));
     return () => bajas.forEach((b) => b());
   }, [uid, es771]);
@@ -95,6 +98,24 @@ export default function Hoy() {
     }
     return { agotados, bajos };
   }, [existencias, marcas]);
+
+  // Abastecimiento contra la cuota (sin los productos marcados, igual que Agotados); `null` sin existencias con cuota.
+  const abastecimiento = useMemo(() => {
+    if (!existencias || existencias.length === 0) return null;
+    const excluir = new Set(marcas.keys());
+    const resumen = resumirAbastecimiento(fotoAbastecimiento(existencias), excluir);
+    if (!resumen) return null;
+    const reporte = existencias.reduce((max, e) => (e.actualizadoEn.toMillis() > max.toMillis() ? e.actualizadoEn : max), existencias[0]!.actualizadoEn).toDate();
+    const previa = fotoPrevia(recientes.map((i) => ({ tipoReporte: i.tipoReporte, fechaReporte: i.fechaReporte.toDate(), abastecimiento: i.abastecimiento })), reporte);
+    const resumenPrevio = previa?.abastecimiento ? resumirAbastecimiento(previa.abastecimiento, excluir) : null;
+    return {
+      resumen,
+      reporte: hoyCostaRica(reporte),
+      cambio: cambioAbastecimiento(resumen, resumenPrevio),
+      desde: previa && resumenPrevio ? hoyCostaRica(previa.fechaReporte) : null,
+      sinCuota: existencias.filter((e) => !(e.cuota !== undefined && e.cuota > 0) && !marcas.has(e.codigo)).length,
+    };
+  }, [existencias, recientes, marcas]);
 
   // `null` sin consumos importados: no se calcula riesgo.
   const enRiesgo = useMemo(() => {
@@ -138,6 +159,8 @@ export default function Hoy() {
           </span>
         </Link>
       )}
+
+      {abastecimiento && <TarjetaAbastecimiento resumen={abastecimiento.resumen} cambio={abastecimiento.cambio} desde={abastecimiento.desde} reporte={abastecimiento.reporte} sinCuota={abastecimiento.sinCuota} />}
 
       <section aria-label="Alertas" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <ChipAlerta href="/inventario/agotados/" etiqueta="Agotados" valor={conteos.agotados} tono="critical" icono={PackageX} />

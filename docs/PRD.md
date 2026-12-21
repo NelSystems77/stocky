@@ -319,6 +319,13 @@ Qué productos se consumen más o menos que antes. Se llega desde Inventario. **
 - **RF-20.4** **Memorando** (PDF y Excel): totales de productos pedidos, recibidos e ingresados en 0, y el detalle **solo de los que ingresaron en 0** (código, descripción, UD, solicitada, despachada y causa). Lo elabora Stocky; se verifica contra el reporte de SIFA (`SP09RE08`).
 - **RF-20.5** No cambia existencias, lotes ni vencimientos: es lectura y reporte (Stocky no escribe en SIFA).
 
+### M21. Indicador de abastecimiento en Hoy (2026-12-20)
+
+- **RF-21.1** Tarjeta **Abastecimiento** al inicio de Hoy (771 y 772): promedio de `existencia ÷ cuota` de los productos con cuota, cada uno con **tope de 100 %**, según el último reporte de existencias. Los productos sin cuota y los marcados (que ya no rotan) no cuentan.
+- **RF-21.2** Desglose en cuatro niveles: **en 0**, **bajo la cuota mínima**, **entre la mínima y la cuota**, **en la cuota o sobre ella**; con barra y conteos.
+- **RF-21.3** Cambio en puntos contra el reporte de existencias anterior. Cada importación de existencias guarda una foto compacta (código → porcentaje y nivel) en su documento de `importaciones`; los reportes cargados antes del indicador no la traen y la comparación aparece desde la segunda carga.
+- **RF-21.4** Es una referencia de gestión: no cambia cuotas ni calcula pedidos.
+
 - **RF-19.6** La 772 corrige número de lote y vencimiento; la corrección se conserva al reimportar y se avisa la diferencia.
 
 ## 6. Reglas de alertas y notificaciones
