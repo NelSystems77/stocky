@@ -16,6 +16,8 @@ import { hoyCostaRica } from '@/lib/domain/calendario';
 import { TABLA_UD_INICIAL } from '@/lib/domain/unidades';
 import { crearCodigosCatalogo, leerCodigosCatalogo } from '@/lib/db/catalogo';
 import { leerExistencias } from '@/lib/db/existencias';
+import { leerConsumosHistoricos } from '@/lib/db/consumos';
+import { promediosDeConsumo } from '@/lib/domain/promedioConsumo';
 import { guardarCargaConsumos, guardarImportacion } from '@/lib/db/importaciones';
 import { guardarCargaLotes, leerLotes } from '@/lib/db/lotes';
 import { useEstadoSync } from '@/lib/db/sync';
@@ -99,12 +101,13 @@ export default function Importar() {
   async function leerContexto(leidos: readonly ArchivoLeido[]): Promise<ContextoCarga> {
     const hay = (...clases: string[]) => leidos.some((a) => 'informe' in a && clases.includes(a.informe.clase));
     const intentar = <T,>(necesario: boolean, f: () => Promise<T>): Promise<T | null> => (necesario ? f().catch(() => null) : Promise.resolve(null));
-    const [catalogo, existencias, lotes] = await Promise.all([
+    const [catalogo, existencias, lotes, consumoMensual] = await Promise.all([
       intentar(hay('existencias'), leerCodigosCatalogo),
       intentar(hay('existencias', 'lotes', 'consumos'), async () => (await leerExistencias(sesion.uid)).map((e) => ({ ...e, fecha: hoyCostaRica(e.actualizadoEn.toDate()) }))),
       intentar(hay('lotes'), () => leerLotes(sesion.uid)),
+      intentar(hay('existencias'), async () => new Map([...promediosDeConsumo(await leerConsumosHistoricos(sesion.uid))].map(([codigo, p]) => [codigo, p.mensual]))),
     ]);
-    return { unidad: sesion.unidad, esSuperadmin: sesion.rol === 'superadmin', hoy: hoyCostaRica(), catalogo, existencias, lotes };
+    return { unidad: sesion.unidad, esSuperadmin: sesion.rol === 'superadmin', hoy: hoyCostaRica(), catalogo, existencias, lotes, consumoMensual };
   }
 
   async function procesar(archivos: readonly File[]) {
@@ -326,6 +329,7 @@ export default function Importar() {
             nuevos={fase.previa.nuevos}
             sembrar={fase.previa.sembrar}
             catalogoDisponible={fase.previa.catalogoDisponible}
+            bajas={fase.previa.bajas}
           />
           {fase.previa.bloqueo && (
             <p role="alert" className="rounded-2xl bg-critical/10 p-3 text-sm text-critical">

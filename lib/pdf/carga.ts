@@ -1,3 +1,4 @@
+import { bajasInusuales, type BajaInusual } from '@/lib/domain/consistencia';
 import { aplicarCorrecciones, avisoCorreccion } from '@/lib/domain/correccionLotes';
 import { consolidarFilas, separarNuevos, validarDespacho, type ProductoConsolidado } from '@/lib/domain/consolidado';
 import { consumosEnBase } from '@/lib/domain/consumo';
@@ -56,6 +57,8 @@ export interface ContextoCarga {
   existencias: readonly ExistenciaCarga[] | null;
   /** `null` = no se pudieron leer los lotes guardados. */
   lotes: readonly LoteGuardado[] | null;
+  /** Consumo mensual por código (unidades base), para revisar la consistencia; ausente o `null` = sin revisar. */
+  consumoMensual?: ReadonlyMap<string, number> | null;
 }
 
 export interface PreviaExistencias {
@@ -71,6 +74,8 @@ export interface PreviaExistencias {
   /** Productos que hay que agregar al catálogo al guardar. */
   aCrear: ProductoConsolidado[];
   bloqueo: string | null;
+  /** Productos que bajaron mucho más de lo que explica su consumo desde las existencias guardadas. */
+  bajas: BajaInusual[];
 }
 
 export interface PreviaLotes {
@@ -130,6 +135,7 @@ export function prepararExistencias(archivo: string, resultado: ResultadoReporte
     catalogoDisponible,
     aCrear: !catalogoDisponible ? [] : sembrar ? productos : productos.filter((p) => porCrear.has(p.codigo)),
     bloqueo: bloqueoDespacho(resultado.despacho, ctx) ?? antiguedad.bloqueo,
+    bajas: antiguedad.soloConsumo || !ctx.existencias || !ctx.consumoMensual || !resultado.fechaReporte ? [] : bajasInusuales(ctx.existencias, productos, ctx.consumoMensual, resultado.fechaReporte),
   };
 }
 

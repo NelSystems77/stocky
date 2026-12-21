@@ -44,6 +44,7 @@ function Detalle({ e }: { e: ElementoCarga }) {
               nuevos={e.previa.nuevos}
               sembrar={e.previa.sembrar}
               catalogoDisponible={e.previa.catalogoDisponible}
+              bajas={e.previa.bajas}
             />
           )}
           {e.clase === 'consumos' && (

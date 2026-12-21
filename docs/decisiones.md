@@ -752,3 +752,9 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - Complementa a la alerta A1 de Vencimientos (lotes que no se gastarán antes de vencer) en vez de repetirla: A1 es por lote y por fecha; esto es por producto y por cantidad. Si un producto tiene A1, se señala.
 - Referencia de gestión: no cambia cuotas ni pedidos.
 
+## Consistencia entre reportes (2026-12-20)
+
+- Motivo: detectar bajas que el consumo no explica (unidad mal leída, salida sin registrar, traslado, daño). Ojo: el caso que lo inspiró (rosuvastatina, −529 CN en 6 días) resultó ser 1,7 × lo esperado con su consumo real (≈1 545 CN al mes), así que con el factor 3 no se marcaría; el factor se ajusta con uso real.
+- Regla: baja > 3 × (consumo mensual × días ÷ 30,4). El 3 deja pasar las bajas normales (los pedidos a los EBAIS no son parejos) y destapa las claramente raras. Si da demasiados avisos, se sube el factor.
+- Solo con consumo y existencia en ambos reportes; las subidas no cuentan. Es un aviso en la vista previa: no bloquea, no cambia lo guardado.
+
