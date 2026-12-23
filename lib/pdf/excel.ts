@@ -2,6 +2,7 @@ import { parsearCodigo } from '@/lib/domain/codigos';
 import type { FechaISO } from '@/lib/domain/types';
 import type { Informe } from './carga';
 import { ResultadoConsumosSchema, type FilaConsumo } from './consumos';
+import { esReporteProductosConsumo } from './consumosProductos';
 import { detectarTipoArchivo, etiquetaArchivo, resolverTipoArchivo, type EleccionArchivo } from './tipoArchivo';
 import { ErrorReporte, ResultadoReporteSchema, type FilaReporte } from './tipos';
 
@@ -147,7 +148,7 @@ function consumos(filas: readonly Celda[][], lineas: readonly string[]): Informe
     if (previo) {
       repetidos.push(codigo);
       previo.despachado = redondear(previo.despachado + despachado);
-      previo.promedio = redondear(previo.promedio + promedio);
+      previo.promedio = redondear((previo.promedio ?? 0) + promedio);
     } else porCodigo.set(codigo, { codigo, descripcion: texto(f[columnas['descripcion']!]), despachado, promedio });
   }
   if (malas.length > 0) throw incompleto(malas);
@@ -177,6 +178,7 @@ export function leerInformeExcel(filas: readonly Celda[][], eleccion: EleccionAr
   const r = resolverTipoArchivo(eleccion, detectado, unidad);
   if (!r.ok) throw new ErrorReporte(r.error);
   if (r.tipo === 'existenciasDespacho') return existencias(filas, lineas);
+  if (esReporteProductosConsumo(lineas)) throw new ErrorReporte('El «Reporte de productos por consumo» solo se puede importar en PDF.');
   if (r.tipo === 'consumosBodega') return consumos(filas, lineas);
   throw new ErrorReporte(`«${etiquetaArchivo(r.tipo, unidad)}» solo se puede importar en PDF. En Excel se admiten existencias y consumos de bodega.`);
 }

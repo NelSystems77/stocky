@@ -46,7 +46,7 @@ function saludo(ahora: Date): string {
 
 const ETIQUETA_TIPO = {
   productosEnDespacho: 'Productos en despacho',
-  consumosBodega: 'Consumos de bodega',
+  consumosBodega: 'Consumos',
   lotesVencimientos: 'Lotes y vencimientos',
 } as const;
 

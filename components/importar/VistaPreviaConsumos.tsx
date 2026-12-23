@@ -35,7 +35,7 @@ export function VistaPreviaConsumos({ resultado, archivo, consumos, sinProducto 
       <Card className="flex flex-col gap-2">
         <p className="flex items-center gap-2 font-semibold">
           <FileCheck2 aria-hidden className="size-5 text-ok" />
-          Consumos de bodega
+          {resultado.fuente === 'productos' ? 'Productos por consumo' : 'Consumos de bodega'}
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-text-muted">Archivo</dt>
@@ -77,14 +77,14 @@ export function VistaPreviaConsumos({ resultado, archivo, consumos, sinProducto 
       {mayores.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <table className="w-full min-w-[34rem] text-left text-sm">
-            <caption className="p-4 pb-2 text-left text-xs text-text-muted">Los {mayores.length} de mayor consumo (en la UD de las existencias): compruébalos contra el PDF</caption>
+            <caption className="p-4 pb-2 text-left text-xs text-text-muted">Los {mayores.length} de mayor consumo (en la UD {resultado.fuente === 'productos' ? 'del reporte' : 'de las existencias'}): compruébalos contra el PDF</caption>
             <thead className="text-xs text-text-muted">
               <tr>
                 <th className="px-4 py-2 font-medium">Código</th>
                 <th className="px-2 py-2 font-medium">UD</th>
                 <th className="px-2 py-2 font-medium">Descripción</th>
-                <th className="px-2 py-2 text-right font-medium">Despachado</th>
-                <th className="px-2 py-2 text-right font-medium">Promedio</th>
+                <th className="px-2 py-2 text-right font-medium">{resultado.fuente === 'productos' ? 'Unidades' : 'Despachado'}</th>
+                {resultado.fuente !== 'productos' && <th className="px-2 py-2 text-right font-medium">Promedio</th>}
               </tr>
             </thead>
             <tbody>
@@ -94,7 +94,7 @@ export function VistaPreviaConsumos({ resultado, archivo, consumos, sinProducto 
                   <td className="px-2 py-2">{f.ud}</td>
                   <td className="max-w-48 truncate px-2 py-2">{f.descripcion}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatearNumero(f.despachado)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatearNumero(f.promedio)}</td>
+                  {f.promedio !== undefined && <td className="px-2 py-2 text-right tabular-nums">{formatearNumero(f.promedio)}</td>}
                 </tr>
               ))}
             </tbody>

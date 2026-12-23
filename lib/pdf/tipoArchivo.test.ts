@@ -51,7 +51,7 @@ describe('etiquetaArchivo', () => {
     expect(etiquetaArchivo('existenciasDespacho', null)).toBe('Existencias');
   });
   it('los demás reportes conservan su nombre', () => {
-    expect(etiquetaArchivo('consumosBodega', '771')).toBe('Consumos de bodega');
+    expect(etiquetaArchivo('consumosBodega', '771')).toBe('Consumos');
     expect(etiquetaArchivo('productosEnDespacho', '771')).toBe('Productos en despacho');
   });
 });

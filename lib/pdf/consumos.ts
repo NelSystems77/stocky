@@ -18,15 +18,19 @@ const Fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const FilaConsumoSchema = z.object({
   codigo: z.string().regex(/^\d{3}-\d{2}-\d{4}$/),
   descripcion: z.string(),
+  /** Solo el «Reporte de productos por consumo» la trae. */
+  ud: z.string().optional(),
   /** Despachado en todo el período, en la UD del producto. */
   despachado: z.number().finite().nonnegative(),
-  /** Promedio que imprime el reporte (despachado ÷ meses del período). */
-  promedio: z.number().finite(),
+  /** Promedio que imprime el reporte de bodega (despachado ÷ meses del período). */
+  promedio: z.number().finite().optional(),
 });
 export type FilaConsumo = z.infer<typeof FilaConsumoSchema>;
 
 export const ResultadoConsumosSchema = z.object({
   tipo: z.literal('consumosBodega'),
+  /** `productos` si salió de `Rpt_Consumo21`; si no, es el de bodega (`Rpt_Bod0001`). */
+  fuente: z.enum(['bodega', 'productos']).optional(),
   /** Fecha en que se generó el reporte. */
   fechaReporte: Fecha.nullable(),
   /** Período que cubre («Desde … hasta …»), ambos días incluidos. */
@@ -103,12 +107,13 @@ const lista = (items: readonly string[]) => `${items.slice(0, 5).join(', ')}${it
 
 /** Filas cuyo promedio no sale del mismo divisor que las demás: señal de que alguna cantidad se leyó mal. */
 function filasQueNoCuadran(filas: readonly FilaConsumo[]): string[] {
-  const razones = filas.filter((f) => f.promedio >= 1).map((f) => f.despachado / f.promedio).sort((a, b) => a - b);
+  const conPromedio = filas.flatMap((f) => (f.promedio === undefined ? [] : [{ ...f, promedio: f.promedio }]));
+  const razones = conPromedio.filter((f) => f.promedio >= 1).map((f) => f.despachado / f.promedio).sort((a, b) => a - b);
   const divisor = razones[Math.floor(razones.length / 2)];
   if (divisor === undefined || divisor <= 0) return [];
   // El promedio viene redondeado, así que el divisor estimado no es exacto: se tolera 0.1 % (un dígito mal leído se
   // aparta muchísimo más).
-  return filas.filter((f) => Math.abs(f.despachado / divisor - f.promedio) > Math.max(0.011, Math.abs(f.promedio) * 0.001)).map((f) => f.codigo);
+  return conPromedio.filter((f) => Math.abs(f.despachado / divisor - f.promedio) > Math.max(0.011, Math.abs(f.promedio) * 0.001)).map((f) => f.codigo);
 }
 
 /**
@@ -141,7 +146,7 @@ export function parsearConsumos(lineas: readonly string[]): ResultadoConsumos {
     if (previo) {
       repetidos.push(codigo);
       previo.despachado = Math.round((previo.despachado + despachado) * 1000) / 1000;
-      previo.promedio = Math.round((previo.promedio + numero(m[4]!)) * 1000) / 1000;
+      previo.promedio = Math.round(((previo.promedio ?? 0) + numero(m[4]!)) * 1000) / 1000;
     } else {
       porCodigo.set(codigo, { codigo, descripcion: m[2]!.trim(), despachado, promedio: numero(m[4]!) });
     }
