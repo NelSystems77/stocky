@@ -311,7 +311,7 @@ export default function Importar() {
               {error}
             </p>
           )}
-          <p className="text-xs text-text-muted">Reportes reconocidos: {nombreExistencias(sesion.unidad).toLowerCase()}, consumos de bodega, existencias por lote, vencimientos por lote y productos en despacho. Los consumos usan la UD de las {nombreExistencias(sesion.unidad).toLowerCase()}: súbelos juntos o importa primero ese. En Excel se admiten las {nombreExistencias(sesion.unidad).toLowerCase()} y los consumos de bodega.</p>
+          <p className="text-xs text-text-muted">Reportes reconocidos: {nombreExistencias(sesion.unidad).toLowerCase()}, consumos de bodega, productos por consumo, existencias por lote, vencimientos por lote y productos en despacho. Los consumos de bodega usan la UD de las {nombreExistencias(sesion.unidad).toLowerCase()}: súbelos juntos o importa primero ese. En Excel se admiten las {nombreExistencias(sesion.unidad).toLowerCase()} y los consumos de bodega; productos por consumo, solo en PDF.</p>
         </>
       )}
 

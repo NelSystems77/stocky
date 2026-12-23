@@ -1,4 +1,5 @@
 import { esReporteConsumos } from './consumos';
+import { esReporteProductosConsumo } from './consumosProductos';
 import { esReporteExistenciasLote } from './existenciasLote';
 import { esReporteLotes } from './lotes';
 import { detectarTipoReporte } from './parser';
@@ -11,7 +12,7 @@ export const TIPOS_ARCHIVO: readonly TipoArchivo[] = ['existenciasDespacho', 'co
 
 export const ETIQUETA_ARCHIVO: Record<TipoArchivo, string> = {
   existenciasDespacho: 'Existencias',
-  consumosBodega: 'Consumos de bodega',
+  consumosBodega: 'Consumos',
   existenciasPorLote: 'Existencias por lote',
   lotesVencimientos: 'Vencimientos por lote',
   productosEnDespacho: 'Productos en despacho',
@@ -37,7 +38,7 @@ export type EleccionArchivo = TipoArchivo | 'auto';
 export function detectarTipoArchivo(lineas: readonly string[]): TipoArchivo | null {
   if (esReporteLotes(lineas)) return 'lotesVencimientos';
   if (esReporteExistenciasLote(lineas)) return 'existenciasPorLote';
-  if (esReporteConsumos(lineas)) return 'consumosBodega';
+  if (esReporteConsumos(lineas) || esReporteProductosConsumo(lineas)) return 'consumosBodega';
   return detectarTipoReporte(lineas.join('\n'));
 }
 
@@ -51,7 +52,7 @@ export function resolverTipoArchivo(eleccion: EleccionArchivo, detectado: TipoAr
   if (detectado === null) {
     return {
       ok: false,
-      error: `No reconozco este reporte. Sube el PDF de ${nombreExistencias(unidad).toLowerCase()}, de consumos de bodega, de existencias por lote, de vencimientos por lote o de productos en despacho.`,
+      error: `No reconozco este reporte. Sube el PDF de ${nombreExistencias(unidad).toLowerCase()}, de consumos (de bodega o productos por consumo), de existencias por lote, de vencimientos por lote o de productos en despacho.`,
     };
   }
   if (eleccion !== 'auto' && eleccion !== detectado) {

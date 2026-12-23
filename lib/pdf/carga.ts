@@ -6,6 +6,7 @@ import { alinearLotes, LARGO_LOTE_RECORTADO, lotesDesdeFilas, revisarCarga, type
 import type { FechaISO } from '@/lib/domain/types';
 import { TABLA_UD_INICIAL } from '@/lib/domain/unidades';
 import { parsearConsumos, type ResultadoConsumos } from './consumos';
+import { esReporteProductosConsumo, parsearProductosConsumo } from './consumosProductos';
 import { parsearExistenciasLote } from './existenciasLote';
 import { parsearLotes, type FilaLote, type ResultadoLotes } from './lotes';
 import { parsearReporte } from './parser';
@@ -28,7 +29,7 @@ export function leerInforme(lineas: string[], eleccion: EleccionArchivo, unidad:
   if (!r.ok) throw new ErrorReporte(r.error);
   if (r.tipo === 'existenciasPorLote') return { clase: 'lotes', resultado: parsearExistenciasLote(lineas) };
   if (r.tipo === 'lotesVencimientos') return { clase: 'lotes', resultado: parsearLotes(lineas) };
-  if (r.tipo === 'consumosBodega') return { clase: 'consumos', resultado: parsearConsumos(lineas) };
+  if (r.tipo === 'consumosBodega') return { clase: 'consumos', resultado: esReporteProductosConsumo(lineas) ? parsearProductosConsumo(lineas) : parsearConsumos(lineas) };
   return { clase: 'existencias', resultado: parsearReporte(lineas) };
 }
 
@@ -178,7 +179,7 @@ export function prepararLotes(archivo: string, resultado: ResultadoLotes, ctx: C
 }
 
 export function prepararConsumos(archivo: string, resultado: ResultadoConsumos, ctx: ContextoCarga): PreviaConsumos {
-  // El reporte no trae la UD: sin las existencias no se puede convertir ninguna cantidad.
+  // El reporte de bodega no trae la UD: sin las existencias no se puede convertir ninguna cantidad.
   const { consumos, sinProducto } = consumosEnBase(resultado.filas, ctx.existencias ?? [], TABLA_UD_INICIAL);
   const bloqueo =
     bloqueoDespacho(resultado.despacho, ctx) ??
