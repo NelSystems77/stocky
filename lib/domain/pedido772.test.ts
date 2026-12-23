@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { armarPedido772, grupoDeSemana, grupoPorDefecto, lineaDe, paraEnviar, proponer772, proximoMiercoles, sobraPorVencer, type Producto772 } from './pedido772';
+import { armarPedido772, lineaDe, paraEnviar, proponer772, proximoMiercoles, sobraPorVencer, tiposDeSemana, type Producto772 } from './pedido772';
 
-describe('grupos', () => {
-  it('propone por UD y descripción', () => {
-    expect(grupoPorDefecto('110-16-0010', 'CN', 'PARACETAMOL 500 MG, TABLETA')).toBe('solidos');
-    expect(grupoPorDefecto('1-10-46-2670', 'TU', 'OXIDO DE ZINC CREMA')).toBe('solidos');
-    expect(grupoPorDefecto('110-02-3270', 'FA', 'CEFTRIAXONA INYECTABLE')).toBe('liquidos');
-    expect(grupoPorDefecto('110-49-2440', 'CN', 'PREPARACION ANTIHEMORROIDAL. SUPOSITORIO')).toBe('liquidos');
-    expect(grupoPorDefecto('110-23-7525', 'FC', 'FORMOTEROL INHALADOR')).toBe('liquidos');
-    expect(grupoPorDefecto('227-02-0140', 'UD', 'PRESERVATIVO')).toBe('otros');
-  });
+describe('semanas', () => {
   it('alternan cada semana desde el 09/12 (líquidos)', () => {
-    expect(['2026-12-07', '2026-12-09', '2026-12-16', '2026-12-23', '2026-12-02'].map(grupoDeSemana)).toEqual(['liquidos', 'liquidos', 'solidos', 'liquidos', 'solidos']);
+    expect(['2026-12-07', '2026-12-09', '2026-12-23'].map(tiposDeSemana)).toEqual([['liquidos'], ['liquidos'], ['liquidos']]);
+    expect(['2026-12-02', '2026-12-16'].map(tiposDeSemana)).toEqual([['comprimidos', 'cremas'], ['comprimidos', 'cremas']]);
     expect(proximoMiercoles('2026-12-05')).toBe('2026-12-09');
     expect(proximoMiercoles('2026-12-09')).toBe('2026-12-09');
   });

@@ -1,13 +1,13 @@
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, type Unsubscribe } from 'firebase/firestore';
 import { z } from 'zod';
-import { GRUPOS_772 } from '@/lib/domain/pedido772';
+import { GRUPOS_GUARDADOS_772 } from '@/lib/domain/pedido772';
 import { firestore } from '@/lib/firebase';
 import { registrarEscritura } from './sync';
 
 const Pedido772Schema = z.object({
   /** Día del pedido. */
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  grupo: z.enum(GRUPOS_772),
+  grupo: z.enum(GRUPOS_GUARDADOS_772),
   /** Días de colchón sobre los 15, de 0 (sin colchón) a 3 (desde 2026-12-13). */
   colchon: z.number().int().min(0).max(3).optional(),
   /** Pedidos anteriores al colchón: el factor con que se calcularon. */

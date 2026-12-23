@@ -5,7 +5,8 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 
 ## Dónde estamos
 
-- **Lector de «Reporte de Productos por Consumo» (`Rpt_Consumo21`, 2026-12-22), en la rama `feat/lector-productos-por-consumo`, sin publicar:** la 772 no podía importarlo porque no había lector (tampoco el 771). Trae la UD; no se guardan receta ni costo; solo PDF. Con «Todos los despachos» avisa que el consumo es de toda el área. Verificado con el PDF real (508 de 508 productos); **falta probar en pantalla** y conseguir una muestra filtrada por el despacho 772.
+- **Tres pedidos de la 772 con base de líneas (2026-12-22), en la rama `feat/bases-pedido-772`:** Comprimidos (153), Líquidos (86) y Cremas e inyectables (70), tomados de sus solicitudes de SIFA. Cada pedido propone lo de su base que hace falta; se agrega, quita y mueve de base, y se avisa de lo que falta pedir y no está en ninguna. Probado en local con emuladores y datos ficticios (guardar pedido y sacar de la base); **falta probar con los datos reales y en el celular**. Cambia `firestore.rules`.
+- **Lector de «Reporte de Productos por Consumo» (`Rpt_Consumo21`, 2026-12-22), publicado (PR 66):** la 772 no podía importarlo porque no había lector (tampoco el 771). Trae la UD; no se guardan receta ni costo; solo PDF. Con «Todos los despachos» avisa que el consumo es de toda el área. Verificado con el PDF real (508 de 508 productos); **falta probar en pantalla** y conseguir una muestra filtrada por el despacho 772.
 - **Orden de SIFA en reportes y listas, 771 y 772 (2026-12-05):** publicado desde `feat/orden-sifa`, tras recorrido local completo como 771 y 772 con reportes reales. Sin probar: Excel exportado, vencimientos con lotes y el celular. Incluye el gris de urgentes en el extra pedido y la línea de la fórmula del PDF.
 - **Cierre del 2026-12-05:** PR 51 y 52 publicados. En producción (771) ya están existencias y consumos del 03/12, la sincronización celular ↔ computador se comprobó y el pedido de diciembre se recalculó (69 para valorar extra pedido). Pendiente: probar en el celular las tareas y Chango de la 772 (con clave real); en el PDF de extra pedido, el signo «−» de la línea de la fórmula sale mal; ese PDF no marca los que se acaban antes de la entrega; «Sincronizado» no comprueba que los datos sean los del servidor (mejora propuesta, sin decidir).
 - **Existencias antiguas bloqueadas y «Sin lote» (2026-12-05):** publicado desde `fix/existencias-antiguas`.
@@ -59,7 +60,7 @@ Qué construir: `docs/PRD.md`. Cómo trabajar: `CLAUDE.md`. Por qué se decidió
 | Base: splash, login, PWA, offline, indicador de sincronización | Hecho |
 | SuperAdmin: cuentas, contraseñas generadas, módulos del 772 (solo desde `/admin`) | Hecho |
 | Importación de PDF, catálogo, consolidado, bajos y agotados (con exportar PDF/Excel) | Hecho |
-| **Reportes de SIFA que se leen:** existencias de despacho, consumos de bodega (`Rpt_Bod0001`), existencias por lote (`Rpt_SIFA066`), vencimientos por lote (`Rpt_VenceBodega`), productos en despacho (`RptSIFA032`) y productos por consumo (`Rpt_Consumo21`, sin publicar) | Hecho (PR 32 y 33 los dos nuevos, sin probar en el celular) |
+| **Reportes de SIFA que se leen:** existencias de despacho, consumos de bodega (`Rpt_Bod0001`), existencias por lote (`Rpt_SIFA066`), vencimientos por lote (`Rpt_VenceBodega`), productos en despacho (`RptSIFA032`) y productos por consumo (`Rpt_Consumo21`, PR 66) | Hecho (PR 32 y 33 los dos nuevos, sin probar en el celular) |
 | Riesgo de agotamiento (A3 y A4), margen editable | Hecho |
 | Tareas y agenda (únicas y recurrentes, calendario), notificaciones push 7:00 / 12:00 / por hora | Hecho |
 | Ajustes: feriados, regla de UD (`CN = 100`), notificaciones | Hecho |
