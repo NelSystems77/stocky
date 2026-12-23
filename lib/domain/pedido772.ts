@@ -1,3 +1,4 @@
+import { BASE_772 } from './base772Datos';
 import { sumarDias, diaSemana } from './calendario';
 import { compararCodigos, normalizarCodigo } from './codigos';
 import type { FechaISO } from './types';
@@ -5,8 +6,8 @@ import { aUnidadesBase, deUnidadesBase } from './unidades';
 
 /**
  * Pedido semanal de la farmacia 772 al 771 (decisión del 5-dic-2026). Se pide el **miércoles** y ese mismo día, a más
- * tardar a las 9 p. m., queda ordenado y aplicado; los dos grupos se alternan, así que cada uno se pide **cada dos semanas** y lo pedido debe alcanzar
- * **15 días** (hasta que llega el siguiente de ese grupo):
+ * tardar a las 9 p. m., queda ordenado y aplicado. Hay tres pedidos, cada uno con su base de líneas (desde 2026-12-22):
+ * una semana comprimidos y cremas e inyectables, la otra líquidos, así que lo pedido debe alcanzar **15 días**:
  *
  *   a pedir = consumo diario × (15 días + colchón) − existencia − en camino, hacia arriba a la UD entera
  *
@@ -15,12 +16,19 @@ import { aUnidadesBase, deUnidadesBase } from './unidades';
  * cuota no es tope. Stocky propone; la persona agrega, quita y cambia lo que quiera.
  */
 
-export const GRUPOS_772 = ['solidos', 'liquidos', 'otros'] as const;
-export type Grupo772 = (typeof GRUPOS_772)[number];
+/** Los tres pedidos, cada uno con su base de líneas (`base772Datos`). */
+export const TIPOS_772 = ['comprimidos', 'liquidos', 'cremas'] as const;
+export type Tipo772 = (typeof TIPOS_772)[number];
 
-export const ETIQUETA_GRUPO_772: Record<Grupo772, string> = {
+/** Grupos con que se guardaron pedidos antes de las tres bases. */
+export const GRUPOS_GUARDADOS_772 = [...TIPOS_772, 'solidos', 'otros'] as const;
+export type GrupoGuardado772 = (typeof GRUPOS_GUARDADOS_772)[number];
+
+export const ETIQUETA_GRUPO_772: Record<GrupoGuardado772, string> = {
+  comprimidos: 'Comprimidos',
+  liquidos: 'Líquidos',
+  cremas: 'Cremas e inyectables',
   solidos: 'Comprimidos y cremas',
-  liquidos: 'Líquidos e inyectables',
   otros: 'Otros (suministros)',
 };
 
@@ -34,35 +42,70 @@ const ANCLA_LIQUIDOS: FechaISO = '2026-12-09';
 
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
 
-/**
- * Grupo propuesto por la UD y la descripción. Gotas, inhaladores y supositorios van con los líquidos aunque vengan en
- * cientos. Lo que no es medicamento (códigos que no empiezan con 1) queda en «otros». La persona lo corrige.
- */
-export function grupoPorDefecto(codigo: string, ud: string, descripcion: string): Grupo772 {
-  if (!normalizarCodigo(codigo).startsWith('1')) return 'otros';
-  const d = sinAcentos(descripcion);
-  if (/SUPOSITORIO|INHAL|AEROSOL|\bGOTAS?\b|GOTERO|OFTALMIC|\bOTIC|ENEMA|NEBULI/.test(d)) return 'liquidos';
-  const u = ud.trim().toUpperCase();
-  if (u === 'CN' || u === 'TR') return 'solidos';
-  if (u === 'TU' || u === 'TB') return 'solidos';
-  if (['FC', 'FA', 'AM', 'SO', 'DO', 'LA', 'LT', 'EV'].includes(u)) return /\bCREMA|UNGUENTO|POMADA/.test(d) ? 'solidos' : 'liquidos';
-  return /TABLETA|CAPSULA|COMPRIMIDO|\bCREMA|UNGUENTO|POMADA|\bGEL\b|PARCHE|OVULO/.test(d) ? 'solidos' : 'liquidos';
+export interface LineaBase772 {
+  codigo: string;
+  ud: string;
+  descripcion: string;
 }
 
-export type Grupos772 = ReadonlyMap<string, Grupo772>;
+const DE_FABRICA = new Map<string, LineaBase772 & { tipo: Tipo772 }>(
+  TIPOS_772.flatMap((tipo) =>
+    BASE_772[tipo]
+      .trim()
+      .split('\n')
+      .map((l) => {
+        const [codigo = '', ud = '', descripcion = ''] = l.split('|');
+        return [codigo, { codigo, ud, descripcion, tipo }] as const;
+      }),
+  ),
+);
 
-export function grupoDe(p: { codigo: string; ud: string; descripcion: string }, cambiados: Grupos772): Grupo772 {
-  return cambiados.get(p.codigo) ?? grupoPorDefecto(p.codigo, p.ud, p.descripcion);
-}
+/** Lo que la persona cambió de las bases (`ajustes.grupos772`): la mueve a otro pedido o la deja `fuera`. */
+export type Bases772 = ReadonlyMap<string, Tipo772 | 'fuera'>;
 
-export function normalizarGrupos772(valor: unknown): Map<string, Grupo772> {
-  const mapa = new Map<string, Grupo772>();
+export function normalizarBases772(valor: unknown): Map<string, Tipo772 | 'fuera'> {
+  const mapa = new Map<string, Tipo772 | 'fuera'>();
   if (typeof valor !== 'object' || valor === null) return mapa;
   for (const [codigo, dato] of Object.entries(valor as Record<string, unknown>)) {
-    const g = GRUPOS_772.find((x) => x === dato);
-    if (g) mapa.set(codigo, g);
+    const t = dato === 'fuera' ? dato : TIPOS_772.find((x) => x === dato);
+    if (t) mapa.set(codigo, t);
   }
   return mapa;
+}
+
+/** En qué base está un código; `null` si en ninguna. */
+export function baseDe(codigo: string, cambios: Bases772): Tipo772 | null {
+  const c = cambios.get(codigo);
+  if (c !== undefined) return c === 'fuera' ? null : c;
+  return DE_FABRICA.get(codigo)?.tipo ?? null;
+}
+
+/** La base de fábrica de un código, para saber si un cambio se puede borrar. */
+export const baseDeFabrica = (codigo: string): Tipo772 | null => DE_FABRICA.get(codigo)?.tipo ?? null;
+
+/** Las líneas de un pedido con lo que la persona cambió. Las que agregó solo traen el código. */
+export function enLaBase(tipo: Tipo772, cambios: Bases772): LineaBase772[] {
+  const codigos = new Set([...DE_FABRICA.keys(), ...cambios.keys()]);
+  return [...codigos]
+    .filter((c) => baseDe(c, cambios) === tipo)
+    .sort(compararCodigos)
+    .map((codigo) => {
+      const f = DE_FABRICA.get(codigo);
+      return { codigo, ud: f?.ud ?? '', descripcion: f?.descripcion ?? '' };
+    });
+}
+
+/**
+ * Para un producto que no está en ninguna base (nuevo en SIFA): en qué pedido conviene ofrecerlo, por su UD y
+ * descripción. `null` si ya está en una base o la persona lo sacó.
+ */
+export function fueraDeBase(p: LineaBase772, cambios: Bases772): Tipo772 | null {
+  if (cambios.has(p.codigo) || DE_FABRICA.has(p.codigo)) return null;
+  if (!normalizarCodigo(p.codigo).startsWith('1')) return 'liquidos';
+  const d = sinAcentos(p.descripcion);
+  const u = p.ud.trim().toUpperCase();
+  if (/SUPOSITORIO|OVULO|\bCREMA|UNGUENTO|INYECT|VACUNA/.test(d) || ['TU', 'TB', 'AM', 'FA', 'DO'].includes(u)) return 'cremas';
+  return ['CN', 'TR', 'CJ'].includes(u) ? 'comprimidos' : 'liquidos';
 }
 
 /** El miércoles de hoy o el siguiente. Si es feriado la persona adelanta o atrasa la fecha. */
@@ -70,11 +113,11 @@ export function proximoMiercoles(hoy: FechaISO): FechaISO {
   return sumarDias(hoy, (3 - diaSemana(hoy) + 7) % 7);
 }
 
-/** Qué grupo toca en la semana (de lunes a domingo) de `fecha`. Alternan sin saltarse por los feriados. */
-export function grupoDeSemana(fecha: FechaISO): 'solidos' | 'liquidos' {
+/** Qué pedidos tocan en la semana (de lunes a domingo) de `fecha`. Alternan sin saltarse por los feriados. */
+export function tiposDeSemana(fecha: FechaISO): Tipo772[] {
   const lunes = (f: FechaISO) => sumarDias(f, -((diaSemana(f) + 6) % 7));
   const semanas = Math.round((Date.parse(`${lunes(fecha)}T00:00:00Z`) - Date.parse(`${lunes(ANCLA_LIQUIDOS)}T00:00:00Z`)) / (7 * 86_400_000));
-  return semanas % 2 === 0 ? 'liquidos' : 'solidos';
+  return semanas % 2 === 0 ? ['liquidos'] : ['comprimidos', 'cremas'];
 }
 
 export interface Producto772 {

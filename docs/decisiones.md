@@ -758,3 +758,9 @@ La persona usuaria aclaró que en el almacén **«despacho» es la farmacia 772*
 - Regla: baja > 3 × (consumo mensual × días ÷ 30,4). El 3 deja pasar las bajas normales (los pedidos a los EBAIS no son parejos) y destapa las claramente raras. Si da demasiados avisos, se sube el factor.
 - Solo con consumo y existencia en ambos reportes; las subidas no cuentan. Es un aviso en la vista previa: no bloquea, no cambia lo guardado.
 
+## Tres pedidos de la 772 con su base (2026-12-22)
+
+- Bases de fábrica en `lib/domain/base772Datos.ts`, sacadas de las solicitudes `Rpt_PedidoDespacho` del 22/12. La de cremas traía también todo lo de líquidos; por decisión de la persona usuaria se le quitó, para no pedir dos veces. Los inyectables y vacunas van con las cremas.
+- De la solicitud solo se toman las líneas: las cantidades las sigue calculando la fórmula de 15 días.
+- Los cambios a las bases se guardan por cuenta (`ajustes.grupos772`: código → comprimidos, liquidos, cremas o fuera). Lo guardado antes como «solidos» u «otros» se ignora.
+- La alternancia sigue: una semana comprimidos y cremas, la otra líquidos. Es la que había; la persona usuaria no pidió cambiarla.

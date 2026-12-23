@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { suscribirExistencias, type Existencia } from '@/lib/db/existencias';
 import { leerLotes } from '@/lib/db/lotes';
 import { borrarPedido772, guardarPedido772, suscribirPedidos772, type Pedido772 } from '@/lib/db/pedidos772';
-import { guardarGrupo772, suscribirUsuario, type DatosUsuario } from '@/lib/db/usuario';
+import { guardarBase772, suscribirUsuario, type DatosUsuario } from '@/lib/db/usuario';
 import { mejoresCoincidencias } from '@/lib/domain/busqueda';
 import { hoyCostaRica } from '@/lib/domain/calendario';
 import { formatearNumero } from '@/lib/domain/formato';
@@ -26,15 +26,18 @@ import {
   ETIQUETA_GRUPO_772,
   COLCHONES_772,
   COLCHON_772,
-  grupoDe,
-  grupoDeSemana,
-  GRUPOS_772,
+  baseDe,
+  baseDeFabrica,
+  enLaBase,
+  fueraDeBase,
   lineaDe,
   paraEnviar,
   proponer772,
   proximoMiercoles,
   sobraPorVencer,
-  type Grupo772,
+  TIPOS_772,
+  tiposDeSemana,
+  type Tipo772,
   type Linea772,
   type Producto772,
 } from '@/lib/domain/pedido772';
@@ -58,7 +61,7 @@ export default function Pedido772Pantalla() {
   const [guardados, setGuardados] = useState<Pedido772[]>([]);
   const { consumos, hayConsumos } = useRiesgo(es772 ? existencias : undefined);
   const [fecha, setFecha] = useState(() => proximoMiercoles(hoyCostaRica()));
-  const [grupoElegido, setGrupoElegido] = useState<Grupo772 | null>(null);
+  const [grupoElegido, setGrupoElegido] = useState<Tipo772 | null>(null);
   const [colchon, setColchon] = useState<number>(COLCHON_772);
   const [cantidades, setCantidades] = useState<Record<string, string>>({});
   const [quitadas, setQuitadas] = useState<ReadonlySet<string>>(new Set());
@@ -80,7 +83,8 @@ export default function Pedido772Pantalla() {
     };
   }, [uid, es772]);
 
-  const grupo = grupoElegido ?? grupoDeSemana(fecha);
+  const tocan = tiposDeSemana(fecha);
+  const grupo: Tipo772 = grupoElegido ?? tocan[0]!;
 
   const productos = useMemo<Producto772[]>(() => {
     if (!existencias || !datos) return [];
@@ -88,27 +92,28 @@ export default function Pedido772Pantalla() {
     return sinMarcados(existencias, datos.codigosMarcados).map((e) => ({ ...e, consumoMensual: promedios.get(e.codigo)?.mensual ?? null }));
   }, [existencias, datos, consumos]);
   const porCodigo = useMemo(() => new Map(productos.map((p) => [p.codigo, p])), [productos]);
-  const grupos = useMemo(() => datos?.grupos772 ?? new Map<string, Grupo772>(), [datos]);
+  const bases = useMemo(() => datos?.bases772 ?? new Map<string, Tipo772 | 'fuera'>(), [datos]);
+  const base = enLaBase(grupo, bases).filter((b) => !datos?.codigosMarcados.has(b.codigo));
 
-  const propuesta = useMemo(
-    () => proponer772(productos.filter((p) => grupoDe(p, grupos) === grupo), colchon),
-    [productos, grupos, grupo, colchon],
-  );
-  const lineas = useMemo(
-    () =>
-      armarPedido772(propuesta, {
-        cantidades,
-        quitadas,
-        agregadas: agregadas.flatMap((c) => {
-          const p = porCodigo.get(c);
-          return p ? [lineaDe(p, colchon)] : [];
-        }),
-      }),
-    [propuesta, cantidades, quitadas, agregadas, porCodigo, colchon],
-  );
+  const propuesta = proponer772(productos.filter((p) => baseDe(p.codigo, bases) === grupo), colchon);
+  const lineas = armarPedido772(propuesta, {
+    cantidades,
+    quitadas,
+    agregadas: agregadas.flatMap((c) => {
+      const p = porCodigo.get(c);
+      return p ? [lineaDe(p, colchon)] : [];
+    }),
+  });
   const enviar = paraEnviar(lineas);
-  const enLista = useMemo(() => new Set(lineas.map((l) => l.codigo)), [lineas]);
+  const enLista = new Set(lineas.map((l) => l.codigo));
   const resultados = consulta.trim().length < 2 ? [] : mejoresCoincidencias(consulta, productos.filter((p) => !enLista.has(p.codigo)), (p) => p, 8);
+  // Lo de la base que no hace falta pedir (o no viene en las existencias): a la vista para agregarlo.
+  const resto = base.filter((b) => !enLista.has(b.codigo));
+  // Productos nuevos que ninguna base tiene y sí hay que pedir: que no se queden por fuera.
+  const fuera = proponer772(
+    productos.filter((p) => !enLista.has(p.codigo) && fueraDeBase(p, bases) === grupo),
+    colchon,
+  );
   const vencen = useMemo(() => {
     const hoy = hoyCostaRica();
     const porProducto = new Map<string, LoteGuardado[]>();
@@ -150,6 +155,18 @@ export default function Pedido772Pantalla() {
     });
   }
 
+  function cambiarBase(codigo: string, destino: Tipo772 | 'fuera') {
+    if (!uid) return;
+    const antes = bases.get(codigo) ?? null;
+    // Volver a lo de fábrica borra el cambio.
+    const nuevo = destino === (baseDeFabrica(codigo) ?? 'fuera') ? null : destino;
+    const fallo = () => mostrar('No se pudo cambiar la base.', { tono: 'error' });
+    void guardarBase772(uid, codigo, nuevo).catch(fallo);
+    mostrar(destino === 'fuera' ? `${codigo} quitado de las bases.` : `${codigo} queda en la base de ${ETIQUETA_GRUPO_772[destino]}.`, {
+      accion: { etiqueta: 'Deshacer', alPulsar: () => void guardarBase772(uid, codigo, antes).catch(fallo) },
+    });
+  }
+
   function agregar(codigo: string) {
     setAgregadas((a) => (a.includes(codigo) ? a : [codigo, ...a]));
     setQuitadas((q) => {
@@ -159,6 +176,22 @@ export default function Pedido772Pantalla() {
     });
     setConsulta('');
   }
+
+  const selectorBase = (codigo: string) => (
+    <select
+      aria-label={`Base de ${codigo}`}
+      value={baseDe(codigo, bases) ?? 'fuera'}
+      onChange={(e) => cambiarBase(codigo, e.target.value as Tipo772 | 'fuera')}
+      className="min-h-11 rounded-xl bg-surface-2 px-2 text-xs text-text-muted"
+    >
+      {TIPOS_772.map((t) => (
+        <option key={t} value={t}>
+          Base: {ETIQUETA_GRUPO_772[t]}
+        </option>
+      ))}
+      <option value="fuera">Fuera de las bases</option>
+    </select>
+  );
 
   function guardar() {
     if (!uid || enviar.length === 0) return;
@@ -185,7 +218,7 @@ export default function Pedido772Pantalla() {
         Inventario
       </Link>
       <p className="text-sm text-text-muted">
-        A pedir = consumo diario × ({DIAS_COBERTURA_772} días + colchón) − existencia. Cada grupo se pide cada dos semanas. Tú agregas, quitas y cambias lo que quieras.
+        A pedir = consumo diario × ({DIAS_COBERTURA_772} días + colchón) − existencia. Cada pedido trae las líneas de su base que hace falta pedir. Tú agregas, quitas y cambias lo que quieras.
       </p>
 
       <section aria-label="Parámetros" className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
@@ -203,9 +236,9 @@ export default function Pedido772Pantalla() {
           />
           <span className="font-normal text-text-muted">{fechaLarga(fecha)}</span>
         </label>
-        <p className="text-xs text-text-muted">Si es feriado, adelanta o atrasa la fecha; el grupo es el de esa semana.</p>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Grupo">
-          {GRUPOS_772.map((g) => (
+        <p className="text-xs text-text-muted">Si es feriado, adelanta o atrasa la fecha; lo que toca es lo de esa semana.</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de pedido">
+          {TIPOS_772.map((g) => (
             <button
               key={g}
               type="button"
@@ -217,7 +250,7 @@ export default function Pedido772Pantalla() {
               className={chip(grupo === g)}
             >
               {ETIQUETA_GRUPO_772[g]}
-              {grupoDeSemana(fecha) === g ? ' · toca' : ''}
+              {tocan.includes(g) ? ' · toca' : ''}
             </button>
           ))}
         </div>
@@ -253,7 +286,7 @@ export default function Pedido772Pantalla() {
           </Card>
 
           <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Agregar cualquier producto (de cualquier grupo)
+            Agregar cualquier producto (de cualquier base)
             <input value={consulta} onChange={(e) => setConsulta(e.target.value)} placeholder="Código o nombre" autoComplete="off" className="min-h-11 rounded-2xl bg-surface-2 px-3 text-sm text-text" />
           </label>
           {resultados.length > 0 && (
@@ -262,7 +295,7 @@ export default function Pedido772Pantalla() {
                 <li key={p.codigo}>
                   <button type="button" onClick={() => agregar(p.codigo)} className="flex min-h-11 w-full flex-col rounded-xl bg-surface-2 px-3 py-1 text-left">
                     <span className="font-mono text-xs text-text-muted">
-                      {p.codigo} · {p.ud} · {ETIQUETA_GRUPO_772[grupoDe(p, grupos)]}
+                      {p.codigo} · {p.ud} · {baseDe(p.codigo, bases) ? ETIQUETA_GRUPO_772[baseDe(p.codigo, bases)!] : 'Fuera de las bases'}
                     </span>
                     <span className="truncate text-sm">{p.descripcion}</span>
                   </button>
@@ -280,12 +313,11 @@ export default function Pedido772Pantalla() {
           </section>
 
           {lineas.length === 0 ? (
-            <Card className="text-center text-sm text-text-muted">No hay nada que pedir de este grupo.</Card>
+            <Card className="text-center text-sm text-text-muted">No hay nada de esta base que haga falta pedir.</Card>
           ) : (
             <ul className="flex flex-col gap-2">
               {lineas.slice(0, visibles).map((l) => {
                 const sobra = vencen.get(l.codigo) ?? 0;
-                const p = porCodigo.get(l.codigo);
                 return (
                   <li key={l.codigo} className={`flex flex-col gap-1 rounded-2xl bg-surface p-3 ${l.revisar ? 'border-l-4 border-critical' : ''}`}>
                     <div className="flex items-start justify-between gap-2">
@@ -322,20 +354,7 @@ export default function Pedido772Pantalla() {
                           className="min-h-11 w-24 rounded-xl bg-surface-2 px-3 text-right tabular-nums text-text"
                         />
                       </label>
-                      {p && (
-                        <select
-                          aria-label={`Grupo de ${l.codigo}`}
-                          value={grupoDe(p, grupos)}
-                          onChange={(e) => void guardarGrupo772(uid, l.codigo, e.target.value as Grupo772).catch(() => mostrar('No se pudo cambiar el grupo.', { tono: 'error' }))}
-                          className="min-h-11 rounded-xl bg-surface-2 px-2 text-xs text-text-muted"
-                        >
-                          {GRUPOS_772.map((g) => (
-                            <option key={g} value={g}>
-                              {ETIQUETA_GRUPO_772[g]}
-                            </option>
-                          ))}
-                        </select>
-                      )}
+                      {selectorBase(l.codigo)}
                     </div>
                   </li>
                 );
@@ -346,6 +365,63 @@ export default function Pedido772Pantalla() {
             <button type="button" onClick={() => setVisibles((v) => v + PAGINA)} className="min-h-11 rounded-2xl bg-surface-2 text-sm font-semibold">
               Mostrar más ({lineas.length - visibles})
             </button>
+          )}
+
+          {fuera.length > 0 && (
+            <section aria-label="Fuera de las bases" className="flex flex-col gap-2 rounded-2xl bg-warning/10 p-3">
+              <p className="text-sm font-semibold text-warning">
+                {fuera.length} {fuera.length === 1 ? 'producto no está' : 'productos no están'} en ninguna base y hace falta pedir
+              </p>
+              <ul className="flex flex-col gap-2">
+                {fuera.map((l) => (
+                  <li key={l.codigo} className="flex flex-col gap-1 rounded-xl bg-surface p-3">
+                    <span className="font-mono text-xs text-text-muted">
+                      {l.codigo} · {l.ud} · proponer {formatearNumero(l.calculada)}
+                    </span>
+                    <span className="text-sm">{l.descripcion}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" onClick={() => agregar(l.codigo)} className="min-h-11 rounded-xl bg-surface-2 px-3 text-sm font-semibold text-accent">
+                        Agregar al pedido
+                      </button>
+                      {selectorBase(l.codigo)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {resto.length > 0 && (
+            <details className="rounded-2xl bg-surface p-3">
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
+                Resto de la base de {ETIQUETA_GRUPO_772[grupo]} ({resto.length})
+              </summary>
+              <ul className="mt-2 flex flex-col gap-2">
+                {resto.map((b) => {
+                  const p = porCodigo.get(b.codigo);
+                  const alcanza = p ? lineaDe(p, colchon).alcanza : null;
+                  return (
+                    <li key={b.codigo} className="flex flex-col gap-1 rounded-xl bg-surface-2/50 p-3">
+                      <span className="font-mono text-xs text-text-muted">
+                        {b.codigo} · {p?.ud ?? b.ud}
+                      </span>
+                      <span className="text-sm">{p?.descripcion ?? b.descripcion}</span>
+                      <span className="text-xs text-text-muted">
+                        {p?.existencia === undefined ? 'No viene en tus existencias' : `Hay ${enUD(p.existencia, p.ud)}${alcanza === null ? '' : ` · alcanza ${alcanza} días`}`}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {p && (
+                          <button type="button" onClick={() => agregar(b.codigo)} className="min-h-11 rounded-xl bg-surface-2 px-3 text-sm font-semibold text-accent">
+                            Agregar al pedido
+                          </button>
+                        )}
+                        {selectorBase(b.codigo)}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
           )}
         </>
       )}

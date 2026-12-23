@@ -7,7 +7,7 @@ import { normalizarUmbralesVencimiento, UMBRALES_VENCIMIENTO_INICIALES, validarU
 import { AJUSTES_NOTIFICACIONES_INICIALES, type AjustesNotificaciones } from '@/lib/domain/notificaciones';
 import { firestore } from '@/lib/firebase';
 import { registrarEscritura } from './sync';
-import { normalizarGrupos772, type Grupo772, type Grupos772 } from '@/lib/domain/pedido772';
+import { normalizarBases772, type Bases772, type Tipo772 } from '@/lib/domain/pedido772';
 import { normalizarTemporadas, type Temporada } from '@/lib/domain/cuotas';
 import { normalizarEmpaques, type Empaque, type Empaques } from '@/lib/domain/empaques';
 import { normalizarMarcas, type Marca, type Marcas } from '@/lib/domain/marcados';
@@ -40,8 +40,8 @@ export interface DatosUsuario {
   empaques: Empaques;
   /** Temporadas para las cuotas sugeridas (`ajustes.temporadas`). */
   temporadas: Temporada[];
-  /** Grupo del pedido de la 772 corregido a mano (`ajustes.grupos772`). */
-  grupos772: Grupos772;
+  /** Cambios a las bases de los pedidos de la 772 (`ajustes.grupos772`). */
+  bases772: Bases772;
 }
 
 const ref = (uid: string) => doc(firestore(), `usuarios/${uid}`);
@@ -66,10 +66,10 @@ export function suscribirUsuario(uid: string, alCambiar: (d: DatosUsuario) => vo
         productosPropios: normalizarPropios(datos?.ajustes?.productosPropios),
         empaques: normalizarEmpaques(datos?.ajustes?.empaques),
         temporadas: normalizarTemporadas(datos?.ajustes?.temporadas),
-        grupos772: normalizarGrupos772(datos?.ajustes?.grupos772),
+        bases772: normalizarBases772(datos?.ajustes?.grupos772),
       });
     },
-    () => alCambiar({ existe: false, notificaciones: AJUSTES_NOTIFICACIONES_INICIALES, feriados: [], margenRiesgo: MARGEN_RIESGO_INICIAL, umbralesVencimiento: { ...UMBRALES_VENCIMIENTO_INICIALES }, tokens: [], modulosHabilitados: [], resumenSecciones: undefined, factoresAldi: {}, codigosMarcados: new Map(), categorias: new Map(), productosPropios: [], empaques: new Map(), temporadas: [], grupos772: new Map() }),
+    () => alCambiar({ existe: false, notificaciones: AJUSTES_NOTIFICACIONES_INICIALES, feriados: [], margenRiesgo: MARGEN_RIESGO_INICIAL, umbralesVencimiento: { ...UMBRALES_VENCIMIENTO_INICIALES }, tokens: [], modulosHabilitados: [], resumenSecciones: undefined, factoresAldi: {}, codigosMarcados: new Map(), categorias: new Map(), productosPropios: [], empaques: new Map(), temporadas: [], bases772: new Map() }),
   );
 }
 
@@ -141,9 +141,9 @@ export function guardarTemporadas(uid: string, temporadas: readonly Temporada[])
   return registrarEscritura(updateDoc(ref(uid), { 'ajustes.temporadas': temporadas.map((t) => ({ ...t })) }));
 }
 
-/** Cambia (o, con `null`, vuelve al propuesto) el grupo de un producto en el pedido de la 772. */
-export function guardarGrupo772(uid: string, codigo: string, grupo: Grupo772 | null): Promise<void> {
-  return registrarEscritura(updateDoc(ref(uid), new FieldPath('ajustes', 'grupos772', codigo), grupo ?? deleteField()));
+/** Cambia la base de un producto en los pedidos de la 772; con `null` vuelve a la de fábrica. */
+export function guardarBase772(uid: string, codigo: string, base: Tipo772 | 'fuera' | null): Promise<void> {
+  return registrarEscritura(updateDoc(ref(uid), new FieldPath('ajustes', 'grupos772', codigo), base ?? deleteField()));
 }
 
 /** Recuerda las secciones elegidas para el resumen mensual (`ajustes.resumenSecciones`). */

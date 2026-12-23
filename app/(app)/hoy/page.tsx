@@ -31,7 +31,7 @@ import { useRiesgo } from '@/lib/riesgo/useRiesgo';
 import { nombreExistencias } from '@/lib/pdf/tipoArchivo';
 import { avisosDeMarcas, sinMarcados } from '@/lib/domain/marcados';
 import { useMarcas } from '@/lib/marcados/useMarcas';
-import { ETIQUETA_GRUPO_772, grupoDeSemana, proximoMiercoles } from '@/lib/domain/pedido772';
+import { ETIQUETA_GRUPO_772, proximoMiercoles, tiposDeSemana } from '@/lib/domain/pedido772';
 import { useDesabastos } from '@/lib/desabastos/useDesabastos';
 import { entradasPorRevisar } from '@/lib/domain/desabastos';
 
@@ -155,7 +155,7 @@ export default function Hoy() {
         <Link href="/inventario/pedido-772/" className="flex min-h-11 flex-col rounded-2xl bg-surface p-4">
           <span className="font-semibold text-accent">Pedido semanal al 771</span>
           <span className="text-sm text-text-muted">
-            Miércoles {format(parseISO(proximoMiercoles(hoyCostaRica(ahora))), "d 'de' MMMM", { locale: es })}: {ETIQUETA_GRUPO_772[grupoDeSemana(proximoMiercoles(hoyCostaRica(ahora)))]}
+            Miércoles {format(parseISO(proximoMiercoles(hoyCostaRica(ahora))), "d 'de' MMMM", { locale: es })}: {tiposDeSemana(proximoMiercoles(hoyCostaRica(ahora))).map((t) => ETIQUETA_GRUPO_772[t]).join(' y ')}
           </span>
         </Link>
       )}
